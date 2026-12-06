@@ -19,7 +19,7 @@
 | --- | --- | --- |
 | **Android Mobile** | [`mobile/`](mobile/) | `Ayushflix-Mobile-3.0.0-*.apk` (universal + ABI splits) |
 | **Android TV** | [`tv/`](tv/) | `Ayushflix-TV-3.0.0-*.apk` (universal + ABI splits) |
-| **Desktop** | [`desktop/`](desktop/) | Windows `.msi`, macOS `.dmg` (`arm64` / `x86_64`), Linux `.deb` / `.rpm` / `.AppImage` |
+| **Desktop** | [`desktop/`](desktop/) | Windows `.exe` / `.msi`, macOS `.dmg` (`arm64` / `x86_64`) |
 | **Smart TV (webOS / Tizen)** | [`webtv/`](webtv/) | `Ayushflix-WebOS-3.0.0.ipk`, `Ayushflix-Tizen-3.0.0.wgt` |
 | **webOS Homebrew Metadata** | [`webosbrew-meta/`](webosbrew-meta/) | [`webosbrew/apps.json`](webosbrew-meta/webosbrew/apps.json) |
 

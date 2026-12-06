@@ -1,0 +1,74 @@
+name: Publish 3.0.0 From Verified Run
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Workflow run ID containing built artifacts
+        required: true
+        default: '47654028227'
+      tag:
+        description: Release tag
+        required: true
+        default: '3.0.0'
+      title:
+        description: Release title
+        required: true
+        default: 'full app reformed'
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  publish:
+    name: Publish ${{ inputs.tag }} (${{ inputs.title }})
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Download built artifacts from run
+        run: |
+          set -euo pipefail
+          mkdir -p release-raw release-flat
+          gh run download "${{ inputs.run_id }}" --repo "${GITHUB_REPOSITORY}" --dir release-raw
+          find release-raw -type f -exec cp -f {} release-flat/ \;
+          cd release-flat
+          sha256sum * > SHA256SUMS.txt
+          ls -lh
+
+      - name: Create or update GitHub Release
+        run: |
+          set -euo pipefail
+          cat <<'EOF' | sed 's/^          //' > release-notes.md
+          ## Ayushflix 3.0.0 — Full App Reformed
+
+          Built cleanly via GitHub Actions:
+          - **Mobile Android**: `Ayushflix-3.0.0.apk` (universal) & `Ayushflix-Mobile-3.0.0-*.apk`
+          - **Android TV**: `Ayushflix-TV-3.0.0-*.apk`
+          - **Desktop**: Windows `.exe` / `.msi`, macOS `.dmg` (`arm64` / `x86_64`)
+          - **Smart TV**: LG webOS `Ayushflix-WebOS-3.0.0.ipk`, Samsung Tizen `Ayushflix-Tizen-3.0.0.wgt`
+          EOF
+
+          mapfile -t assets < <(find release-flat -maxdepth 1 -type f | sort)
+          if (( ${#assets[@]} == 0 )); then
+            echo "No release assets downloaded" >&2
+            exit 1
+          fi
+
+          if gh release view "${{ inputs.tag }}" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
+            gh release edit "${{ inputs.tag }}" \
+              --repo "${GITHUB_REPOSITORY}" \
+              --title "${{ inputs.title }}" \
+              --notes-file release-notes.md
+            gh release upload "${{ inputs.tag }}" "${assets[@]}" \
+              --repo "${GITHUB_REPOSITORY}" \
+              --clobber
+          else
+            gh release create "${{ inputs.tag }}" "${assets[@]}" \
+              --repo "${GITHUB_REPOSITORY}" \
+              --target "${GITHUB_SHA}" \
+              --title "${{ inputs.title }}" \
+              --notes-file release-notes.md \
+              --latest
+          fi

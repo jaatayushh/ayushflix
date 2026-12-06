@@ -390,78 +390,6 @@ jobs:
           path: dist-release/macos/*.dmg
           if-no-files-found: error
 
-  desktop-linux:
-    name: Desktop Linux DEB / RPM / AppImage
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    env:
-      APPIMAGE_TOOL_VERSION: 1.9.1
-      APPIMAGETOOL_SHA256: ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0
-    steps:
-      - name: Check out source
-        uses: actions/checkout@v6
-
-      - name: Install Linux desktop build dependencies
-        working-directory: desktop
-        run: |
-          chmod +x scripts/linux/*.sh || true
-          bash ./scripts/linux/install-desktop-build-dependencies.sh fakeroot rpm cpio zsync
-
-      - name: Set up Java
-        uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: 25
-
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v6
-
-      - name: Build Linux DEB, RPM, and AppImage
-        working-directory: desktop
-        run: |
-          set -euo pipefail
-          chmod +x gradlew scripts/linux/*.sh || true
-          echo "SIMKL_APP_NAME=ayushflix" > local.properties
-          appimagetool_path="${RUNNER_TEMP}/appimagetool-x86_64.AppImage"
-          curl -fsSL -o "${appimagetool_path}" \
-            "https://github.com/AppImage/appimagetool/releases/download/${APPIMAGE_TOOL_VERSION}/appimagetool-x86_64.AppImage"
-          actual_sha256="$(sha256sum "${appimagetool_path}" | awk '{print $1}')"
-          if [[ "${actual_sha256}" != "${APPIMAGETOOL_SHA256}" ]]; then
-            echo "appimagetool SHA-256 mismatch: ${actual_sha256}" >&2
-            exit 1
-          fi
-          chmod +x "${appimagetool_path}"
-          export APPIMAGETOOL="${appimagetool_path}"
-          export APPIMAGE_WEBSITE_URL="https://github.com/jaatayushh/ayushflix"
-          ./gradlew \
-            :composeApp:packageReleaseDeb \
-            :composeApp:packageReleaseRpm \
-            :composeApp:packageReleaseAppImage \
-            -Pcompose.desktop.packaging.checkJdkVendor=false \
-            --no-configuration-cache \
-            --no-daemon \
-            --stacktrace
-
-      - name: Stage Linux packages
-        run: |
-          set -euo pipefail
-          mkdir -p dist-release/linux
-          shopt -s nullglob
-          debs=(desktop/composeApp/build/compose/binaries/main-release/deb/*.deb)
-          rpms=(desktop/composeApp/build/compose/binaries/main-release/rpm/*.rpm)
-          appimgs=(desktop/composeApp/build/compose/release-appimages/*.AppImage)
-          (( ${#debs[@]} > 0 )) && cp "${debs[0]}" dist-release/linux/Ayushflix-Desktop-Linux-x86_64-3.0.0.deb
-          (( ${#rpms[@]} > 0 )) && cp "${rpms[0]}" dist-release/linux/Ayushflix-Desktop-Linux-x86_64-3.0.0.rpm
-          (( ${#appimgs[@]} > 0 )) && cp "${appimgs[0]}" dist-release/linux/Ayushflix-Desktop-Linux-x86_64-3.0.0.AppImage
-          ls -lh dist-release/linux/
-
-      - name: Upload Linux packages
-        uses: actions/upload-artifact@v7
-        with:
-          name: ayushflix-desktop-linux
-          path: dist-release/linux/*
-          if-no-files-found: error
-
   publish-release:
     name: Publish 3.0.0 (full app reformed)
     needs:
@@ -470,7 +398,6 @@ jobs:
       - webtv-packages
       - desktop-windows
       - desktop-macos
-      - desktop-linux
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ github.token }}
@@ -496,7 +423,7 @@ jobs:
           Built cleanly via GitHub Actions across all 4 platforms:
           - **Mobile Android**: `Ayushflix-3.0.0.apk` (universal) & `Ayushflix-Mobile-3.0.0-*.apk`
           - **Android TV**: `Ayushflix-TV-3.0.0-*.apk`
-          - **Desktop**: Windows `.exe` / `.msi`, macOS `.dmg` (`arm64` / `x86_64`), Linux `.deb` / `.rpm` / `.AppImage`
+          - **Desktop**: Windows `.exe` / `.msi`, macOS `.dmg` (`arm64` / `x86_64`)
           - **Smart TV**: LG webOS `Ayushflix-WebOS-3.0.0.ipk`, Samsung Tizen `Ayushflix-Tizen-3.0.0.wgt`
           EOF
 
