@@ -44,10 +44,10 @@ jobs:
           mem_gb=$(( $(sysctl -n hw.memsize) / 1024 / 1024 / 1024 ))
           echo "Detected macOS runner RAM: ${mem_gb} GB"
           if (( mem_gb <= 8 )); then
-            gr_xmx="1280M"
-            kd_xmx="1280M"
+            gr_xmx="2048M"
+            kd_xmx="2048M"
             kn_xmx="5120M"
-            gr_meta="768m"
+            gr_meta="1024m"
             workers="1"
           else
             gr_xmx="2560M"
