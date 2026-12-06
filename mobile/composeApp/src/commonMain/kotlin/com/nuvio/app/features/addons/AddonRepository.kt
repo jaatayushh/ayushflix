@@ -95,7 +95,9 @@ object AddonRepository {
                 enabledByUrl[PRELOADED_CNCVERSE_MANIFEST_URL] = true
                 AddonStorage.markPreloadedDefaultAddons(currentProfileId)
             }
-            enabledByUrl.putIfAbsent(PRELOADED_OPENSUBTITLES_MANIFEST_URL, true)
+            if (!enabledByUrl.containsKey(PRELOADED_OPENSUBTITLES_MANIFEST_URL)) {
+                enabledByUrl[PRELOADED_OPENSUBTITLES_MANIFEST_URL] = true
+            }
             AddonStorage.saveAddonEnabledStates(currentProfileId, enabledByUrl)
         }
         log.d { "initialize() — local addon count: ${storedUrls.size}" }

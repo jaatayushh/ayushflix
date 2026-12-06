@@ -88,7 +88,9 @@ object AddonRepository {
             existingStored == listOf(PRELOADED_CNCVERSE_MANIFEST_URL) -> {
                 val upgraded = existingStored + PRELOADED_OPENSUBTITLES_MANIFEST_URL
                 AddonStorage.saveInstalledAddonUrls(currentProfileId, upgraded)
-                enabledByUrl.putIfAbsent(PRELOADED_OPENSUBTITLES_MANIFEST_URL, true)
+                if (!enabledByUrl.containsKey(PRELOADED_OPENSUBTITLES_MANIFEST_URL)) {
+                    enabledByUrl[PRELOADED_OPENSUBTITLES_MANIFEST_URL] = true
+                }
                 AddonStorage.saveAddonEnabledStates(currentProfileId, enabledByUrl)
                 upgraded
             }
