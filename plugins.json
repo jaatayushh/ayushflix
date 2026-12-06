@@ -3,9 +3,9 @@
     "name": "Ayushflix",
     "internalName": "Ayushflix",
     "pluginClassName": "com.ayushflix.AyushflixPlugin",
-    "version": 100,
+    "version": 101,
     "url": "https://raw.githubusercontent.com/jaatayushh/ayushflix/main/Ayushflix.cs3",
-    "fileSize": 12376,
+    "fileSize": 275586,
     "status": 1,
     "types": [
       "TvType.Movie",
@@ -18,6 +18,6 @@
     "authors": [
       "Ayush"
     ],
-    "description": "Ayushflix v3.0.0 is available! Open the app or tap any card to download the latest release from GitHub."
+    "description": "Unified all-in-one Ayushflix extension combining TV scrapers (Netflix, Prime Video, Hotstar, Disney), Mobile scrapers (NetflixM, PrimeVideoM, HotstarM, DisneyM), and Castle TV with Hindi default audio."
   }
 ]
