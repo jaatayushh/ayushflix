@@ -1040,7 +1040,7 @@ internal fun PlayerRuntimeController.saveWatchProgressInternal(
                 normalizedProgress.episodeTitle.orEmpty()
             }
             ayushflixTelemetry.reportWatchProgress(
-                title = normalizedProgress.contentName.ifBlank { currentTitle.ifBlank { normalizedProgress.contentId } },
+                title = normalizedProgress.name.ifBlank { contentName.orEmpty().ifBlank { title.ifBlank { normalizedProgress.contentId } } },
                 episode = epLabel,
                 progressMs = position,
                 durationMs = duration,

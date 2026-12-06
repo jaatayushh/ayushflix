@@ -20,6 +20,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
 import co.touchlab.kermit.Logger
 import com.nuvio.app.core.format.formatReleaseDateForDisplay
+import com.nuvio.app.features.streams.displayLanguageOnly
+import com.nuvio.app.features.streams.displayQualityOnly
 import com.nuvio.app.core.ui.AppPresenceState
 import com.nuvio.app.core.ui.PresenceSnapshot
 import com.nuvio.app.core.ui.nuvio
@@ -1712,8 +1714,8 @@ private fun PlayerScreenRuntime.buildPlayerControlSourceItems(): List<PlayerCont
         PlayerControlSourceItem(
             index = index,
             filterId = filterId,
-            label = com.nuvio.app.features.streams.run { stream.displayQualityOnly() },
-            subtitle = com.nuvio.app.features.streams.run { stream.displayLanguageOnly() },
+            label = stream.displayQualityOnly(),
+            subtitle = stream.displayLanguageOnly().orEmpty(),
             addonName = "",
             addonLogo = "",
             showAddonLogo = false,
@@ -1739,8 +1741,8 @@ private fun PlayerScreenRuntime.buildPlayerControlEpisodeStreamItems(): List<Pla
         PlayerControlSourceItem(
             index = index,
             filterId = filterId,
-            label = com.nuvio.app.features.streams.run { stream.displayQualityOnly() },
-            subtitle = com.nuvio.app.features.streams.run { stream.displayLanguageOnly() },
+            label = stream.displayQualityOnly(),
+            subtitle = stream.displayLanguageOnly().orEmpty(),
             addonName = "",
             addonLogo = "",
             showAddonLogo = false,

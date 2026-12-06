@@ -1383,7 +1383,7 @@ private fun StreamActionsSheet(
                     overflow = TextOverflow.Ellipsis,
                 )
                 stream.displayLanguageOnly()
-                    .takeIf { it.isNotBlank() }
+                    ?.takeIf { it.isNotBlank() }
                     ?.let { subtitle ->
                         Text(
                             text = subtitle,

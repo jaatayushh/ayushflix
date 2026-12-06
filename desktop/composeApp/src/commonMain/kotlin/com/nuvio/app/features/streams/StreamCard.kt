@@ -165,7 +165,7 @@ internal fun StreamCard(
                 }
             }
 
-            val languageLabel = stream.displayLanguageOnly()
+            val languageLabel = stream.displayLanguageOnly().orEmpty()
             if (languageLabel.isNotBlank()) {
                 Spacer(modifier = Modifier.height(3.dp))
                 Text(

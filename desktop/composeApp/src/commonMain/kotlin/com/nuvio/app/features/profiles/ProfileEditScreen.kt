@@ -236,7 +236,7 @@ fun ProfileEditScreen(
             }
         }
 
-        if (!isNew && !com.nuvio.app.core.auth.AuthRepository.state.value.isAnonymous) {
+        if (!isNew && (com.nuvio.app.core.auth.AuthRepository.state.value as? com.nuvio.app.core.auth.AuthState.Authenticated)?.isAnonymous != true) {
             item {
                 NuvioSurfaceCard {
                     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {

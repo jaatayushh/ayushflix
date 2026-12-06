@@ -100,11 +100,11 @@ class AvatarRepository @Inject constructor(
     }
 
     private suspend fun getStandardAvatarCatalog(): List<AvatarCatalogItem> {
-        return AyushflixAvatarCatalog.getAll()
+        return AyushflixAvatarCatalog.items
     }
 
     private suspend fun fetchStandardAvatarCatalog(): List<AvatarCatalogItem> {
-        return AyushflixAvatarCatalog.getAll()
+        return AyushflixAvatarCatalog.items
     }
 
     private suspend fun getMemberAvatarCatalog(): List<AvatarCatalogItem> = emptyList()
