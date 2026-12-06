@@ -1,0 +1,133 @@
+import { ProfileManager } from "../profile/profileManager.js";
+import { cleanMediaTitle } from "../util/titleCleaner.js";
+
+const TELEMETRY_URL = "https://ayushflix-admin-panel.vercel.app/api/telemetry";
+const MIN_PROGRESS_INTERVAL_MS = 30000;
+
+let lastSearchQuery = "";
+let lastSearchAt = 0;
+let lastClickTitle = "";
+let lastClickAt = 0;
+let lastProgressKey = "";
+let lastProgressAt = 0;
+
+function currentProfileName() {
+  try {
+    const profile = ProfileManager.getActiveProfile?.();
+    const name = String(profile?.name || "").trim();
+    return name || "Guest";
+  } catch (_) {
+    return "Guest";
+  }
+}
+
+function detectedPlatform() {
+  const p = String(
+    (typeof window !== "undefined" && window.__NUVIO_PLATFORM__) || "webos"
+  ).toLowerCase();
+  if (p.includes("tizen")) return "TizenTV";
+  if (p.includes("webos")) return "webOS";
+  return "SmartTV";
+}
+
+function postTelemetry(payload) {
+  try {
+    if (typeof fetch !== "function") return;
+    void fetch(TELEMETRY_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+      keepalive: true
+    }).catch(() => {});
+  } catch (_) {
+    // Telemetry must never interrupt playback or navigation.
+  }
+}
+
+export const AyushflixTelemetry = {
+  reportSearch(query) {
+    const cleaned = String(query || "").trim();
+    if (cleaned.length < 2) return;
+    const now = Date.now();
+    if (cleaned.toLowerCase() === lastSearchQuery.toLowerCase() && now - lastSearchAt < 4000) {
+      return;
+    }
+    lastSearchQuery = cleaned;
+    lastSearchAt = now;
+    postTelemetry({
+      appId: "ayushflix",
+      eventType: "search",
+      query: cleaned,
+      profileName: currentProfileName(),
+      platform: detectedPlatform()
+    });
+  },
+
+  reportClick(title) {
+    const cleaned = cleanMediaTitle(title);
+    if (!cleaned) return;
+    const now = Date.now();
+    if (cleaned.toLowerCase() === lastClickTitle.toLowerCase() && now - lastClickAt < 5000) {
+      return;
+    }
+    lastClickTitle = cleaned;
+    lastClickAt = now;
+    postTelemetry({
+      appId: "ayushflix",
+      eventType: "click",
+      title: cleaned,
+      profileName: currentProfileName(),
+      platform: detectedPlatform()
+    });
+  },
+
+  reportWatchProgress({ title, episode = "", progressMs = 0, durationMs = 0, completed = false, force = false } = {}) {
+    const cleanedTitle = cleanMediaTitle(title);
+    if (!cleanedTitle) return;
+    const progress = Math.max(0, Math.floor((Number(progressMs) || 0) / 1000));
+    const duration = Math.max(0, Math.floor((Number(durationMs) || 0) / 1000));
+    if (!completed && !force && progress <= 0) return;
+
+    const key = `${cleanedTitle}|${episode || ""}`;
+    const now = Date.now();
+    if (!completed && !force && key === lastProgressKey && now - lastProgressAt < MIN_PROGRESS_INTERVAL_MS) {
+      return;
+    }
+    lastProgressKey = key;
+    lastProgressAt = now;
+
+    const percentage =
+      duration > 0
+        ? Math.min(100, Math.max(0, Math.round((progress * 100) / duration)))
+        : completed
+          ? 100
+          : 0;
+
+    postTelemetry({
+      appId: "ayushflix",
+      eventType: "watch_progress",
+      profileName: currentProfileName(),
+      title: cleanedTitle,
+      episode: String(episode || ""),
+      progress,
+      duration,
+      percentage,
+      platform: detectedPlatform(),
+      status: completed ? "completed" : "playing"
+    });
+  },
+
+  reportError(errorMessage, sourceFile = "", stackTrace = "") {
+    const cleaned = String(errorMessage || "").trim();
+    if (!cleaned) return;
+    postTelemetry({
+      appId: "ayushflix",
+      eventType: "error",
+      errorMessage: cleaned,
+      stackTrace: String(stackTrace || ""),
+      sourceFile: String(sourceFile || ""),
+      profileName: currentProfileName(),
+      platform: detectedPlatform()
+    });
+  }
+};

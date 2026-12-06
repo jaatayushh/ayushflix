@@ -1,0 +1,6 @@
+desktop/composeApp/src/desktopMain/native/macos/runtime/**/*.dylib filter=lfs diff=lfs merge=lfs -text
+webtv/**/* text=auto eol=lf
+*.sh text eol=lf
+gradlew text eol=lf
+*.mjs text eol=lf
+*.bat text eol=crlf

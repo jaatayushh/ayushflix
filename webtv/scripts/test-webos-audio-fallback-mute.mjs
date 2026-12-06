@@ -1,0 +1,288 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
+
+const { Platform } = await import("../js/platform/index.js");
+const { PlayerController } = await import("../js/core/player/playerController.js");
+const { createPlayerControllerMethods03 } =
+  await import("../js/core/player/playerControllerMethods-03-start-av-play-tick-timer.js");
+const { createPlayerScreenMethods30 } =
+  await import("../js/ui/screens/player/playerScreenMethods-30-schedule-buffering-spinner-refresh.js");
+const { createPlayerVideoEventHandlers } =
+  await import("../js/ui/screens/player/playerVideoEventHandlers.js");
+const { createWebOsDtsAudioMethods } =
+  await import("../js/platform/webos/webosDtsAudioTranscoder.js");
+Platform.isWebOS = () => true;
+
+for (const automaticFallback of [false, true]) {
+  test(`failed startup selection settles the gate (automatic fallback: ${automaticFallback})`, () => {
+    const pending = {
+      selectionKind: "embedded",
+      selectedTrackIndex: 1,
+      automaticFallback,
+      entryId: "english"
+    };
+    const screen = {
+      ...createPlayerScreenMethods30(),
+      startupAudioGateActive: true,
+      startupAudioPreferenceApplied: false,
+      pendingWebOsAudioSelection: pending,
+      clearStartupAudioPreferenceRetry() {},
+      invalidateTrackDialogCaches() {},
+      renderControlButtons() {},
+      renderAudioDialog() {},
+      scheduleLoadingCompletionCheck() {}
+    };
+    PlayerController.getPlaybackReadyState = () => 4;
+    const handlers = createPlayerVideoEventHandlers.call(screen, {}, () => false);
+    handlers.onWebOsAudioTrackSelectionChanged({ detail: { ...pending, status: "failed" } });
+    assert.equal(screen.pendingWebOsAudioSelection, null);
+    assert.equal(screen.startupAudioPreferenceApplied, true);
+    assert.equal(screen.isStartupGateReleaseReady(), true);
+    assert.equal(
+      screen.failedAutomaticAudioFallbackEntryId,
+      automaticFallback ? "english" : undefined
+    );
+  });
+}
+
+test("manual playback failure does not change settled startup preferences", () => {
+  const pending = { selectionKind: "embedded", selectedTrackIndex: 1 };
+  const screen = {
+    startupAudioGateActive: false,
+    startupAudioPreferenceApplied: false,
+    pendingWebOsAudioSelection: pending,
+    invalidateTrackDialogCaches() {},
+    renderControlButtons() {},
+    renderAudioDialog() {}
+  };
+  createPlayerVideoEventHandlers
+    .call(screen, {}, () => false)
+    .onWebOsAudioTrackSelectionChanged({ detail: { ...pending, status: "failed" } });
+  assert.equal(screen.startupAudioPreferenceApplied, false);
+});
+
+for (const { gated, muted, releaseDuringReload } of [
+  { gated: true, muted: true, releaseDuringReload: false },
+  { gated: true, muted: true, releaseDuringReload: true },
+  { gated: false, muted: true, releaseDuringReload: false },
+  { gated: false, muted: false, releaseDuringReload: false }
+]) {
+  test(`native reload restores mute (gate: ${gated}, muted: ${muted}, release: ${releaseDuringReload})`, async () => {
+    const video = Object.assign(new EventTarget(), {
+      muted,
+      readyState: 4,
+      currentTime: 1,
+      duration: 100,
+      play: () => Promise.resolve(),
+      pause() {}
+    });
+    const controller = {
+      ...createPlayerControllerMethods03(),
+      ...createWebOsDtsAudioMethods(),
+      video,
+      startupAudioGateActive: gated,
+      startupPresentationAudioMuted: gated,
+      isPlaying: true,
+      isUsingNativePlayback: () => true,
+      isUsingAvPlay: () => false,
+      currentPlaybackUrl: "http://example.test/original.mkv",
+      webOsDtsAudioState: { id: "old-conversion" },
+      webOsDtsAudioFailures: new Set(),
+      emitVideoEvent() {},
+      resetNativeMediaState() {},
+      resume() {},
+      applyNativeSource() {
+        if (releaseDuringReload) {
+          this.setStartupAudioGate(false, { resume: false });
+          this.setStartupPresentationAudioMuted(false);
+        }
+        queueMicrotask(() => video.dispatchEvent(new Event("loadedmetadata")));
+      },
+      requestConfirmedWebOsAudioTrackSelection() {
+        return true;
+      }
+    };
+    controller.setWebOsAudioTrackWithDtsConversion({}, 0, 0, "embedded", false);
+    await new Promise((resolve) => setImmediate(resolve));
+    const expectedMuted = releaseDuringReload ? false : muted;
+    assert.equal(video.muted, expectedMuted);
+    assert.equal(controller.webOsDtsAudioState.originalMuted, expectedMuted);
+    controller.stopWebOsDtsAudioTranscode();
+  });
+}
+
+function reloadFixture({ exactSeek, gated = true, resumeAfterSwitch = false }) {
+  const calls = [];
+  const video = Object.assign(new EventTarget(), {
+    muted: true,
+    readyState: 4,
+    currentTime: 7,
+    duration: 100,
+    play: () => Promise.resolve(),
+    pause() {
+      calls.push("pause");
+    }
+  });
+  let setTime = null;
+  Object.defineProperty(video, "currentTime", {
+    get: () => 7,
+    set: (value) => {
+      setTime = value;
+    }
+  });
+  const controller = {
+    ...createPlayerControllerMethods03(),
+    ...createWebOsDtsAudioMethods(),
+    video,
+    startupAudioGateActive: gated,
+    startupPresentationAudioMuted: gated,
+    isPlaying: !gated,
+    isUsingNativePlayback: () => true,
+    isUsingAvPlay: () => false,
+    currentPlaybackUrl: "http://example.test/original.mkv",
+    webOsDtsAudioState: { id: "old-conversion" },
+    webOsDtsAudioFailures: new Set(),
+    emitVideoEvent() {},
+    resetNativeMediaState() {},
+    resume() {
+      calls.push("resume");
+    },
+    applyNativeSource() {
+      queueMicrotask(() => video.dispatchEvent(new Event("loadedmetadata")));
+    },
+    requestConfirmedWebOsAudioTrackSelection() {
+      return true;
+    }
+  };
+  if (exactSeek) {
+    controller.seekWebOsExactly = (position, options) => {
+      calls.push(["exact", position, options.paused]);
+      return true;
+    };
+  }
+  controller.setWebOsAudioTrackWithDtsConversion({}, 0, 0, "embedded", false, resumeAfterSwitch);
+  return { controller, video, calls, setTime: () => setTime };
+}
+
+test("startup conversion holds the first frame instead of playing the silent original", () => {
+  const { controller, calls } = reloadFixture({ exactSeek: true, gated: true });
+  assert.deepEqual(calls, ["pause"]);
+  controller.stopWebOsDtsAudioTranscode();
+});
+
+test("conversion reload restores the position with the exact seek", async () => {
+  const { controller, video, calls, setTime } = reloadFixture({ exactSeek: true });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(calls, ["pause", ["exact", 7, false]]);
+  assert.equal(setTime(), null);
+  assert.equal(video.muted, true);
+  controller.stopWebOsDtsAudioTranscode();
+});
+
+test("conversion reload without the exact seek falls back to currentTime", async () => {
+  const { controller, calls, setTime } = reloadFixture({ exactSeek: false });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(setTime(), 7);
+  assert.equal(calls[0], "pause");
+  assert.equal(
+    calls.some((call) => Array.isArray(call)),
+    false
+  );
+  controller.stopWebOsDtsAudioTranscode();
+});
+
+test("track switch during the exact seek keeps the pre-seek mute state", async () => {
+  const { controller, video } = reloadFixture({ exactSeek: true, gated: false });
+  await new Promise((resolve) => setImmediate(resolve));
+  // The exact seek mutes the video while it decodes to the target position.
+  controller.webOsDtsAudioState.originalMuted = false;
+  video.muted = true;
+  controller.isWebOsExactSeekInFlight = () => true;
+  controller.setWebOsAudioTrackWithDtsConversion({}, 0, 0, "embedded", false);
+  assert.equal(controller.webOsDtsAudioState.originalMuted, false);
+  controller.stopWebOsDtsAudioTranscode();
+});
+
+const { createPlayerScreenMethods31 } =
+  await import("../js/ui/screens/player/playerScreenMethods-31-seek-playback-seconds.js");
+
+for (const withOverlay of [true, false]) {
+  for (const blockedBy of [null, "gate", "frame", "advance", "restore", "error", "external"]) {
+    test(`hidden loading overlay releases presentation mute only after startup is ready (${blockedBy}, overlay: ${withOverlay})`, () => {
+      const video = { muted: true, defaultMuted: true, volume: 1 };
+      Object.assign(PlayerController, {
+        video,
+        startupAudioGateActive: blockedBy === "gate",
+        startupPresentationAudioMuted: true,
+        webOsDtsAudioState: { originalMuted: true }
+      });
+      const screen = {
+        ...createPlayerScreenMethods30(),
+        ...createPlayerScreenMethods31(),
+        loadingVisible: false,
+        hasPresentedPlaybackFrame: blockedBy !== "frame",
+        startupPlaybackHasAdvanced: blockedBy !== "advance",
+        startupAudioGateActive: blockedBy === "gate",
+        pendingPlaybackRestore: blockedBy === "restore" ? {} : null,
+        uiRefs: withOverlay
+          ? { loadingOverlay: { classList: { add() {}, remove() {}, toggle() {} } } }
+          : {},
+        isStartupLoadingVisible: () => false,
+        isBufferingSpinnerVisible: () => false,
+        isStartupErrorVisible: () => blockedBy === "error",
+        isExternalFrameMode: () => blockedBy === "external",
+        isBufferingForPauseOverlay: () => false,
+        isStartupGateReleaseReady: () => false,
+        clearBufferingSpinnerTimer() {},
+        renderSkipIntroButton() {},
+        renderNextEpisodeCard() {}
+      };
+      screen.updateLoadingVisibility();
+      assert.equal(PlayerController.startupPresentationAudioMuted, blockedBy !== null);
+      assert.equal(video.muted, blockedBy !== null);
+      assert.equal(PlayerController.webOsDtsAudioState.originalMuted, blockedBy !== null);
+    });
+  }
+}
+
+const { createPlayerScreenMethods61 } =
+  await import("../js/ui/screens/player/playerScreenMethods-61-apply-audio-track.js");
+
+const originalEmbeddedSetter = PlayerController.setWebOsEmbeddedAudioTrack;
+
+for (const platform of ["browser", "webos", "tizen-html5", "tizen-avplay"]) {
+  test(`embedded startup audio retains pending confirmation only on webOS (${platform})`, () => {
+    Platform.isWebOS = () => platform === "webos";
+    Platform.isTizen = () => platform.startsWith("tizen");
+    PlayerController.isUsingAvPlay = () => platform === "tizen-avplay";
+    PlayerController.isUsingNativePlayback = () => true;
+    PlayerController.setAvPlayAudioTrack = () => true;
+    PlayerController.getPlaybackReadyState = () => 4;
+    PlayerController.webOsDtsAudioState = null;
+    const screen = {
+      ...createPlayerScreenMethods30(),
+      ...createPlayerScreenMethods61(),
+      startupAudioGateActive: true,
+      startupAudioPreferenceApplied: true,
+      pendingWebOsAudioSelection: null,
+      getAudioEntries: () => [{ id: "audio-embedded-0", embeddedAudioTrackIndex: 0 }],
+      isAudioEntryPending: () => false,
+      getEmbeddedAudioTrackByEmbeddedIndex: () => ({ nativeTrackIndex: 0 }),
+      getAudioTrackPreference: () => ({}),
+      invalidateTrackDialogCaches() {},
+      renderControlButtons() {},
+      renderAudioDialog() {}
+    };
+    // Use the real non-webOS setter: it rejects the webOS operation without emitting confirmation.
+    if (platform === "webos") {
+      PlayerController.setWebOsEmbeddedAudioTrack = () => true;
+    } else {
+      PlayerController.setWebOsEmbeddedAudioTrack = originalEmbeddedSetter;
+    }
+    screen.applyAudioTrack(0, { automaticFallback: true });
+    assert.equal(Boolean(screen.pendingWebOsAudioSelection), platform === "webos");
+    assert.equal(screen.isStartupGateReleaseReady(), platform !== "webos");
+  });
+}

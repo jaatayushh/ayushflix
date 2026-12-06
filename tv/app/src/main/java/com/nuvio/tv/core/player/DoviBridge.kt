@@ -1,0 +1,411 @@
+package com.nuvio.tv.core.player
+
+import android.util.Log
+import com.nuvio.tv.BuildConfig
+import java.util.concurrent.atomic.AtomicLong
+
+object DoviBridge {
+    private const val TAG = "DoviBridge"
+    private const val LIB_NAME = "dovi_bridge"
+
+    data class RealtimeConversionProbe(
+        val supported: Boolean,
+        val reason: String,
+        val bridgeVersion: String?,
+        val extractorHookReady: Boolean,
+        val selfTest: SelfTestResult
+    )
+
+    data class SelfTestResult(
+        val passed: Boolean,
+        val reason: String,
+        val inputBytes: Int,
+        val outputBytes: Int
+    )
+
+    private val nativeLoaded: Boolean by lazy { loadNativeLibrary() }
+    private var cachedSelfTestResult: SelfTestResult? = null
+    private val conversionCallCount = AtomicLong(0L)
+    private val conversionSuccessCount = AtomicLong(0L)
+
+    val isNativeEnabledInBuild: Boolean
+        get() = BuildConfig.DOVI_NATIVE_ENABLED
+
+    val isExtractorHookReadyInBuild: Boolean
+        get() = BuildConfig.DOVI_EXTRACTOR_HOOK_READY
+
+    val isLibraryLoaded: Boolean
+        get() = nativeLoaded
+
+    fun isAvailable(): Boolean = isNativeEnabledInBuild && nativeLoaded
+
+    fun getBridgeVersionOrNull(): String? {
+        if (!isAvailable()) return null
+        return runCatching { nativeGetBridgeVersion() }
+            .onFailure { Log.w(TAG, "Failed to read bridge version: ${it.message}") }
+            .getOrNull()
+    }
+
+    fun probeRealtimeConversionSupport(streamUrl: String): RealtimeConversionProbe {
+        if (!isNativeEnabledInBuild) {
+            return RealtimeConversionProbe(
+                supported = false,
+                reason = "native-disabled-in-build",
+                bridgeVersion = null,
+                extractorHookReady = isExtractorHookReadyInBuild,
+                selfTest = SelfTestResult(
+                    passed = false,
+                    reason = "not-run",
+                    inputBytes = 0,
+                    outputBytes = 0
+                )
+            )
+        }
+        if (!nativeLoaded) {
+            return RealtimeConversionProbe(
+                supported = false,
+                reason = "native-library-load-failed",
+                bridgeVersion = null,
+                extractorHookReady = isExtractorHookReadyInBuild,
+                selfTest = SelfTestResult(
+                    passed = false,
+                    reason = "not-run",
+                    inputBytes = 0,
+                    outputBytes = 0
+                )
+            )
+        }
+        if (!isExtractorHookReadyInBuild) {
+            return RealtimeConversionProbe(
+                supported = false,
+                reason = "extractor-hook-not-integrated",
+                bridgeVersion = getBridgeVersionOrNull(),
+                extractorHookReady = false,
+                selfTest = runStartupSelfTest(streamUrl)
+            )
+        }
+
+        val bridgeVersion = runCatching { nativeGetBridgeVersion() }
+            .onFailure { Log.w(TAG, "probe version failed host=${streamUrl.safeHost()}: ${it.message}") }
+            .getOrNull()
+
+        val ready = runCatching { nativeIsConversionPathReady() }
+            .onFailure { Log.w(TAG, "probe readiness failed host=${streamUrl.safeHost()}: ${it.message}") }
+            .getOrDefault(false)
+
+        val selfTest = runStartupSelfTest(streamUrl)
+        if (!selfTest.passed) {
+            return RealtimeConversionProbe(
+                supported = false,
+                reason = "self-test-failed:${selfTest.reason}",
+                bridgeVersion = bridgeVersion,
+                extractorHookReady = true,
+                selfTest = selfTest
+            )
+        }
+
+        return if (ready) {
+            RealtimeConversionProbe(
+                supported = true,
+                reason = "ready",
+                bridgeVersion = bridgeVersion,
+                extractorHookReady = true,
+                selfTest = selfTest
+            )
+        } else {
+            RealtimeConversionProbe(
+                supported = false,
+                reason = "bridge-reports-not-ready",
+                bridgeVersion = bridgeVersion,
+                extractorHookReady = true,
+                selfTest = selfTest
+            )
+        }
+    }
+
+    fun runStartupSelfTest(streamUrl: String): SelfTestResult {
+        cachedSelfTestResult?.let { return it }
+        if (!isAvailable()) {
+            return SelfTestResult(
+                passed = false,
+                reason = "native-unavailable",
+                inputBytes = 0,
+                outputBytes = 0
+            )
+        }
+
+        val payload = byteArrayOf(
+            0x7c, 0x01, 0x20, 0x40,
+            0x21, 0x33, 0x55, 0x77, 0x11, 0x02, 0x06, 0x10
+        )
+        val output = runCatching { nativeConvertDv7RpuToDv81(payload, 2, false) }
+            .onFailure { Log.w(TAG, "Self-test conversion failed: ${it.message}") }
+            .getOrNull()
+        val result = if (output != null && output.isNotEmpty()) {
+            SelfTestResult(
+                passed = true,
+                reason = if (output.contentEquals(payload)) {
+                    "bridge-path-ok-passthrough"
+                } else {
+                    "bridge-path-ok-transformed"
+                },
+                inputBytes = payload.size,
+                outputBytes = output.size
+            )
+        } else if (runCatching { nativeIsConversionPathReady() }.getOrDefault(false)) {
+            // The synthetic payload is not guaranteed to be a valid single-frame RPU.
+            // If the native bridge reports ready, do not hard-disable runtime probing here.
+            SelfTestResult(
+                passed = true,
+                reason = "bridge-ready-selftest-unverifiable",
+                inputBytes = payload.size,
+                outputBytes = output?.size ?: 0
+            )
+        } else {
+            SelfTestResult(
+                passed = false,
+                reason = "null-or-empty-output",
+                inputBytes = payload.size,
+                outputBytes = output?.size ?: 0
+            )
+        }
+
+        cachedSelfTestResult = result
+        Log.i(
+            TAG,
+            "Self-test host=${streamUrl.safeHost()} passed=${result.passed} " +
+                "reason=${result.reason} bytes=${result.inputBytes}->${result.outputBytes}"
+        )
+        return result
+    }
+
+    fun resetRuntimeCounters() {
+        conversionCallCount.set(0L)
+        conversionSuccessCount.set(0L)
+    }
+
+    fun getConversionCallCount(): Long = conversionCallCount.get()
+
+    fun getConversionSuccessCount(): Long = conversionSuccessCount.get()
+
+    fun convertDv7RpuToDv81(payload: ByteArray, mode: Int = 1, zeroLevel5: Boolean = false): ByteArray? {
+        if (!isAvailable() || payload.isEmpty()) return null
+        conversionCallCount.incrementAndGet()
+        val converted = runCatching { nativeConvertDv7RpuToDv81(payload, mode, zeroLevel5) }
+            .onFailure { Log.w(TAG, "Conversion failed: ${it.message}") }
+            .getOrNull()
+        if (converted != null && converted.isNotEmpty()) {
+            conversionSuccessCount.incrementAndGet()
+        }
+        return converted
+    }
+
+    // Reusable output buffer for the non-allocating path. Sized for typical RPU NALs; grows on
+    // demand if the native side reports a larger required size (see negative-return contract
+    // in [convertDv7RpuToDv81NonAllocating]). Read by the transformer on the same thread that made
+    // the call, immediately after it returns.
+    @JvmField
+    @Volatile
+    var rpuOutBuffer = ByteArray(4096)
+
+    /**
+     * Converts a DV7 RPU NAL to DV8.1 into [rpuOutBuffer] with no per-call JVM allocation.
+     *
+     * Returns the number of bytes written (> 0) on success, or 0 on failure. If the native
+     * output does not fit in [rpuOutBuffer], the native layer returns the negative required
+     * size; we grow the buffer to that size and retry exactly once instead of truncating.
+     */
+    fun convertDv7RpuToDv81NonAllocating(
+        sample: ByteArray,
+        offset: Int,
+        len: Int,
+        mode: Int = 1,
+        zeroLevel5: Boolean = false
+    ): Int {
+        if (!isAvailable() || len <= 0) return 0
+        conversionCallCount.incrementAndGet()
+        var written = runCatching {
+            nativeConvertDv7RpuToDv81NonAllocating(sample, offset, len, rpuOutBuffer, mode, zeroLevel5)
+        }.onFailure { Log.w(TAG, "Non-allocating conversion failed: ${it.message}") }
+            .getOrDefault(0)
+        if (written < 0) {
+            // Output didn't fit: grow the reusable buffer to the required size and retry once.
+            val required = -written
+            rpuOutBuffer = ByteArray(maxOf(required, rpuOutBuffer.size * 2))
+            written = runCatching {
+                nativeConvertDv7RpuToDv81NonAllocating(sample, offset, len, rpuOutBuffer, mode, zeroLevel5)
+            }.onFailure { Log.w(TAG, "Non-allocating retry failed: ${it.message}") }
+                .getOrDefault(0)
+        }
+        if (written > 0) {
+            conversionSuccessCount.incrementAndGet()
+        }
+        return written
+    }
+
+    /**
+     * Zeroes non-zero Dolby Vision Level 5 (active area / letterbox) offsets in an RPU NAL
+     * into [rpuOutBuffer] without changing the DV profile or per-frame conversion counters.
+     *
+     * Returns the number of bytes written (> 0) when L5 was non-zero and rewritten, or 0
+     * when L5 was absent, already all-zero, or libdovi is unavailable.
+     */
+    fun zeroDoviLevel5NonAllocating(
+        sample: ByteArray,
+        offset: Int,
+        len: Int
+    ): Int {
+        if (!isAvailable() || len <= 0) return 0
+        var written = runCatching {
+            nativeZeroDoviLevel5NonAllocating(sample, offset, len, rpuOutBuffer)
+        }.onFailure { Log.w(TAG, "L5 zeroing failed: ${it.message}") }
+            .getOrDefault(0)
+        if (written < 0) {
+            val required = -written
+            rpuOutBuffer = ByteArray(maxOf(required, rpuOutBuffer.size * 2))
+            written = runCatching {
+                nativeZeroDoviLevel5NonAllocating(sample, offset, len, rpuOutBuffer)
+            }.onFailure { Log.w(TAG, "L5 zeroing retry failed: ${it.message}") }
+                .getOrDefault(0)
+        }
+        return written.coerceAtLeast(0)
+    }
+
+    /**
+     * Processes an HEVC video sample in native C++ layer.
+     * Optionally converts or strips Dolby Vision RPUs, zeroes non-zero L5 offsets, and strips HDR10+ SEIs.
+     * Returns the size of the rewritten sample, or 0 if no changes were made.
+     * If the output buffer was too small, grows the buffer and retries once.
+     */
+    fun processVideoSampleNonAllocating(
+        sample: ByteArray,
+        sampleLen: Int,
+        nalFormat: Int, // 0 for Annex-B, 1 for Length-Delimited
+        nalLengthFieldLength: Int,
+        convertDovi: Boolean,
+        doviMode: Int,
+        doviProfile: Int,
+        stripDoviRpu: Boolean,
+        stripHdr10Plus: Boolean,
+        zeroDoviLevel5: Boolean = false
+    ): Int {
+        if (!isAvailable() || sampleLen <= 0) return 0
+
+        var packed = runCatching {
+            nativeProcessVideoSample(
+                sample = sample,
+                sampleLen = sampleLen,
+                nalFormat = nalFormat,
+                nalLengthFieldLength = nalLengthFieldLength,
+                outBuffer = rpuOutBuffer,
+                convertDovi = convertDovi,
+                doviMode = doviMode,
+                doviProfile = doviProfile,
+                stripDoviRpu = stripDoviRpu,
+                stripHdr10Plus = stripHdr10Plus,
+                zeroDoviLevel5 = zeroDoviLevel5
+            )
+        }.onFailure { Log.w(TAG, "nativeProcessVideoSample failed: ${it.message}") }
+            .getOrDefault(0L)
+
+        var written = packed.toInt()
+        if (written < 0) {
+            val required = -written
+            rpuOutBuffer = ByteArray(maxOf(required, rpuOutBuffer.size * 2))
+            packed = runCatching {
+                nativeProcessVideoSample(
+                    sample = sample,
+                    sampleLen = sampleLen,
+                    nalFormat = nalFormat,
+                    nalLengthFieldLength = nalLengthFieldLength,
+                    outBuffer = rpuOutBuffer,
+                    convertDovi = convertDovi,
+                    doviMode = doviMode,
+                    doviProfile = doviProfile,
+                    stripDoviRpu = stripDoviRpu,
+                    stripHdr10Plus = stripHdr10Plus,
+                    zeroDoviLevel5 = zeroDoviLevel5
+                )
+            }.onFailure { Log.w(TAG, "nativeProcessVideoSample retry failed: ${it.message}") }
+                .getOrDefault(0L)
+            written = packed.toInt()
+        }
+
+        if (written >= 0) {
+            val rpuCalls = (packed ushr 32) and 0xFFFFL
+            val rpuSuccesses = (packed ushr 48) and 0xFFFFL
+            if (rpuCalls > 0L) {
+                conversionCallCount.addAndGet(rpuCalls)
+            }
+            if (rpuSuccesses > 0L) {
+                conversionSuccessCount.addAndGet(rpuSuccesses)
+            }
+        }
+        return written
+    }
+
+    private fun loadNativeLibrary(): Boolean {
+        if (!isNativeEnabledInBuild) {
+            return false
+        }
+        return try {
+            System.loadLibrary(LIB_NAME)
+            Log.i(TAG, "Loaded native library: $LIB_NAME")
+            true
+        } catch (t: Throwable) {
+            Log.w(TAG, "Failed to load native library $LIB_NAME: ${t.message}")
+            false
+        }
+    }
+
+    private fun String.safeHost(): String {
+        return runCatching { android.net.Uri.parse(this).host ?: "unknown" }.getOrDefault("unknown")
+    }
+
+    @JvmStatic
+    private external fun nativeGetBridgeVersion(): String
+
+    @JvmStatic
+    private external fun nativeIsConversionPathReady(): Boolean
+
+    @JvmStatic
+    private external fun nativeConvertDv7RpuToDv81(
+        payload: ByteArray,
+        mode: Int,
+        zeroLevel5: Boolean
+    ): ByteArray?
+
+    @JvmStatic
+    private external fun nativeConvertDv7RpuToDv81NonAllocating(
+        sample: ByteArray,
+        offset: Int,
+        len: Int,
+        outBuffer: ByteArray,
+        mode: Int,
+        zeroLevel5: Boolean
+    ): Int
+
+    @JvmStatic
+    private external fun nativeZeroDoviLevel5NonAllocating(
+        sample: ByteArray,
+        offset: Int,
+        len: Int,
+        outBuffer: ByteArray
+    ): Int
+
+    @JvmStatic
+    private external fun nativeProcessVideoSample(
+        sample: ByteArray,
+        sampleLen: Int,
+        nalFormat: Int,
+        nalLengthFieldLength: Int,
+        outBuffer: ByteArray,
+        convertDovi: Boolean,
+        doviMode: Int,
+        doviProfile: Int,
+        stripDoviRpu: Boolean,
+        stripHdr10Plus: Boolean,
+        zeroDoviLevel5: Boolean
+    ): Long
+}
+

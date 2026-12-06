@@ -1,0 +1,402 @@
+/* Tizen TV menu-transition fast path (all Samsung Tizen TVs).
+   Width + blur + slide animations force layout/paint on every frame on TV
+   compositors — old Chromium (software raster) and modern engines on
+   mid-range panels alike. Constrained runtimes set performance-constrained
+   on <html>/<body> (see js/app.js applyPerformanceMode); .legacy-tizen is
+   set for every Tizen TV (see js/app.js). Make those menus instant.
+
+   Home focus motion (card scale, poster expansion, camera tween) is gated
+   on performance-constrained only: every Samsung set carries legacy-tizen
+   as a layout fallback, and a 2022+ Tizen composites transform and opacity
+   as well as webOS does, so it keeps the Android TV motion (#1250). */
+
+.performance-constrained .nuvio-route-slide-enter,
+.performance-constrained .home-route-content-enter,
+.performance-constrained .addons-route-enter,
+.performance-constrained .search-route-enter,
+.performance-constrained .library-route-enter,
+.performance-constrained .settings-route-enter,
+.performance-constrained .settings-slide-panel,
+.performance-constrained .search-screen-shell.search-route-enter,
+.performance-constrained .library-shell.library-route-enter,
+.performance-constrained .addons-shell.addons-route-enter,
+.performance-constrained .settings-shell.settings-route-enter,
+.performance-constrained .stream-route-panel-shell,
+.performance-constrained .modern-sidebar-shell.opening,
+.performance-constrained .modern-sidebar-shell.opening .modern-sidebar-panel,
+.legacy-tizen .nuvio-route-slide-enter,
+.legacy-tizen .home-route-content-enter,
+.legacy-tizen .search-screen-shell.search-route-enter,
+.legacy-tizen .library-shell.library-route-enter,
+.legacy-tizen .addons-shell.addons-route-enter,
+.legacy-tizen .settings-shell.settings-route-enter,
+.legacy-tizen .stream-route-panel-shell,
+.legacy-tizen .modern-sidebar-shell.opening,
+.legacy-tizen .modern-sidebar-shell.opening .modern-sidebar-panel {
+  animation: none !important;
+  will-change: auto !important;
+}
+
+/* The section fade is a menu transition: instant on the Tizen fast path, but
+   keep the scroll-position hint intact so the content scroller stays promoted. */
+.performance-constrained .settings-content.is-section-transitioning,
+.legacy-tizen .settings-content.is-section-transitioning {
+  animation: none !important;
+}
+
+/* Width transitions on the sidebar shells trigger a full reflow per frame.
+   Instant toggle is ~0ms vs 385ms of jank on Tizen. */
+.performance-constrained .modern-sidebar-shell,
+.performance-constrained .modern-sidebar-panel,
+.performance-constrained .modern-sidebar-pill,
+.performance-constrained .home-sidebar,
+.performance-constrained .home-nav-item,
+.performance-constrained .home-nav-label,
+.performance-constrained .home-profile-pill,
+.legacy-tizen .modern-sidebar-shell,
+.legacy-tizen .modern-sidebar-panel,
+.legacy-tizen .modern-sidebar-pill,
+.legacy-tizen .home-sidebar,
+.legacy-tizen .home-nav-item,
+.legacy-tizen .home-nav-label,
+.legacy-tizen .home-profile-pill {
+  transition: none !important;
+  animation: none !important;
+}
+
+.performance-constrained .modern-sidebar-shell.opening,
+.performance-constrained .modern-sidebar-shell.collapsing,
+.legacy-tizen .modern-sidebar-shell.opening,
+.legacy-tizen .modern-sidebar-shell.collapsing {
+  animation: none !important;
+}
+
+/* Blur is the single most expensive effect on Tizen (software raster).
+   Panels already fall back to solid gradients via .no-backdrop-filter;
+   extend the kill-switch to every constrained/legacy Tizen surface. */
+.performance-constrained .modern-sidebar-panel,
+.performance-constrained .modern-sidebar-pill-chip,
+.performance-constrained .stream-route-panel-shell,
+.performance-constrained .series-episode-card,
+.performance-constrained .series-stream-panel,
+.legacy-tizen .modern-sidebar-panel,
+.legacy-tizen .modern-sidebar-pill-chip,
+.legacy-tizen .stream-route-panel-shell,
+.legacy-tizen .series-episode-card,
+.legacy-tizen .series-stream-panel,
+.legacy-tizen .detail-trailer-control-bar {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* Focus feedback: keep a 2px outline, drop scale + blurred shadows.
+   Scale forces a repaint of the whole poster image on Chromium 56-69.
+   Home cards are constrained-only (see the header); sidebar and stream
+   route focus stay instant on every Tizen. */
+.performance-constrained .home-content-card.focused,
+.performance-constrained .home-continue-card.focused,
+.performance-constrained .home-poster-card.focused .home-poster-frame,
+.performance-constrained .modern-sidebar-nav-item.focused,
+.performance-constrained .modern-sidebar-profile.focused,
+.performance-constrained .home-nav-item.focused,
+.performance-constrained .stream-route-card.focused,
+.legacy-tizen .modern-sidebar-nav-item.focused,
+.legacy-tizen .modern-sidebar-profile.focused,
+.legacy-tizen .stream-route-card.focused {
+  transform: none !important;
+  box-shadow: 0 0 0 2px var(--secondary-color) !important;
+  will-change: auto !important;
+}
+
+/* Classic/grid poster focus (components-49) scales with translateZ(0) at
+   4-class specificity, which outranks the kill above and promotes a layer
+   per focus step. Poster cards carry both home-content-card and
+   home-poster-card, so match 5 classes to win on constrained runtimes. */
+.performance-constrained .home-screen-shell.home-layout-classic .home-poster-card.home-content-card,
+.performance-constrained .home-screen-shell.home-layout-grid .home-poster-card.home-content-card {
+  transition: none !important;
+}
+
+.performance-constrained
+  .home-screen-shell.home-layout-classic
+  .home-poster-card.home-content-card.focused,
+.performance-constrained
+  .home-screen-shell.home-layout-grid
+  .home-poster-card.home-content-card.focused {
+  transform: none !important;
+  will-change: auto !important;
+}
+
+/* Skeleton shimmer + preview loops burn GPU while menus mount. Keep the
+   loading spinner (user feedback) but freeze decorative loops. */
+.performance-constrained .stream-route-skeleton-line,
+.performance-constrained .settings-layout-preview-modern-row,
+.performance-constrained .settings-layout-preview-grid-canvas,
+.performance-constrained .settings-layout-preview-classic-row.is-featured,
+.legacy-tizen .stream-route-skeleton-line,
+.legacy-tizen .settings-layout-preview-modern-row,
+.legacy-tizen .settings-layout-preview-grid-canvas,
+.legacy-tizen .settings-layout-preview-classic-row.is-featured {
+  animation: none !important;
+  opacity: 0.7 !important;
+}
+
+/* Home loading shimmer (components-15) pulses opacity 0.5-0.92 forever on
+   every Continue Watching / poster / hero skeleton. Freeze it; without the
+   animation the skeleton sits at its own full opacity, so it stays visible. */
+.legacy-tizen .home-continue-media-loading,
+.legacy-tizen .home-continue-skeleton-line,
+.legacy-tizen .home-poster-card-loading .home-poster-frame::before,
+.legacy-tizen .home-poster-skeleton-line,
+.legacy-tizen .home-hero-backdrop-loading,
+.legacy-tizen .home-modern-skeleton-block {
+  animation: none !important;
+}
+
+/* Full-viewport settings surface: width/margin animation reflows the entire
+   2-column grid per frame on the legacy compositor. Offset instantly. */
+.performance-constrained .settings-workspace,
+.legacy-tizen .settings-workspace {
+  transition: none !important;
+  will-change: auto !important;
+}
+
+/* Brand gradient sweep animates background-position forever, which weak TV
+   compositors cannot sustain (repaint per tick). Static gradient. */
+.performance-constrained .member-brand-suffix,
+.legacy-tizen .member-brand-suffix {
+  animation: none !important;
+}
+
+/* Modern poster expansion animates layout properties per focus step. The
+   frame height (components-18) and landscape gradient height (components-17)
+   transitions reflow the expanding card as well, so freeze them too on
+   constrained runtimes; modern Tizen keeps the 180 ms expansion like webOS. */
+.performance-constrained .home-screen-shell.home-layout-modern .home-poster-card,
+.performance-constrained .home-screen-shell.home-layout-modern .home-poster-frame,
+.performance-constrained
+  .home-screen-shell.home-layout-modern
+  .home-poster-card.is-landscape
+  .home-poster-expanded-gradient {
+  transition: none !important;
+}
+
+/* Detail screen fast path (series/movie title screen). Every focus move
+   otherwise animates transform + box-shadow + colors across 10 selectors,
+   scales comment cards (plus a line-clamp layout change), and blurs every
+   unwatched episode thumb in software. Focus stays a cheap outline. */
+.performance-constrained .series-detail-actions .series-primary-btn,
+.performance-constrained .series-detail-actions .series-secondary-btn,
+.performance-constrained .series-detail-actions .series-circle-btn,
+.performance-constrained .series-season-btn,
+.performance-constrained .series-insight-tab,
+.performance-constrained .detail-morelike-card,
+.performance-constrained .movie-cast-card,
+.performance-constrained .series-cast-card,
+.performance-constrained .detail-company-card,
+.performance-constrained .detail-comment-card,
+.performance-constrained .detail-comments-mode,
+.performance-constrained .series-episode-card,
+.performance-constrained .series-episode-thumb {
+  transition: none !important;
+  animation: none !important;
+  will-change: auto !important;
+}
+
+.legacy-tizen .series-season-btn,
+.legacy-tizen .series-insight-tab,
+.legacy-tizen .detail-morelike-card,
+.legacy-tizen .movie-cast-card,
+.legacy-tizen .series-cast-card,
+.legacy-tizen .detail-company-card,
+.legacy-tizen .detail-comment-card,
+.legacy-tizen .detail-comments-mode,
+.legacy-tizen .series-episode-card,
+.legacy-tizen .series-episode-thumb {
+  transition: none !important;
+  animation: none !important;
+  will-change: auto !important;
+}
+
+.performance-constrained .series-episode-card.focused,
+.performance-constrained .detail-morelike-card.focused,
+.performance-constrained .movie-cast-card.focused,
+.performance-constrained .series-cast-card.focused,
+.performance-constrained .detail-company-card.focused,
+.performance-constrained .detail-comment-card.focused,
+.performance-constrained .series-season-btn.focused {
+  transform: none !important;
+  box-shadow: 0 0 0 2px var(--focus-color, #fff) !important;
+}
+
+/* The action row sits on the clipped hero body's top edge: keep its ring inside, as Android does,
+   and separate the ring from light fills with --bg-color when scale motion is disabled. */
+.performance-constrained .series-primary-btn.focused,
+.performance-constrained .series-secondary-btn.focused,
+.performance-constrained .series-circle-btn.focused {
+  transform: none !important;
+  box-shadow:
+    inset 0 0 0 4px #ffffff,
+    inset 0 0 0 8px #0d0d0d !important;
+  box-shadow:
+    inset 0 0 0 4px var(--detail-focus-ring, #ffffff),
+    inset 0 0 0 8px var(--bg-color, #0d0d0d) !important;
+}
+
+.legacy-tizen .series-episode-card.focused,
+.legacy-tizen .detail-morelike-card.focused,
+.legacy-tizen .movie-cast-card.focused,
+.legacy-tizen .series-cast-card.focused,
+.legacy-tizen .detail-company-card.focused,
+.legacy-tizen .detail-comment-card.focused,
+.legacy-tizen .series-season-btn.focused {
+  transform: none !important;
+  box-shadow: 0 0 0 2px var(--focus-color, #fff) !important;
+}
+
+.legacy-tizen .detail-comment-card.focused p {
+  -webkit-line-clamp: 5 !important;
+  line-clamp: 5 !important;
+}
+
+/* Episode/preview thumbs and cast avatars already draw their own focus ring.
+   Keep the fast path from adding a second ring around the outer card. */
+.performance-constrained .series-episode-card.focused,
+.performance-constrained .detail-morelike-card.focused,
+.performance-constrained .movie-cast-card.focused,
+.performance-constrained .series-cast-card.focused,
+.legacy-tizen .series-episode-card.focused,
+.legacy-tizen .detail-morelike-card.focused,
+.legacy-tizen .movie-cast-card.focused,
+.legacy-tizen .series-cast-card.focused {
+  box-shadow: none !important;
+}
+
+.performance-constrained .detail-comment-card.focused p {
+  -webkit-line-clamp: 5 !important;
+  line-clamp: 5 !important;
+}
+
+/* Unwatched-episode thumbs keep the shared blur(12px) on Tizen, exactly like
+   Android TV and the Continue Watching next-up card: the filter is static and
+   opt-in, so the old static-dim fallback is not needed. */
+
+/* ---- Tizen micro-motion (all Samsung): transform/opacity only, <=160ms.
+   TV compositors handle these without dropping frames; layout props, blur
+   and shadow animation stay off (see kill-switches above). These rules come
+   last so they win ties against the transition:none overrides. ---- */
+@keyframes tizenFadeEnter {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.performance-constrained .tizen-fade-enter,
+.legacy-tizen .tizen-fade-enter {
+  /* The class stays on the shell after the fade. A forward fill or
+     will-change would keep the full-route layer promoted, so the animation
+     back-fills only: the end state is the element's own opacity. */
+  animation: tizenFadeEnter 150ms ease-out backwards;
+}
+
+@keyframes tizenCardLift {
+  from {
+    transform: scale(1);
+  }
+  to {
+    transform: scale(1.03);
+  }
+}
+
+.performance-constrained .series-episode-card,
+.performance-constrained .detail-morelike-card,
+.performance-constrained .movie-cast-card,
+.performance-constrained .series-cast-card,
+.performance-constrained .detail-company-card,
+.performance-constrained .series-season-btn,
+.performance-constrained .series-insight-tab,
+.performance-constrained .modern-sidebar-nav-item,
+.performance-constrained .modern-sidebar-profile,
+.legacy-tizen .series-episode-card,
+.legacy-tizen .detail-morelike-card,
+.legacy-tizen .movie-cast-card,
+.legacy-tizen .series-cast-card,
+.legacy-tizen .detail-company-card,
+.legacy-tizen .series-season-btn,
+.legacy-tizen .series-insight-tab,
+.legacy-tizen .modern-sidebar-nav-item,
+.legacy-tizen .modern-sidebar-profile {
+  transition: transform 140ms ease-out !important;
+}
+
+.performance-constrained .series-episode-card.focused,
+.performance-constrained .detail-morelike-card.focused,
+.performance-constrained .movie-cast-card.focused,
+.performance-constrained .series-cast-card.focused,
+.performance-constrained .detail-company-card.focused,
+.performance-constrained .series-season-btn.focused,
+.performance-constrained .series-insight-tab.focused,
+.legacy-tizen .series-episode-card.focused,
+.legacy-tizen .detail-morelike-card.focused,
+.legacy-tizen .movie-cast-card.focused,
+.legacy-tizen .series-cast-card.focused,
+.legacy-tizen .detail-company-card.focused,
+.legacy-tizen .series-season-btn.focused,
+.legacy-tizen .series-insight-tab.focused {
+  animation: tizenCardLift 140ms ease-out both;
+  transform: scale(1.03) !important;
+  will-change: transform !important;
+}
+
+.performance-constrained .modern-sidebar-nav-item.focused,
+.performance-constrained .modern-sidebar-profile.focused,
+.legacy-tizen .modern-sidebar-nav-item.focused,
+.legacy-tizen .modern-sidebar-profile.focused {
+  transform: scale(1.04) !important;
+  will-change: transform !important;
+}
+
+/* Modern hero backdrop: brightness() + saturate() (components-16) put the
+   ~1380x650 artwork on its own filtered render surface, re-filtered on every
+   frame of the 400 ms swap fade and whenever the rows scroll over it, so each
+   focus move that changes the hero costs a filtered full-size composite. The
+   grade is subtle; Tizen draws the artwork as delivered (#1250). */
+.legacy-tizen .home-screen-shell.home-layout-modern .home-hero-backdrop {
+  filter: none;
+}
+
+/* FIX: keep remote focus immediate on Samsung CU-series hardware. Home
+   content cards are excluded: their transitions are frozen by the
+   performance-constrained rules above, so a 2022+ Tizen keeps the same
+   Android motion as webOS instead of losing it to the platform class. */
+.legacy-tizen
+  .focusable:not(.home-content-card):not(.series-primary-btn):not(.series-secondary-btn):not(
+    .series-circle-btn
+  ),
+.legacy-tizen .series-episode-card,
+.legacy-tizen .detail-morelike-card,
+.legacy-tizen .movie-cast-card,
+.legacy-tizen .series-cast-card,
+.legacy-tizen .detail-company-card,
+.legacy-tizen .series-season-btn,
+.legacy-tizen .series-insight-tab,
+.legacy-tizen .modern-sidebar-nav-item,
+.legacy-tizen .modern-sidebar-profile {
+  transition: none !important;
+}
+.legacy-tizen .series-episode-card.focused,
+.legacy-tizen .detail-morelike-card.focused,
+.legacy-tizen .movie-cast-card.focused,
+.legacy-tizen .series-cast-card.focused,
+.legacy-tizen .detail-company-card.focused,
+.legacy-tizen .series-season-btn.focused,
+.legacy-tizen .series-insight-tab.focused,
+.legacy-tizen .modern-sidebar-nav-item.focused,
+.legacy-tizen .modern-sidebar-profile.focused {
+  animation: none !important;
+  transform: none !important;
+  will-change: auto !important;
+}

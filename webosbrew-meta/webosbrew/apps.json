@@ -1,0 +1,32 @@
+{
+  "paging": {
+    "page": 1,
+    "count": 1,
+    "maxPage": 1,
+    "itemsTotal": 1
+  },
+  "packages": [
+    {
+      "id": "space.nuvio.webos",
+      "title": "Ayushflix",
+      "iconUri": "https://raw.githubusercontent.com/jaatayushh/ayushflix/main/webosbrew-meta/icon.png",
+      "manifest": {
+        "id": "space.nuvio.webos",
+        "version": "3.0.0",
+        "type": "web",
+        "title": "Ayushflix",
+        "appDescription": "Ayushflix for LG webOS Smart TVs.",
+        "iconUri": "https://raw.githubusercontent.com/jaatayushh/ayushflix/main/webosbrew-meta/icon.png",
+        "sourceUrl": "https://github.com/jaatayushh/ayushflix",
+        "rootRequired": false,
+        "ipkUrl": "https://github.com/jaatayushh/ayushflix/releases/download/3.0.0/Ayushflix-WebOS-3.0.0.ipk",
+        "ipkHash": {
+          "sha256": "pending"
+        },
+        "ipkSize": 0
+      },
+      "pool": "main",
+      "shortDescription": "Ayushflix for LG webOS Smart TVs."
+    }
+  ]
+}

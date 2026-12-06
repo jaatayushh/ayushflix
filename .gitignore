@@ -1,0 +1,16 @@
+.DS_Store
+Thumbs.db
+local.properties
+**/local.properties
+**/.gradle/
+.gradle/
+**/.kotlin/
+**/.cxx/
+**/node_modules/
+**/dist/
+**/.cache/
+*.jks
+*.keystore
+dist-release/
+release-assets/
+desktop/composeApp/src/desktopMain/native/windows/runtime/libmpv-2.dll
