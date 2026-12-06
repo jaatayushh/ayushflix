@@ -3,9 +3,9 @@
     "name": "Ayushflix",
     "internalName": "Ayushflix",
     "pluginClassName": "com.ayushflix.AyushflixPlugin",
-    "version": 99,
+    "version": 100,
     "url": "https://raw.githubusercontent.com/jaatayushh/ayushflix/main/Ayushflix.cs3",
-    "fileSize": 6729,
+    "fileSize": 12376,
     "status": 1,
     "types": [
       "TvType.Movie",
@@ -18,6 +18,6 @@
     "authors": [
       "Ayush"
     ],
-    "description": "Ayushflix v3.0.0 is available! Open any card to download the latest release from GitHub."
+    "description": "Ayushflix v3.0.0 is available! Open the app or tap any card to download the latest release from GitHub."
   }
 ]
