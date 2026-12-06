@@ -30,7 +30,7 @@ import {
   sameJson
 } from "./partyModels.js";
 
-const DEFAULT_NAME = "Nuvio";
+const DEFAULT_NAME = "Ayushflix";
 const COLOR_PATTERN = /^#[0-9A-Fa-f]{6}$/;
 const HEARTBEAT_INTERVAL_MS = 2 * 60 * 1000;
 const PERSIST_DELAY_MS = 1500;

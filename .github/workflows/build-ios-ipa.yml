@@ -1,12 +1,12 @@
-name: Build Unsigned iOS IPA (3.0.0)
+name: Build Unsigned iOS IPA (3.1.0)
 
 on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: Release tag to upload Ayushflix-iOS-3.0.0.ipa into
+        description: Release tag to upload Ayushflix-iOS-3.1.0.ipa into
         required: true
-        default: '3.0.0'
+        default: '3.1.0'
 
 permissions:
   contents: write
@@ -44,32 +44,53 @@ jobs:
           mem_gb=$(( $(sysctl -n hw.memsize) / 1024 / 1024 / 1024 ))
           echo "Detected macOS runner RAM: ${mem_gb} GB"
           if (( mem_gb <= 8 )); then
-            gr_xmx="1536M"
-            kd_xmx="1536M"
-            kn_xmx="3072M"
+            gr_xmx="1280M"
+            kd_xmx="1280M"
+            kn_xmx="5120M"
+            gr_meta="768m"
+            workers="1"
           else
             gr_xmx="2560M"
             kd_xmx="2048M"
             kn_xmx="6144M"
+            gr_meta="1024m"
+            workers="2"
           fi
           {
-            echo "NUVIO_GRADLE_JVMARGS=-Xmx${gr_xmx} -Dfile.encoding=UTF-8 -XX:MaxMetaspaceSize=1024m"
-            echo "NUVIO_KOTLIN_NATIVE_JVMARGS=-Xmx${kn_xmx}"
+            echo "NUVIO_MACOS_MEM_GB=${mem_gb}"
+            echo "NUVIO_GRADLE_JVMARGS=-Xmx${gr_xmx} -Dfile.encoding=UTF-8 -XX:MaxMetaspaceSize=${gr_meta} -XX:+UseG1GC"
+            echo "NUVIO_KOTLIN_NATIVE_JVMARGS=-Xmx${kn_xmx} -XX:+UseG1GC"
             echo "GRADLE_OPTS=-Xmx${gr_xmx} -Dfile.encoding=UTF-8"
             echo "KOTLIN_DAEMON_JVMARGS=-Xmx${kd_xmx}"
           } >> "${GITHUB_ENV}"
           sed -i '' \
             -e "s/kotlin\.daemon\.jvmargs=.*/kotlin.daemon.jvmargs=-Xmx${kd_xmx}/" \
-            -e "s/kotlin\.native\.jvmArgs=.*/kotlin.native.jvmArgs=-Xmx${kn_xmx}/" \
-            -e "s/org\.gradle\.jvmargs=.*/org.gradle.jvmargs=-Xmx${gr_xmx} -Dfile.encoding=UTF-8 -XX:MaxMetaspaceSize=1024m/" \
+            -e "s/kotlin\.native\.jvmArgs=.*/kotlin.native.jvmArgs=-Xmx${kn_xmx} -XX:+UseG1GC/" \
+            -e "s/org\.gradle\.jvmargs=.*/org.gradle.jvmargs=-Xmx${gr_xmx} -Dfile.encoding=UTF-8 -XX:MaxMetaspaceSize=${gr_meta} -XX:+UseG1GC/" \
+            -e "s/org\.gradle\.configuration-cache=.*/org.gradle.configuration-cache=false/" \
             gradle.properties
-          echo "org.gradle.workers.max=2" >> gradle.properties
+          echo "org.gradle.workers.max=${workers}" >> gradle.properties
           cat gradle.properties
 
       - name: Build unsigned iOS IPA
         working-directory: mobile
         run: |
           set -euo pipefail
+          NUVIO_IOS_DISTRIBUTION=full ./gradlew :composeApp:compileKotlinIosArm64 --no-configuration-cache --max-workers=1
+          ./gradlew --stop || true
+          sleep 3
+          if (( ${NUVIO_MACOS_MEM_GB:-8} <= 8 )); then
+            export NUVIO_GRADLE_JVMARGS="-Xmx1024M -Dfile.encoding=UTF-8 -XX:MaxMetaspaceSize=512m -XX:+UseG1GC"
+            export GRADLE_OPTS="-Xmx1024M -Dfile.encoding=UTF-8"
+            export KOTLIN_DAEMON_JVMARGS="-Xmx512M"
+            sed -i '' \
+              -e "s/org\.gradle\.jvmargs=.*/org.gradle.jvmargs=-Xmx1024M -Dfile.encoding=UTF-8 -XX:MaxMetaspaceSize=512m -XX:+UseG1GC/" \
+              -e "s/kotlin\.daemon\.jvmargs=.*/kotlin.daemon.jvmargs=-Xmx512M/" \
+              gradle.properties
+          fi
+          NUVIO_IOS_DISTRIBUTION=full ./gradlew :composeApp:linkReleaseFrameworkIosArm64 --no-configuration-cache --max-workers=1
+          ./gradlew --stop || true
+          sleep 3
           ./scripts/build-ios-ipa.sh
 
       - name: Stage iOS IPA
@@ -85,7 +106,7 @@ jobs:
             echo "Expected iOS IPA was not produced." >&2
             exit 1
           fi
-          cp "${found}" "dist-release/ios/Ayushflix-iOS-3.0.0.ipa"
+          cp "${found}" "dist-release/ios/Ayushflix-iOS-3.1.0.ipa"
           ls -lh dist-release/ios/
 
       - name: Upload iOS IPA artifact
@@ -99,6 +120,6 @@ jobs:
         run: |
           set -euo pipefail
           tag="${{ inputs.release_tag }}"
-          gh release upload "${tag}" "dist-release/ios/Ayushflix-iOS-3.0.0.ipa" \
+          gh release upload "${tag}" "dist-release/ios/Ayushflix-iOS-3.1.0.ipa" \
             --repo "${GITHUB_REPOSITORY}" \
             --clobber

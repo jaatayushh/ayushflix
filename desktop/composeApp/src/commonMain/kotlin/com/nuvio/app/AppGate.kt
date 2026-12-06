@@ -401,7 +401,8 @@ internal fun AppGate(
         val cachedProfiles = profileState.profiles
         val hasCachedProfileAccess =
             cachedProfiles.isNotEmpty() &&
-                authState !is AuthState.Authenticated
+                authState !is AuthState.Authenticated &&
+                !AuthRepository.isExplicitAuthScreenRequested
         val allowCachedProfileAccess =
             hasCachedProfileAccess &&
                 (

@@ -1,4 +1,4 @@
-name: Full App Reformed (3.0.0)
+name: Full App Reformed (3.1.0)
 
 on:
   push:
@@ -57,7 +57,7 @@ jobs:
 
       - name: Build Mobile full release APKs
         working-directory: mobile
-        run: ./gradlew :androidApp:assembleFullRelease -Pnuvio.app.versionName=3.0.0 --no-daemon --stacktrace
+        run: ./gradlew :androidApp:assembleFullRelease -Pnuvio.app.versionName=3.1.0 --no-daemon --stacktrace
 
       - name: Stage Mobile APK artifacts
         run: |
@@ -72,12 +72,12 @@ jobs:
           for apk in "${apks[@]}"; do
             base="$(basename "${apk}")"
             case "${base}" in
-              *-universal-*) out="Ayushflix-3.0.0.apk" ;;
-              *-arm64-v8a-*) out="Ayushflix-Mobile-3.0.0-arm64-v8a.apk" ;;
-              *-armeabi-v7a-*) out="Ayushflix-Mobile-3.0.0-armeabi-v7a.apk" ;;
-              *-x86_64-*) out="Ayushflix-Mobile-3.0.0-x86_64.apk" ;;
-              *-x86-*) out="Ayushflix-Mobile-3.0.0-x86.apk" ;;
-              *) out="Ayushflix-Mobile-3.0.0-${base}" ;;
+              *-universal-*) out="Ayushflix-3.1.0.apk" ;;
+              *-arm64-v8a-*) out="Ayushflix-Mobile-3.1.0-arm64-v8a.apk" ;;
+              *-armeabi-v7a-*) out="Ayushflix-Mobile-3.1.0-armeabi-v7a.apk" ;;
+              *-x86_64-*) out="Ayushflix-Mobile-3.1.0-x86_64.apk" ;;
+              *-x86-*) out="Ayushflix-Mobile-3.1.0-x86.apk" ;;
+              *) out="Ayushflix-Mobile-3.1.0-${base}" ;;
             esac
             cp "${apk}" "dist-release/mobile/${out}"
           done
@@ -121,31 +121,52 @@ jobs:
           mem_gb=$(( $(sysctl -n hw.memsize) / 1024 / 1024 / 1024 ))
           echo "Detected macOS runner RAM: ${mem_gb} GB"
           if (( mem_gb <= 8 )); then
-            gr_xmx="1536M"
-            kd_xmx="1536M"
-            kn_xmx="3072M"
+            gr_xmx="1280M"
+            kd_xmx="1280M"
+            kn_xmx="5120M"
+            gr_meta="768m"
+            workers="1"
           else
             gr_xmx="2560M"
             kd_xmx="2048M"
             kn_xmx="6144M"
+            gr_meta="1024m"
+            workers="2"
           fi
           {
-            echo "NUVIO_GRADLE_JVMARGS=-Xmx${gr_xmx} -Dfile.encoding=UTF-8 -XX:MaxMetaspaceSize=1024m"
-            echo "NUVIO_KOTLIN_NATIVE_JVMARGS=-Xmx${kn_xmx}"
+            echo "NUVIO_MACOS_MEM_GB=${mem_gb}"
+            echo "NUVIO_GRADLE_JVMARGS=-Xmx${gr_xmx} -Dfile.encoding=UTF-8 -XX:MaxMetaspaceSize=${gr_meta} -XX:+UseG1GC"
+            echo "NUVIO_KOTLIN_NATIVE_JVMARGS=-Xmx${kn_xmx} -XX:+UseG1GC"
             echo "GRADLE_OPTS=-Xmx${gr_xmx} -Dfile.encoding=UTF-8"
             echo "KOTLIN_DAEMON_JVMARGS=-Xmx${kd_xmx}"
           } >> "${GITHUB_ENV}"
           sed -i '' \
             -e "s/kotlin\.daemon\.jvmargs=.*/kotlin.daemon.jvmargs=-Xmx${kd_xmx}/" \
-            -e "s/kotlin\.native\.jvmArgs=.*/kotlin.native.jvmArgs=-Xmx${kn_xmx}/" \
-            -e "s/org\.gradle\.jvmargs=.*/org.gradle.jvmargs=-Xmx${gr_xmx} -Dfile.encoding=UTF-8 -XX:MaxMetaspaceSize=1024m/" \
+            -e "s/kotlin\.native\.jvmArgs=.*/kotlin.native.jvmArgs=-Xmx${kn_xmx} -XX:+UseG1GC/" \
+            -e "s/org\.gradle\.jvmargs=.*/org.gradle.jvmargs=-Xmx${gr_xmx} -Dfile.encoding=UTF-8 -XX:MaxMetaspaceSize=${gr_meta} -XX:+UseG1GC/" \
+            -e "s/org\.gradle\.configuration-cache=.*/org.gradle.configuration-cache=false/" \
             gradle.properties
-          echo "org.gradle.workers.max=2" >> gradle.properties
+          echo "org.gradle.workers.max=${workers}" >> gradle.properties
 
       - name: Build unsigned iOS IPA
         working-directory: mobile
         run: |
           set -euo pipefail
+          NUVIO_IOS_DISTRIBUTION=full ./gradlew :composeApp:compileKotlinIosArm64 --no-configuration-cache --max-workers=1
+          ./gradlew --stop || true
+          sleep 3
+          if (( ${NUVIO_MACOS_MEM_GB:-8} <= 8 )); then
+            export NUVIO_GRADLE_JVMARGS="-Xmx1024M -Dfile.encoding=UTF-8 -XX:MaxMetaspaceSize=512m -XX:+UseG1GC"
+            export GRADLE_OPTS="-Xmx1024M -Dfile.encoding=UTF-8"
+            export KOTLIN_DAEMON_JVMARGS="-Xmx512M"
+            sed -i '' \
+              -e "s/org\.gradle\.jvmargs=.*/org.gradle.jvmargs=-Xmx1024M -Dfile.encoding=UTF-8 -XX:MaxMetaspaceSize=512m -XX:+UseG1GC/" \
+              -e "s/kotlin\.daemon\.jvmargs=.*/kotlin.daemon.jvmargs=-Xmx512M/" \
+              gradle.properties
+          fi
+          NUVIO_IOS_DISTRIBUTION=full ./gradlew :composeApp:linkReleaseFrameworkIosArm64 --no-configuration-cache --max-workers=1
+          ./gradlew --stop || true
+          sleep 3
           ./scripts/build-ios-ipa.sh
 
       - name: Stage iOS IPA
@@ -161,7 +182,7 @@ jobs:
             echo "Expected iOS IPA was not produced." >&2
             exit 1
           fi
-          cp "${found}" "dist-release/ios/Ayushflix-iOS-3.0.0.ipa"
+          cp "${found}" "dist-release/ios/Ayushflix-iOS-3.1.0.ipa"
           ls -lh dist-release/ios/
 
       - name: Upload iOS IPA
@@ -230,12 +251,12 @@ jobs:
           for apk in "${apks[@]}"; do
             base="$(basename "${apk}")"
             case "${base}" in
-              *-universal-*) out="Ayushflix-TV-3.0.0-universal.apk" ;;
-              *-arm64-v8a-*) out="Ayushflix-TV-3.0.0-arm64-v8a.apk" ;;
-              *-armeabi-v7a-*) out="Ayushflix-TV-3.0.0-armeabi-v7a.apk" ;;
-              *-x86_64-*) out="Ayushflix-TV-3.0.0-x86_64.apk" ;;
-              *-x86-*) out="Ayushflix-TV-3.0.0-x86.apk" ;;
-              *) out="Ayushflix-TV-3.0.0-${base}" ;;
+              *-universal-*) out="Ayushflix-TV-3.1.0-universal.apk" ;;
+              *-arm64-v8a-*) out="Ayushflix-TV-3.1.0-arm64-v8a.apk" ;;
+              *-armeabi-v7a-*) out="Ayushflix-TV-3.1.0-armeabi-v7a.apk" ;;
+              *-x86_64-*) out="Ayushflix-TV-3.1.0-x86_64.apk" ;;
+              *-x86-*) out="Ayushflix-TV-3.1.0-x86.apk" ;;
+              *) out="Ayushflix-TV-3.1.0-${base}" ;;
             esac
             cp "${apk}" "dist-release/tv/${out}"
           done
@@ -289,10 +310,10 @@ jobs:
             echo "Expected Tizen .wgt was not created" >&2
             exit 1
           fi
-          cp "${ipks[0]}" dist-release/webtv/Ayushflix-WebOS-3.0.0.ipk
-          cp "${wgts[0]}" dist-release/webtv/Ayushflix-Tizen-3.0.0.wgt
-          IPK_SHA256="$(sha256sum dist-release/webtv/Ayushflix-WebOS-3.0.0.ipk | awk '{print $1}')"
-          IPK_SIZE="$(wc -c < dist-release/webtv/Ayushflix-WebOS-3.0.0.ipk | tr -d ' ')"
+          cp "${ipks[0]}" dist-release/webtv/Ayushflix-WebOS-3.1.0.ipk
+          cp "${wgts[0]}" dist-release/webtv/Ayushflix-Tizen-3.1.0.wgt
+          IPK_SHA256="$(sha256sum dist-release/webtv/Ayushflix-WebOS-3.1.0.ipk | awk '{print $1}')"
+          IPK_SIZE="$(wc -c < dist-release/webtv/Ayushflix-WebOS-3.1.0.ipk | tr -d ' ')"
           IPK_SHA256="${IPK_SHA256}" IPK_SIZE="${IPK_SIZE}" node -e '
             const fs = require("fs");
             const data = JSON.parse(fs.readFileSync("webosbrew-meta/webosbrew/apps.json", "utf8"));
@@ -388,10 +409,10 @@ jobs:
           New-Item -ItemType Directory -Force dist-release\windows | Out-Null
           $msi = Get-ChildItem desktop\composeApp\build\compose\release-msis\*.msi | Select-Object -First 1
           if (-not $msi) { throw "Expected Windows MSI was not produced." }
-          Copy-Item $msi.FullName dist-release\windows\Ayushflix-Desktop-Windows-x64-3.0.0.msi
+          Copy-Item $msi.FullName dist-release\windows\Ayushflix-Desktop-Windows-x64-3.1.0.msi
           $exe = Get-ChildItem desktop\composeApp\build\compose\binaries\main-release\exe\*.exe -ErrorAction SilentlyContinue | Select-Object -First 1
           if ($exe) {
-            Copy-Item $exe.FullName dist-release\windows\Ayushflix-Desktop-Windows-x64-3.0.0.exe
+            Copy-Item $exe.FullName dist-release\windows\Ayushflix-Desktop-Windows-x64-3.1.0.exe
           }
           Get-Item dist-release\windows\* | Format-List Name, Length
 
@@ -461,7 +482,7 @@ jobs:
             echo "Expected macOS DMG was not produced." >&2
             exit 1
           fi
-          cp "${dmgs[0]}" "dist-release/macos/Ayushflix-Desktop-macOS-${{ matrix.arch }}-3.0.0.dmg"
+          cp "${dmgs[0]}" "dist-release/macos/Ayushflix-Desktop-macOS-${{ matrix.arch }}-3.1.0.dmg"
           ls -lh dist-release/macos/
 
       - name: Upload macOS DMG
@@ -472,7 +493,7 @@ jobs:
           if-no-files-found: error
 
   publish-release:
-    name: Publish 3.0.0 (full app reformed)
+    name: Publish 3.1.0 (Ayushflix 3.1.0)
     needs:
       - mobile-android
       - mobile-ios
@@ -500,23 +521,24 @@ jobs:
           cd ..
 
           cat <<'EOF' | sed 's/^          //' > release-notes.md
-          ## Ayushflix 3.0.0 — Full App Reformed
+          ## Ayushflix 3.1.0
 
           Built cleanly via GitHub Actions across all 4 platforms:
-          - **Mobile**: Android `Ayushflix-3.0.0.apk` / `Ayushflix-Mobile-3.0.0-*.apk` & unsigned iOS `Ayushflix-iOS-3.0.0.ipa`
-          - **Android TV**: `Ayushflix-TV-3.0.0-*.apk`
+          - **Mobile**: Android `Ayushflix-3.1.0.apk` / `Ayushflix-Mobile-3.1.0-*.apk` & unsigned iOS `Ayushflix-iOS-3.1.0.ipa`
+          - **Android TV**: `Ayushflix-TV-3.1.0-*.apk`
           - **Desktop**: Windows `.exe` / `.msi`, macOS `.dmg` (`arm64` / `x86_64`)
-          - **Smart TV**: LG webOS `Ayushflix-WebOS-3.0.0.ipk`, Samsung Tizen `Ayushflix-Tizen-3.0.0.wgt`
+          - **Smart TV**: LG webOS `Ayushflix-WebOS-3.1.0.ipk`, Samsung Tizen `Ayushflix-Tizen-3.1.0.wgt`
           EOF
 
           mapfile -t assets < <(find release-assets -maxdepth 1 -type f | sort)
-          if gh release view "3.0.0" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
-            gh release edit "3.0.0" --repo "${GITHUB_REPOSITORY}" --title "full app reformed" --notes-file release-notes.md
-            gh release upload "3.0.0" "${assets[@]}" --repo "${GITHUB_REPOSITORY}" --clobber
+          if gh release view "3.1.0" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
+            gh release edit "3.1.0" --repo "${GITHUB_REPOSITORY}" --title "Ayushflix 3.1.0" --latest --notes-file release-notes.md
+            gh release upload "3.1.0" "${assets[@]}" --repo "${GITHUB_REPOSITORY}" --clobber
           else
-            gh release create "3.0.0" "${assets[@]}" \
+            gh release create "3.1.0" "${assets[@]}" \
               --repo "${GITHUB_REPOSITORY}" \
               --target "${GITHUB_SHA}" \
-              --title "full app reformed" \
+              --title "Ayushflix 3.1.0" \
+              --latest \
               --notes-file release-notes.md
           fi

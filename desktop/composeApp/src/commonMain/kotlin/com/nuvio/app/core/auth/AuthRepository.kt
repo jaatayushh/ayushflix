@@ -43,6 +43,20 @@ object AuthRepository {
     private var validatedRemoteUserId: String? = null
     private val refreshMutex = Mutex()
     private var explicitAuthScreenRequested = false
+    private val guestPrefix = "guest:"
+
+    val isExplicitAuthScreenRequested: Boolean
+        get() = explicitAuthScreenRequested
+
+    private fun loadExplicitGuestUserId(): String? {
+        val raw = AuthStorage.loadAnonymousUserId() ?: return null
+        return if (raw.startsWith(guestPrefix)) {
+            raw.removePrefix(guestPrefix).takeIf { it.isNotBlank() }
+        } else {
+            AuthStorage.clearAnonymousUserId()
+            null
+        }
+    }
 
     fun initialize() {
         if (initialized) return
@@ -68,23 +82,19 @@ object AuthRepository {
                     }
                     is SessionStatus.NotAuthenticated -> {
                         com.nuvio.app.core.firebase.FirebaseRtdbBackend.setActiveSessionHint(null, null)
-                        if (explicitAuthScreenRequested) {
-                            _state.value = AuthState.Unauthenticated
+                        val savedAnonId = loadExplicitGuestUserId()
+                        if (!explicitAuthScreenRequested && savedAnonId != null) {
+                            _state.value = AuthState.Authenticated(
+                                userId = savedAnonId,
+                                email = null,
+                                isAnonymous = true,
+                            )
                         } else {
-                            val savedAnonId = AuthStorage.loadAnonymousUserId()
-                            if (savedAnonId != null) {
-                                _state.value = AuthState.Authenticated(
-                                    userId = savedAnonId,
-                                    email = null,
-                                    isAnonymous = true,
-                                )
-                            } else {
-                                signInAnonymously()
-                            }
+                            _state.value = AuthState.Unauthenticated
                         }
                     }
                     is SessionStatus.Initializing -> {
-                        val savedAnonId = AuthStorage.loadAnonymousUserId()
+                        val savedAnonId = loadExplicitGuestUserId()
                         if (savedAnonId != null && !explicitAuthScreenRequested) {
                             _state.value = AuthState.Authenticated(
                                 userId = savedAnonId,
@@ -97,7 +107,7 @@ object AuthRepository {
                     }
                     is SessionStatus.RefreshFailure -> {
                         com.nuvio.app.core.firebase.FirebaseRtdbBackend.setActiveSessionHint(null, null)
-                        val savedAnonId = AuthStorage.loadAnonymousUserId()
+                        val savedAnonId = loadExplicitGuestUserId()
                         if (savedAnonId != null && !explicitAuthScreenRequested) {
                             _state.value = AuthState.Authenticated(
                                 userId = savedAnonId,
@@ -145,7 +155,7 @@ object AuthRepository {
         _error.value = null
         explicitAuthScreenRequested = false
         val userId = Uuid.random().toString()
-        AuthStorage.saveAnonymousUserId(userId)
+        AuthStorage.saveAnonymousUserId("$guestPrefix$userId")
         com.nuvio.app.core.firebase.FirebaseRtdbBackend.setActiveSessionHint(null, null)
         _state.value = AuthState.Authenticated(
             userId = userId,
@@ -223,7 +233,9 @@ object AuthRepository {
             Result.success(Unit)
         }
         val localCleanup = runCatching { LocalAccountDataCleaner.wipe() }
-        signInAnonymously()
+        explicitAuthScreenRequested = true
+        com.nuvio.app.core.firebase.FirebaseRtdbBackend.setActiveSessionHint(null, null)
+        _state.value = AuthState.Unauthenticated
 
         val failure = anonymousRead.exceptionOrNull()
             ?: anonymousClear.exceptionOrNull()
@@ -305,7 +317,8 @@ object AuthRepository {
         AuthStorage.saveFlag(KEY_HAD_ACCOUNT_SESSION, false)
         AuthStorage.saveFlag(KEY_SIGNED_OUT_NOTICE, true)
         _error.value = notice
-        signInAnonymously()
+        com.nuvio.app.core.firebase.FirebaseRtdbBackend.setActiveSessionHint(null, null)
+        _state.value = AuthState.Unauthenticated
         localCleanup.onFailure { error ->
             log.e(error) { "Local account cleanup failed after losing the session" }
         }

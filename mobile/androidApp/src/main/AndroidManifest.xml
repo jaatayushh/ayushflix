@@ -68,6 +68,7 @@
                 <category android:name="android.intent.category.BROWSABLE" />
 
                 <data android:scheme="nuvio" />
+                <data android:scheme="ayushflix" />
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />

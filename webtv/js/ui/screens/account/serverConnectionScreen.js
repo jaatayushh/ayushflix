@@ -167,7 +167,7 @@ export const ServerConnectionScreen = {
           <p class="auth-simple-subtitle">${escapeHtml(
             active.isCustom
               ? text("server_options_custom_active", "Connected to a self-hosted server")
-              : text("server_options_official_active", "Using the official Nuvio server")
+              : text("server_options_official_active", "Using the official Ayushflix server")
           )}</p>
           <p class="auth-simple-subtitle">${escapeHtml(active.backendUrl)}</p>
         </div>
