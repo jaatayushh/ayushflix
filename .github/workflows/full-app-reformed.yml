@@ -118,6 +118,30 @@ jobs:
           echo "SIMKL_APP_NAME=ayushflix" > local.properties
           ./scripts/prepare-ios-dependencies.sh
 
+          mem_gb=$(( $(sysctl -n hw.memsize) / 1024 / 1024 / 1024 ))
+          echo "Detected macOS runner RAM: ${mem_gb} GB"
+          if (( mem_gb <= 8 )); then
+            gr_xmx="1536M"
+            kd_xmx="1536M"
+            kn_xmx="3072M"
+          else
+            gr_xmx="2560M"
+            kd_xmx="2048M"
+            kn_xmx="6144M"
+          fi
+          {
+            echo "NUVIO_GRADLE_JVMARGS=-Xmx${gr_xmx} -Dfile.encoding=UTF-8 -XX:MaxMetaspaceSize=1024m"
+            echo "NUVIO_KOTLIN_NATIVE_JVMARGS=-Xmx${kn_xmx}"
+            echo "GRADLE_OPTS=-Xmx${gr_xmx} -Dfile.encoding=UTF-8"
+            echo "KOTLIN_DAEMON_JVMARGS=-Xmx${kd_xmx}"
+          } >> "${GITHUB_ENV}"
+          sed -i '' \
+            -e "s/kotlin\.daemon\.jvmargs=.*/kotlin.daemon.jvmargs=-Xmx${kd_xmx}/" \
+            -e "s/kotlin\.native\.jvmArgs=.*/kotlin.native.jvmArgs=-Xmx${kn_xmx}/" \
+            -e "s/org\.gradle\.jvmargs=.*/org.gradle.jvmargs=-Xmx${gr_xmx} -Dfile.encoding=UTF-8 -XX:MaxMetaspaceSize=1024m/" \
+            gradle.properties
+          echo "org.gradle.workers.max=2" >> gradle.properties
+
       - name: Build unsigned iOS IPA
         working-directory: mobile
         run: |

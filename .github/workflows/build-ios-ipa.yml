@@ -1,0 +1,104 @@
+name: Build Unsigned iOS IPA (3.0.0)
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Release tag to upload Ayushflix-iOS-3.0.0.ipa into
+        required: true
+        default: '3.0.0'
+
+permissions:
+  contents: write
+
+jobs:
+  mobile-ios:
+    name: Mobile iOS IPA
+    runs-on: macos-26
+    timeout-minutes: 45
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+      IOS_CONFIGURATION: Release
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v6
+
+      - name: Set up Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Prepare iOS dependencies and fit JVM heaps to runner RAM
+        working-directory: mobile
+        run: |
+          set -euo pipefail
+          chmod +x gradlew scripts/*.sh || true
+          echo "SIMKL_APP_NAME=ayushflix" > local.properties
+          ./scripts/prepare-ios-dependencies.sh
+
+          mem_gb=$(( $(sysctl -n hw.memsize) / 1024 / 1024 / 1024 ))
+          echo "Detected macOS runner RAM: ${mem_gb} GB"
+          if (( mem_gb <= 8 )); then
+            gr_xmx="1536M"
+            kd_xmx="1536M"
+            kn_xmx="3072M"
+          else
+            gr_xmx="2560M"
+            kd_xmx="2048M"
+            kn_xmx="6144M"
+          fi
+          {
+            echo "NUVIO_GRADLE_JVMARGS=-Xmx${gr_xmx} -Dfile.encoding=UTF-8 -XX:MaxMetaspaceSize=1024m"
+            echo "NUVIO_KOTLIN_NATIVE_JVMARGS=-Xmx${kn_xmx}"
+            echo "GRADLE_OPTS=-Xmx${gr_xmx} -Dfile.encoding=UTF-8"
+            echo "KOTLIN_DAEMON_JVMARGS=-Xmx${kd_xmx}"
+          } >> "${GITHUB_ENV}"
+          sed -i '' \
+            -e "s/kotlin\.daemon\.jvmargs=.*/kotlin.daemon.jvmargs=-Xmx${kd_xmx}/" \
+            -e "s/kotlin\.native\.jvmArgs=.*/kotlin.native.jvmArgs=-Xmx${kn_xmx}/" \
+            -e "s/org\.gradle\.jvmargs=.*/org.gradle.jvmargs=-Xmx${gr_xmx} -Dfile.encoding=UTF-8 -XX:MaxMetaspaceSize=1024m/" \
+            gradle.properties
+          echo "org.gradle.workers.max=2" >> gradle.properties
+          cat gradle.properties
+
+      - name: Build unsigned iOS IPA
+        working-directory: mobile
+        run: |
+          set -euo pipefail
+          ./scripts/build-ios-ipa.sh
+
+      - name: Stage iOS IPA
+        run: |
+          set -euo pipefail
+          mkdir -p dist-release/ios
+          found=""
+          while IFS= read -r -d '' candidate; do
+            found="$candidate"
+            break
+          done < <(find mobile -maxdepth 6 -type f -name "*.ipa" -print0)
+          if [[ -z "${found}" ]]; then
+            echo "Expected iOS IPA was not produced." >&2
+            exit 1
+          fi
+          cp "${found}" "dist-release/ios/Ayushflix-iOS-3.0.0.ipa"
+          ls -lh dist-release/ios/
+
+      - name: Upload iOS IPA artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: ayushflix-mobile-ios
+          path: dist-release/ios/*.ipa
+          if-no-files-found: error
+
+      - name: Attach iOS IPA to Release ${{ inputs.release_tag }}
+        run: |
+          set -euo pipefail
+          tag="${{ inputs.release_tag }}"
+          gh release upload "${tag}" "dist-release/ios/Ayushflix-iOS-3.0.0.ipa" \
+            --repo "${GITHUB_REPOSITORY}" \
+            --clobber
