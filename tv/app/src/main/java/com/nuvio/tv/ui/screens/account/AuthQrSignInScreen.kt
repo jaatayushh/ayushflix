@@ -97,7 +97,9 @@ fun AuthQrSignInScreen(
     val isSignedIn = fullAccount != null
     val isOnboardingMode = onContinue != null
     val useEmailLogin = viewModel.usesEmailPasswordLogin
-    val useQrLogin = !useEmailLogin
+    var forceQrMode by rememberSaveable { mutableStateOf(false) }
+    val showEmailLogin = useEmailLogin && !forceQrMode
+    val useQrLogin = !showEmailLogin
     val isApproved = remember(uiState.qrLoginStatus) {
         uiState.qrLoginStatus?.contains("approved", ignoreCase = true) == true
     }
@@ -207,8 +209,19 @@ fun AuthQrSignInScreen(
                 uiState = uiState,
                 isSignedIn = isSignedIn,
                 isOnboardingMode = isOnboardingMode,
-                useEmailLogin = useEmailLogin,
+                useEmailLogin = showEmailLogin,
+                canToggleQrMode = useEmailLogin && !isSignedIn,
+                onToggleQrMode = {
+                    viewModel.clearError()
+                    if (!forceQrMode) {
+                        forceQrMode = true
+                    } else {
+                        forceQrMode = false
+                        viewModel.clearQrLoginSession()
+                    }
+                },
                 onSignIn = viewModel::signIn,
+                onSignUp = viewModel::signUp,
                 onRefreshOrSignOut = {
                     if (isSignedIn) {
                         showSignOutConfirmation = true
@@ -321,7 +334,10 @@ private fun AuthQrLoginPane(
     isSignedIn: Boolean,
     isOnboardingMode: Boolean,
     useEmailLogin: Boolean,
+    canToggleQrMode: Boolean,
+    onToggleQrMode: () -> Unit,
     onSignIn: (String, String) -> Unit,
+    onSignUp: (String, String) -> Unit,
     onRefreshOrSignOut: () -> Unit,
     onBackOrContinue: () -> Unit,
     initialFocusRequester: FocusRequester
@@ -365,10 +381,33 @@ private fun AuthQrLoginPane(
             AuthEmailLoginForm(
                 uiState = uiState,
                 onSignIn = onSignIn,
+                onSignUp = onSignUp,
                 initialFocusRequester = initialFocusRequester
             )
         } else {
             AuthQrCodeBlock(uiState = uiState)
+        }
+
+        if (canToggleQrMode) {
+            Spacer(modifier = Modifier.height(14.dp))
+            Button(
+                onClick = onToggleQrMode,
+                colors = ButtonDefaults.colors(
+                    containerColor = AuthSecondaryButtonBackground,
+                    focusedContainerColor = Color.White,
+                    contentColor = AuthTextPrimary,
+                    focusedContentColor = Color.Black
+                ),
+                shape = ButtonDefaults.shape(RoundedCornerShape(16.dp))
+            ) {
+                Text(
+                    text = if (useEmailLogin) {
+                        "Or Sign In with TV Code / Phone"
+                    } else {
+                        "Use Email & Password Instead"
+                    }
+                )
+            }
         }
 
         Spacer(modifier = Modifier.height(28.dp))
@@ -440,14 +479,20 @@ private fun AuthQrLoginPane(
 private fun AuthEmailLoginForm(
     uiState: AccountUiState,
     onSignIn: (String, String) -> Unit,
+    onSignUp: (String, String) -> Unit,
     initialFocusRequester: FocusRequester
 ) {
     var email by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
-    val canSignIn = email.isNotBlank() && password.isNotBlank() && !uiState.isLoading
-    val submit = {
-        if (canSignIn) {
+    val canSubmit = email.isNotBlank() && password.isNotBlank() && !uiState.isLoading
+    val submitSignIn = {
+        if (canSubmit) {
             onSignIn(email.trim(), password)
+        }
+    }
+    val submitSignUp = {
+        if (canSubmit) {
+            onSignUp(email.trim(), password)
         }
     }
 
@@ -470,37 +515,75 @@ private fun AuthEmailLoginForm(
             keyboardType = KeyboardType.Password,
             isPassword = true,
             imeAction = ImeAction.Done,
-            onImeAction = submit
+            onImeAction = submitSignIn
         )
-        Button(
-            onClick = submit,
-            enabled = canSignIn,
+        Row(
             modifier = Modifier.fillMaxWidth(),
-            colors = ButtonDefaults.colors(
-                containerColor = Color.White,
-                focusedContainerColor = Color.White,
-                contentColor = Color.Black,
-                focusedContentColor = Color.Black,
-                disabledContainerColor = Color.White.copy(alpha = 0.12f),
-                disabledContentColor = AuthTextPrimary.copy(alpha = 0.58f)
-            ),
-            shape = ButtonDefaults.shape(RoundedCornerShape(16.dp))
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 6.dp),
-                contentAlignment = Alignment.Center
+            Button(
+                onClick = submitSignIn,
+                enabled = canSubmit,
+                modifier = Modifier.weight(1f),
+                colors = ButtonDefaults.colors(
+                    containerColor = Color.White,
+                    focusedContainerColor = Color.White,
+                    contentColor = Color.Black,
+                    focusedContentColor = Color.Black,
+                    disabledContainerColor = Color.White.copy(alpha = 0.12f),
+                    disabledContentColor = AuthTextPrimary.copy(alpha = 0.58f)
+                ),
+                shape = ButtonDefaults.shape(RoundedCornerShape(16.dp))
             ) {
-                Text(
-                    text = if (uiState.isLoading) {
-                        stringResource(R.string.auth_email_signing_in)
-                    } else {
-                        stringResource(R.string.auth_email_sign_in)
-                    },
-                    fontWeight = FontWeight.SemiBold,
-                    textAlign = TextAlign.Center
-                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 6.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = if (uiState.isLoading) {
+                            stringResource(R.string.auth_email_signing_in)
+                        } else {
+                            stringResource(R.string.auth_email_sign_in)
+                        },
+                        fontWeight = FontWeight.SemiBold,
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
+            Button(
+                onClick = submitSignUp,
+                enabled = canSubmit,
+                modifier = Modifier.weight(1f),
+                colors = ButtonDefaults.colors(
+                    containerColor = AuthSecondaryButtonBackground,
+                    focusedContainerColor = Color.White,
+                    contentColor = AuthTextPrimary,
+                    focusedContentColor = Color.Black,
+                    disabledContainerColor = AuthSecondaryButtonBackground.copy(alpha = 0.45f),
+                    disabledContentColor = AuthTextPrimary.copy(alpha = 0.58f)
+                ),
+                border = ButtonDefaults.border(
+                    border = androidx.tv.material3.Border(
+                        border = androidx.compose.foundation.BorderStroke(1.dp, AuthSecondaryButtonBorder),
+                        shape = RoundedCornerShape(16.dp)
+                    )
+                ),
+                shape = ButtonDefaults.shape(RoundedCornerShape(16.dp))
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 6.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "Create Account",
+                        fontWeight = FontWeight.SemiBold,
+                        textAlign = TextAlign.Center
+                    )
+                }
             }
         }
         AuthTermsAcknowledgement()

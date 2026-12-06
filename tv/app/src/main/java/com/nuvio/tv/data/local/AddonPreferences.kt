@@ -1,6 +1,7 @@
 package com.nuvio.tv.data.local
 
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
@@ -48,6 +49,7 @@ class AddonPreferences @Inject constructor(
     private val legacyUrlsKey = stringSetPreferencesKey("installed_addon_urls")
     private val userSetNamesKey = stringPreferencesKey("addon_user_set_names")
     private val addonEnabledStatesKey = stringPreferencesKey("installed_addon_enabled_states")
+    private val preloadedOpensubtitlesKey = booleanPreferencesKey("preloaded_opensubtitles_v1")
     private val manifestSuffix = "/manifest.json"
 
     private fun canonicalizeUrl(url: String): String {
@@ -91,6 +93,22 @@ class AddonPreferences @Inject constructor(
             ds.edit { preferences ->
                 preferences[orderedUrlsKey] = gson.toJson(legacySet.toList())
                 preferences.remove(legacyUrlsKey)
+                preferences[preloadedOpensubtitlesKey] = true
+            }
+            return
+        }
+        if (prefs[preloadedOpensubtitlesKey] != true) {
+            ds.edit { preferences ->
+                val current = getCurrentList(preferences).toMutableList()
+                val osUrl = "https://opensubtitles-v3.strem.io"
+                if (current.none { canonicalizeUrl(it).equals(osUrl, ignoreCase = true) }) {
+                    current += osUrl
+                    preferences[orderedUrlsKey] = gson.toJson(current)
+                    val states = getCurrentEnabledStates(preferences).toMutableMap()
+                    states.putIfAbsent(osUrl, true)
+                    preferences[addonEnabledStatesKey] = gson.toJson(states)
+                }
+                preferences[preloadedOpensubtitlesKey] = true
             }
         }
     }
@@ -238,7 +256,8 @@ class AddonPreferences @Inject constructor(
         }
     }
 
-    private fun getDefaultAddons(): Set<String> = setOf(
-        "https://cncverse.dpdns.org/u/p_zz2r1rvih3ql"
+    private fun getDefaultAddons(): Set<String> = linkedSetOf(
+        "https://cncverse.dpdns.org/u/p_zz2r1rvih3ql",
+        "https://opensubtitles-v3.strem.io"
     )
 }

@@ -32,6 +32,8 @@ export function realtimeWebsocketUrl(backendUrl, apiKey) {
   return url.toString();
 }
 
+import { FirebaseBackend } from "../firebase/firebaseBackend.js";
+
 function presenceStates(value) {
   const result = {};
   if (!value || typeof value !== "object") return result;
@@ -55,6 +57,7 @@ export class RealtimeChannel {
     this.status = RealtimeChannelStatus.Unsubscribed;
     this.joinRef = null;
     this.rejoinTimer = null;
+    this.pollTimer = null;
     this.broadcastListeners = new Set();
     this.presenceListeners = new Set();
     this.statusListeners = new Set();
@@ -86,7 +89,117 @@ export class RealtimeChannel {
 
   async join() {
     this.clearRejoin();
+    this.stopFirebasePoll();
     if (!this.socket.channels.has(this.topic)) return;
+    if (this.socket.isFirebaseMode) {
+      const partyId = String(this.topic || "").replace(/^realtime:(?:watch-party:)?/, "");
+      this.setStatus(RealtimeChannelStatus.Subscribed);
+      let lastPlaybackStr = "";
+      let lastHostOnly = null;
+      let lastMediaStr = "";
+      let lastStreamStr = "";
+      let lastMembers = null;
+      let lastPresenceStr = "{}";
+
+      const pollOnce = async () => {
+        if (!this.isSubscribed) return;
+        const room = await FirebaseBackend.getWatchPartyRaw(partyId);
+        if (!room || room.ended === true) {
+          this.broadcastListeners.forEach((listener) => listener("ended", {}));
+          this.stopFirebasePoll();
+          return;
+        }
+        const party = room.party;
+        if (party && typeof party === "object") {
+          const playback = party.playback && typeof party.playback === "object" ? party.playback : null;
+          const playbackStr = playback ? JSON.stringify(playback) : "";
+          if (playback && playbackStr !== lastPlaybackStr) {
+            lastPlaybackStr = playbackStr;
+            this.broadcastListeners.forEach((listener) => listener("state", playback));
+          }
+          if (typeof party.host_only === "boolean") {
+            if (lastHostOnly !== null && party.host_only !== lastHostOnly) {
+              this.broadcastListeners.forEach((listener) =>
+                listener("control", { host_only: party.host_only })
+              );
+            }
+            lastHostOnly = party.host_only;
+          }
+          const media = party.media && typeof party.media === "object" ? party.media : null;
+          const mediaStr = media ? JSON.stringify(media) : "";
+          if (media && lastMediaStr && mediaStr !== lastMediaStr) {
+            this.broadcastListeners.forEach((listener) =>
+              listener("media", { media, ...(playback ? { playback } : {}) })
+            );
+          }
+          if (mediaStr) lastMediaStr = mediaStr;
+
+          const streamVal = party.stream ?? null;
+          const streamStr = streamVal ? JSON.stringify(streamVal) : "";
+          if (streamStr !== lastStreamStr) {
+            lastStreamStr = streamStr;
+            this.broadcastListeners.forEach((listener) =>
+              listener("stream", {
+                stream: streamVal,
+                member_id: party.stream_member_id || this.presenceKey
+              })
+            );
+          }
+        }
+
+        const membersMap = room.members && typeof room.members === "object" ? room.members : {};
+        const currentIds = new Set(Object.keys(membersMap));
+        if (lastMembers) {
+          for (const joinedId of currentIds) {
+            if (!lastMembers.has(joinedId)) {
+              const member = membersMap[joinedId];
+              if (member) {
+                this.broadcastListeners.forEach((listener) =>
+                  listener("member_joined", { member })
+                );
+              }
+            }
+          }
+          for (const leftId of lastMembers) {
+            if (!currentIds.has(leftId)) {
+              this.broadcastListeners.forEach((listener) =>
+                listener("member_left", { member_id: leftId })
+              );
+            }
+          }
+        }
+        lastMembers = currentIds;
+
+        const nextPresence = {};
+        for (const [mid, mObj] of Object.entries(membersMap)) {
+          if (mObj?.presence && typeof mObj.presence === "object") {
+            nextPresence[mid] = mObj.presence;
+          }
+        }
+        const nextPresenceStr = JSON.stringify(nextPresence);
+        if (nextPresenceStr !== lastPresenceStr) {
+          const prevPresence = JSON.parse(lastPresenceStr);
+          const joins = {};
+          const leaves = {};
+          for (const [k, v] of Object.entries(nextPresence)) {
+            if (JSON.stringify(prevPresence[k]) !== JSON.stringify(v)) joins[k] = v;
+          }
+          for (const [k, v] of Object.entries(prevPresence)) {
+            if (!(k in nextPresence)) leaves[k] = v;
+          }
+          lastPresenceStr = nextPresenceStr;
+          if (Object.keys(joins).length || Object.keys(leaves).length) {
+            this.presenceListeners.forEach((listener) => listener(joins, leaves));
+          }
+        }
+      };
+
+      void pollOnce();
+      this.pollTimer = this.socket.setRepeating(() => {
+        void pollOnce();
+      }, 1500);
+      return;
+    }
     this.setStatus(RealtimeChannelStatus.Subscribing);
     if (!this.socket.isOpen) {
       this.socket.connect();
@@ -130,7 +243,20 @@ export class RealtimeChannel {
     }
   }
 
+  stopFirebasePoll() {
+    if (this.pollTimer != null) {
+      this.socket.clearRepeating(this.pollTimer);
+      this.pollTimer = null;
+    }
+  }
+
   send(event, payload) {
+    if (this.socket.isFirebaseMode) {
+      if (!this.isSubscribed) return false;
+      const partyId = String(this.topic || "").replace(/^realtime:(?:watch-party:)?/, "");
+      void FirebaseBackend.writeWatchPartyChannelEvent(partyId, this.presenceKey, event, payload);
+      return true;
+    }
     if (!this.isSubscribed || !this.socket.isOpen) return false;
     this.socket.push({
       topic: this.topic,
@@ -143,6 +269,12 @@ export class RealtimeChannel {
   }
 
   track(state) {
+    if (this.socket.isFirebaseMode) {
+      if (!this.isSubscribed) return false;
+      const partyId = String(this.topic || "").replace(/^realtime:(?:watch-party:)?/, "");
+      void FirebaseBackend.updateWatchPartyPresence(partyId, this.presenceKey, state);
+      return true;
+    }
     if (!this.isSubscribed || !this.socket.isOpen) return false;
     this.socket.push({
       topic: this.topic,
@@ -167,7 +299,8 @@ export class RealtimeChannel {
 
   unsubscribe() {
     this.clearRejoin();
-    if (this.socket.isOpen && this.status !== RealtimeChannelStatus.Unsubscribed) {
+    this.stopFirebasePoll();
+    if (this.socket.isOpen && !this.socket.isFirebaseMode && this.status !== RealtimeChannelStatus.Unsubscribed) {
       this.socket.push({
         topic: this.topic,
         event: "phx_leave",
@@ -248,6 +381,7 @@ export class RealtimeSocket {
     clearRepeating = (id) => clearInterval(id)
   }) {
     this.url = url;
+    this.isFirebaseMode = String(url || "").includes("movieauth-46600-default-rtdb.firebaseio.com");
     this.createWebSocket = createWebSocket;
     this.getAccessToken = getAccessToken;
     this.heartbeatIntervalMs = heartbeatIntervalMs;
@@ -267,6 +401,7 @@ export class RealtimeSocket {
   }
 
   get isOpen() {
+    if (this.isFirebaseMode) return true;
     return Boolean(this.ws) && this.ws.readyState === SOCKET_OPEN;
   }
 
@@ -300,6 +435,7 @@ export class RealtimeSocket {
   }
 
   connect() {
+    if (this.isFirebaseMode) return;
     if (this.ws || this.reconnectTimer != null) return;
     this.closedByUser = false;
     let socket;
@@ -412,7 +548,7 @@ export class RealtimeSocket {
   }
 
   async sendHeartbeat() {
-    if (!this.isOpen) return;
+    if (this.isFirebaseMode || !this.isOpen) return;
     if (this.pendingHeartbeatRef != null) {
       // The previous heartbeat was never answered: the connection is stale.
       console.warn("[realtime] heartbeat timeout, reconnecting");

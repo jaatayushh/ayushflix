@@ -111,6 +111,10 @@ internal suspend fun PlayerRuntimeController.fetchAddonSubtitlesNow(
             videoHash = currentVideoHash,
             videoSize = currentVideoSize,
             filename = currentFilename,
+            title = title.ifBlank { contentName },
+            year = year,
+            season = currentSeason,
+            episode = currentEpisode,
             onProgress = onProgress,
             onSubtitlesEmitted = { currentList ->
                 onSubtitlesEmitted?.invoke(withStreamSidecarSubtitles(currentList))

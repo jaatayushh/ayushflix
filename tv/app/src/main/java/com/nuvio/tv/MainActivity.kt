@@ -153,6 +153,9 @@ import com.nuvio.tv.core.party.PartyRepository
 import com.nuvio.tv.core.profile.ProfileManager
 import com.nuvio.tv.core.sync.ProfileSyncService
 import com.nuvio.tv.core.sync.StartupSyncService
+import com.nuvio.tv.core.sync.SyncClientIdentity
+import com.nuvio.tv.core.firebase.TvSupportPopupController
+import com.nuvio.tv.ui.components.TvSupportPopupDialog
 import com.nuvio.tv.core.tracking.TrackingProgressRefreshCoordinator
 import com.nuvio.tv.core.tracking.TrackingRefreshIntent
 import com.nuvio.tv.data.local.AppOnboardingDataStore
@@ -222,8 +225,10 @@ import javax.inject.Inject
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 val LocalSidebarExpanded = compositionLocalOf { false }
 val LocalRootContentInset = compositionLocalOf { 0.dp }
@@ -339,6 +344,9 @@ open class MainActivity : ComponentActivity() {
 
     @Inject
     lateinit var partyRepository: PartyRepository
+
+    @Inject
+    lateinit var syncClientIdentity: SyncClientIdentity
 
     /*
      * Held in the activity, not in the player screen: the rewatch question has to survive navigation,
@@ -1313,6 +1321,25 @@ open class MainActivity : ComponentActivity() {
                              * `MainAppContent.kt` at the same level.
                              */
                             RewatchPromptOverlay(repository = rewatchConsentRepository)
+                            val supportPopupVisible by TvSupportPopupController.visible.collectAsState()
+                            LaunchedEffect(Unit) {
+                                val resolvedAuth = withTimeoutOrNull(2_500L) {
+                                    authManager.authState.first { it !is AuthState.Loading }
+                                }
+                                val fullAuth = resolvedAuth as? AuthState.FullAccount
+                                TvSupportPopupController.evaluateOnAppLaunch(
+                                    context = this@MainActivity,
+                                    deviceId = syncClientIdentity.currentClientId(),
+                                    userId = fullAuth?.userId,
+                                    email = fullAuth?.email
+                                )
+                            }
+                            if (supportPopupVisible) {
+                                TvSupportPopupDialog(
+                                    supportId = syncClientIdentity.currentClientId(),
+                                    onDismiss = { TvSupportPopupController.dismiss() }
+                                )
+                            }
                             AmbientModeHost(
                                 controller = ambientIdleController,
                                 allowed = currentRoute?.startsWith("player/") != true &&

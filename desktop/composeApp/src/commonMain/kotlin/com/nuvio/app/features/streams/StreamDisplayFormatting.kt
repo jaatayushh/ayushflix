@@ -175,3 +175,111 @@ private fun normalizeLanguageToken(raw: String): String {
     if (lower in nonContentWords || lower.length < 2) return ""
     return cleaned.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
 }
+
+private data class StickerBadgeSpec(
+    val regex: Regex,
+    val label: String,
+    val tagColor: String,
+    val borderColor: String = "",
+    val textColor: String = "#FFFFFF",
+)
+
+private val dynamicRangeBadgeSpecs = listOf(
+    StickerBadgeSpec(Regex("""\b(?:dolby[\s._-]*vision|dovi|dv)\b""", RegexOption.IGNORE_CASE), "Dolby Vision", "#1E1B4B", "#818CF8", "#E0E7FF"),
+    StickerBadgeSpec(Regex("""\bhdr10\+\b""", RegexOption.IGNORE_CASE), "HDR10+", "#78350F", "#FBBF24", "#FEF3C7"),
+    StickerBadgeSpec(Regex("""\bhdr10\b""", RegexOption.IGNORE_CASE), "HDR10", "#78350F", "#F59E0B", "#FEF3C7"),
+    StickerBadgeSpec(Regex("""\bhdr\b""", RegexOption.IGNORE_CASE), "HDR", "#78350F", "#F59E0B", "#FEF3C7"),
+)
+
+private val formatBadgeSpecs = listOf(
+    StickerBadgeSpec(Regex("""\b10[\s._-]*bit\b""", RegexOption.IGNORE_CASE), "10-bit", "#1F2937", "#4B5563", "#F3F4F6"),
+    StickerBadgeSpec(Regex("""\b(?:hevc|x265|h\.?265)\b""", RegexOption.IGNORE_CASE), "HEVC", "#1E293B", "#475569", "#E2E8F0"),
+    StickerBadgeSpec(Regex("""\bav1\b""", RegexOption.IGNORE_CASE), "AV1", "#1E293B", "#475569", "#E2E8F0"),
+    StickerBadgeSpec(Regex("""\b(?:avc|x264|h\.?264)\b""", RegexOption.IGNORE_CASE), "H.264", "#1E293B", "#475569", "#E2E8F0"),
+    StickerBadgeSpec(Regex("""\bremux\b""", RegexOption.IGNORE_CASE), "REMUX", "#3B0764", "#A855F7", "#F3E8FF"),
+    StickerBadgeSpec(Regex("""\b(?:blu[\s._-]*ray|bdrip)\b""", RegexOption.IGNORE_CASE), "BluRay", "#172554", "#3B82F6", "#DBEAFE"),
+    StickerBadgeSpec(Regex("""\bweb[\s._-]*dl\b""", RegexOption.IGNORE_CASE), "WEB-DL", "#0F172A", "#38BDF8", "#E0F2FE"),
+    StickerBadgeSpec(Regex("""\bweb[\s._-]*rip\b""", RegexOption.IGNORE_CASE), "WEBRip", "#0F172A", "#38BDF8", "#E0F2FE"),
+    StickerBadgeSpec(Regex("""\b(?:dolby[\s._-]*atmos|atmos)\b""", RegexOption.IGNORE_CASE), "Atmos", "#064E3B", "#10B981", "#D1FAE5"),
+    StickerBadgeSpec(Regex("""\btrue[\s._-]*hd\b""", RegexOption.IGNORE_CASE), "TrueHD", "#064E3B", "#10B981", "#D1FAE5"),
+    StickerBadgeSpec(Regex("""\b(?:ddp[\s._+\-]*5\.?1|eac3|dd\+)\b""", RegexOption.IGNORE_CASE), "DD+ 5.1", "#134E4A", "#14B8A6", "#CCFBF1"),
+)
+
+private val negativeSubPattern = Regex("""\bno\s+(?:included\s+)?subtitles?\b|🙊""", RegexOption.IGNORE_CASE)
+private val positiveSubPattern = Regex("""\b(?:included\s+subtitles?|esubs?|softsubs?|multi[\s._-]*subs?)\b""", RegexOption.IGNORE_CASE)
+
+private fun qualityStickerColors(quality: String): Pair<String, String> = when (quality) {
+    "4K" -> "#6D28D9" to "#A78BFA"
+    "1440p" -> "#4F46E5" to "#818CF8"
+    "1080p" -> "#1D4ED8" to "#60A5FA"
+    "720p" -> "#0E7490" to "#22D3EE"
+    "HD" -> "#0F766E" to "#2DD4BF"
+    "HDRip" -> "#B45309" to "#FBBF24"
+    "CAM" -> "#991B1B" to "#F87171"
+    "Live" -> "#BE123C" to "#FB7185"
+    else -> "#334155" to "#64748B"
+}
+
+internal fun StreamItem.builtInStickerBadges(): List<StreamBadge> {
+    val badges = mutableListOf<StreamBadge>()
+    val quality = displayQualityOnly()
+    val (qColor, qBorder) = qualityStickerColors(quality)
+    badges += StreamBadge(
+        name = quality,
+        tagColor = qColor,
+        tagStyle = "label",
+        textColor = "#FFFFFF",
+        borderColor = qBorder,
+    )
+
+    val combinedText = listOfNotNull(
+        name,
+        title,
+        description,
+        behaviorHints.filename,
+        clientResolve?.stream?.raw?.parsed?.hdr?.joinToString(" "),
+        clientResolve?.stream?.raw?.parsed?.codec,
+        clientResolve?.stream?.raw?.parsed?.audio?.joinToString(" "),
+        clientResolve?.stream?.raw?.parsed?.bitDepth,
+    ).joinToString(" ").let(::stripNoiseForMatching)
+
+    dynamicRangeBadgeSpecs
+        .firstOrNull { spec ->
+            if (spec.label == "HDR" && badges.any { it.name.startsWith("HDR") }) false
+            else spec.regex.containsMatchIn(combinedText)
+        }
+        ?.let { spec ->
+            badges += StreamBadge(
+                name = spec.label,
+                tagColor = spec.tagColor,
+                tagStyle = "label",
+                textColor = spec.textColor,
+                borderColor = spec.borderColor,
+            )
+        }
+
+    for (spec in formatBadgeSpecs) {
+        if (spec.regex.containsMatchIn(combinedText)) {
+            badges += StreamBadge(
+                name = spec.label,
+                tagColor = spec.tagColor,
+                tagStyle = "label",
+                textColor = spec.textColor,
+                borderColor = spec.borderColor,
+            )
+        }
+    }
+
+    val rawMeta = listOfNotNull(title, description, name).joinToString("\n")
+    if (externalSubtitles.isNotEmpty() || (!negativeSubPattern.containsMatchIn(rawMeta) && positiveSubPattern.containsMatchIn(rawMeta))) {
+        badges += StreamBadge(
+            name = "Subs",
+            tagColor = "#312E81",
+            tagStyle = "label",
+            textColor = "#E0E7FF",
+            borderColor = "#6366F1",
+        )
+    }
+
+    return badges.distinctBy { it.name.lowercase() }
+}

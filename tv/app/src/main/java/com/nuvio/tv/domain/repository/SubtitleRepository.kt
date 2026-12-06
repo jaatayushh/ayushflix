@@ -20,6 +20,11 @@ interface SubtitleRepository {
         videoHash: String? = null,
         videoSize: Long? = null,
         filename: String? = null,
+        title: String? = null,
+        year: String? = null,
+        season: Int? = null,
+        episode: Int? = null,
+        imdbId: String? = null,
         onProgress: ((completed: Int, total: Int, addonName: String?) -> Unit)? = null,
         onSubtitlesEmitted: ((List<Subtitle>) -> Unit)? = null
     ): List<Subtitle>

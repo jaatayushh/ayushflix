@@ -54,7 +54,7 @@ import com.nuvio.tv.R
 import com.nuvio.tv.domain.model.AuthState
 import androidx.compose.material.icons.automirrored.filled.Logout
 
-private const val SHOW_SYNC_CODE_FEATURES = false
+private const val SHOW_SYNC_CODE_FEATURES = true
 
 @Composable
 fun AccountScreen(

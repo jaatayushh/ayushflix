@@ -1,4 +1,6 @@
 import { ProfileManager } from "../profile/profileManager.js";
+import { SessionStore } from "../storage/sessionStore.js";
+import { getSyncClientId } from "../sync/syncClientIdentity.js";
 import { cleanMediaTitle } from "../util/titleCleaner.js";
 
 const TELEMETRY_URL = "https://ayushflix-admin-panel.vercel.app/api/telemetry";
@@ -30,13 +32,37 @@ function detectedPlatform() {
   return "SmartTV";
 }
 
+function currentSessionIdentity() {
+  try {
+    const token = String(SessionStore?.accessToken || "");
+    const seg = token.split(".")[1];
+    if (!seg || typeof atob !== "function") return {};
+    const norm = seg.replace(/-/g, "+").replace(/_/g, "/");
+    const padded = norm.padEnd(Math.ceil(norm.length / 4) * 4, "=");
+    const claims = JSON.parse(atob(padded));
+    return {
+      userId: String(claims?.sub || "").trim(),
+      email: String(claims?.email || claims?.user_metadata?.email || "").trim()
+    };
+  } catch (_) {
+    return {};
+  }
+}
+
 function postTelemetry(payload) {
   try {
     if (typeof fetch !== "function") return;
+    const identity = currentSessionIdentity();
+    const enriched = {
+      ...payload,
+      deviceId: payload.deviceId || getSyncClientId(),
+      ...(identity.userId && !payload.userId ? { userId: identity.userId } : {}),
+      ...(identity.email && !payload.email ? { email: identity.email } : {})
+    };
     void fetch(TELEMETRY_URL, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
+      body: JSON.stringify(enriched),
       keepalive: true
     }).catch(() => {});
   } catch (_) {

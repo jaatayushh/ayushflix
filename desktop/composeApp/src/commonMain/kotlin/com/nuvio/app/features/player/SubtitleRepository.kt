@@ -35,11 +35,12 @@ object SubtitleRepository {
         type: String,
         videoId: String,
         extras: SubtitleRequestExtras? = null,
+        lookup: SubtitleLookupMetadata? = null,
     ) {
         activeFetchJob?.cancel()
         _loadingProgress.value = null
         activeFetchJob = scope.launch {
-            executeSubtitleFetch(type, videoId, extras)
+            executeSubtitleFetch(type, videoId, extras, lookup)
         }
     }
 
@@ -54,6 +55,7 @@ object SubtitleRepository {
         sourceUrl: String,
         sourceHeaders: Map<String, String>,
         onExtrasUpdated: (SubtitleRequestExtras) -> Unit,
+        lookup: SubtitleLookupMetadata? = null,
     ) {
         activeFetchJob?.cancel()
         _loadingProgress.value = null
@@ -79,7 +81,7 @@ object SubtitleRepository {
                 extras
             }
 
-            executeSubtitleLoad(type, videoId, enrichedExtras)
+            executeSubtitleLoad(type, videoId, enrichedExtras, lookup)
         }
     }
 
@@ -95,19 +97,21 @@ object SubtitleRepository {
         type: String,
         videoId: String,
         extras: SubtitleRequestExtras?,
+        lookup: SubtitleLookupMetadata? = null,
     ) {
         _isLoading.value = true
         _error.value = null
         _addonSubtitles.value = emptyList()
-        executeSubtitleLoad(type, videoId, extras)
+        executeSubtitleLoad(type, videoId, extras, lookup)
     }
 
     private suspend fun executeSubtitleLoad(
         type: String,
         videoId: String,
         extras: SubtitleRequestExtras?,
+        lookup: SubtitleLookupMetadata? = null,
     ) {
-        val requests = addonSubtitleRequests(type, videoId, extras)
+        val requests = addonSubtitleRequestsResolved(type, videoId, extras, lookup)
         if (requests.isEmpty()) {
             _isLoading.value = false
             return

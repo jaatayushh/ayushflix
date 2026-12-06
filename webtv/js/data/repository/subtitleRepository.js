@@ -23,13 +23,16 @@ export function selectCanonicalCinemetaId(items = [], { type, title, year } = {}
     .trim()
     .toLowerCase();
   const normalizedType = rawType === "tv" ? "series" : rawType;
-  const normalizedTitle = normalizeMatchText(title);
-  const normalizedYear = releaseYear(year);
-  if (!["movie", "series"].includes(normalizedType) || !normalizedTitle || !normalizedYear) {
+  const cleanedTitle = String(title || "")
+    .replace(/(?:\((?:19|20)\d{2}\)|\[[^\]]*]|\b(?:hindi|english|dual audio|multi audio|1080p|720p|2160p|4k|hdrip|webrip|web-dl|bluray|hevc|x264|x265)\b).*$/i, "")
+    .trim() || String(title || "");
+  const normalizedTitle = normalizeMatchText(cleanedTitle);
+  const normalizedYear = releaseYear(year) || releaseYear(title);
+  if (!["movie", "series"].includes(normalizedType) || !normalizedTitle) {
     return "";
   }
 
-  const matches = (items || []).filter((item) => {
+  const byTypeAndTitle = (items || []).filter((item) => {
     const rawItemType = String(item?.type || "")
       .trim()
       .toLowerCase();
@@ -37,12 +40,22 @@ export function selectCanonicalCinemetaId(items = [], { type, title, year } = {}
     return (
       /^tt\d+$/i.test(String(item?.id || "").trim()) &&
       itemType === normalizedType &&
-      normalizeMatchText(item?.name) === normalizedTitle &&
-      releaseYear(item?.releaseInfo || item?.year) === normalizedYear
+      normalizeMatchText(item?.name) === normalizedTitle
     );
   });
-  const ids = Array.from(new Set(matches.map((item) => String(item.id).trim())));
-  return ids.length === 1 ? ids[0] : "";
+
+  if (normalizedYear) {
+    const yearMatches = byTypeAndTitle.filter(
+      (item) => releaseYear(item?.releaseInfo || item?.year) === normalizedYear
+    );
+    const yearIds = Array.from(new Set(yearMatches.map((item) => String(item.id).trim())));
+    if (yearIds.length === 1) return yearIds[0];
+    if (yearIds.length > 0) return yearIds[0];
+  } else {
+    const titleIds = Array.from(new Set(byTypeAndTitle.map((item) => String(item.id).trim())));
+    if (titleIds.length === 1) return titleIds[0];
+  }
+  return "";
 }
 
 export function buildSubtitleIdCandidates({
@@ -98,9 +111,15 @@ export function buildSubtitleIdCandidates({
   return prefixes.length ? [] : candidates;
 }
 
+const OPENSUBTITLES_FALLBACK_URL = "https://opensubtitles-v3.strem.io";
+const OPENSUBTITLES_FALLBACK_ID = "org.stremio.opensubtitlesv3";
+
 class SubtitleRepository {
   async getSubtitles(type, id, videoId = null, options = {}) {
-    const normalizedType = this.canonicalSubtitleType(type);
+    const rawCanonicalType = this.canonicalSubtitleType(type);
+    const hasEpisodeContext = Number(options?.season) > 0 && Number(options?.episode) > 0;
+    const normalizedType =
+      rawCanonicalType === "other" ? (hasEpisodeContext ? "series" : "movie") : rawCanonicalType;
     const rawId = String(id || "").trim();
     const normalizedId = this.normalizeIdForLookup(rawId);
     const canonicalId = /^tt\d+$/i.test(normalizedId)
@@ -111,11 +130,12 @@ class SubtitleRepository {
       cacheOnly: Boolean(options?.manifestCacheOnly)
     });
 
+    const compatibleTypes = this.uniqueNonEmpty([normalizedType, rawCanonicalType]);
     const subtitleAddons = addons.filter((addon) =>
       (addon.resources || []).some((resource) => {
         if (
           !this.isSubtitleResource(resource?.name) ||
-          !this.supportsType(resource, normalizedType)
+          !compatibleTypes.some((candType) => this.supportsType(resource, candType))
         ) {
           return false;
         }
@@ -126,6 +146,40 @@ class SubtitleRepository {
         );
       })
     );
+
+    const hasNonCncSubtitleAddon = subtitleAddons.some((addon) => {
+      const url = String(addon.baseUrl || "").toLowerCase();
+      const id = String(addon.id || "").toLowerCase();
+      return !url.includes("cncverse") && !id.includes("cncverse");
+    });
+    const hasOpenSubtitles = subtitleAddons.some(
+      (addon) =>
+        addon.id === OPENSUBTITLES_FALLBACK_ID ||
+        String(addon.baseUrl || "").toLowerCase().includes("opensubtitles-v3.strem.io")
+    );
+    const hasDisabledOpenSubtitles = addons.some(
+      (addon) =>
+        addon.enabled === false &&
+        (addon.id === OPENSUBTITLES_FALLBACK_ID ||
+          String(addon.baseUrl || "").toLowerCase().includes("opensubtitles-v3.strem.io"))
+    );
+    const hasResolvedImdb = Boolean(canonicalId && /^tt\d+$/i.test(canonicalId));
+    if (
+      !hasNonCncSubtitleAddon &&
+      !hasOpenSubtitles &&
+      !hasDisabledOpenSubtitles &&
+      hasResolvedImdb &&
+      (normalizedType === "movie" || normalizedType === "series")
+    ) {
+      subtitleAddons.push({
+        id: OPENSUBTITLES_FALLBACK_ID,
+        name: "OpenSubtitles v3",
+        displayName: "OpenSubtitles v3",
+        baseUrl: OPENSUBTITLES_FALLBACK_URL,
+        idPrefixes: ["tt"],
+        resources: [{ name: "subtitles", types: ["movie", "series"], idPrefixes: ["tt"] }]
+      });
+    }
 
     const allResults = await Promise.all(
       subtitleAddons.map((addon) =>
@@ -262,9 +316,11 @@ class SubtitleRepository {
   }
 
   async resolveCanonicalId(type, options = {}) {
-    const title = String(options?.title || "").trim();
-    const year = releaseYear(options?.year);
-    if (!["movie", "series"].includes(type) || !title || !year) {
+    const cleanedTitle = String(options?.title || "")
+      .replace(/(?:\((?:19|20)\d{2}\)|\[[^\]]*]|\b(?:hindi|english|dual audio|multi audio|1080p|720p|2160p|4k|hdrip|webrip|web-dl|bluray|hevc|x264|x265)\b).*$/i, "")
+      .trim();
+    const title = cleanedTitle || String(options?.title || "").trim();
+    if (!["movie", "series"].includes(type) || !title) {
       return "";
     }
     const result = await catalogRepository.getCatalog({
@@ -280,7 +336,11 @@ class SubtitleRepository {
     if (result?.status !== "success") {
       return "";
     }
-    return selectCanonicalCinemetaId(result.data?.items || [], { type, title, year });
+    return selectCanonicalCinemetaId(result.data?.items || [], {
+      type,
+      title,
+      year: options?.year || ""
+    });
   }
 
   async withTimeout(promise, timeoutMs) {

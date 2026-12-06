@@ -8,6 +8,8 @@ import com.nuvio.tv.data.local.AddonPreferences
 import com.nuvio.tv.data.mediaserver.ServerItemRef
 import com.nuvio.tv.data.remote.api.AddonApi
 import com.nuvio.tv.domain.model.Addon
+import com.nuvio.tv.domain.model.AddonResource
+import com.nuvio.tv.domain.model.ContentType
 import com.nuvio.tv.domain.model.Subtitle
 import com.nuvio.tv.domain.model.enabledAddons
 import com.nuvio.tv.domain.repository.SubtitleRepository
@@ -32,6 +34,17 @@ class SubtitleRepositoryImpl @Inject constructor(
     companion object {
         private const val TAG = "SubtitleRepository"
         private const val PER_ADDON_TIMEOUT_MS = 20_000L
+        private const val CINEMETA_SEARCH_BASE_URL = "https://v3-cinemeta.strem.io"
+        private const val OPENSUBTITLES_BASE_URL = "https://opensubtitles-v3.strem.io"
+        private const val OPENSUBTITLES_ID = "org.stremio.opensubtitlesv3"
+        private const val OPENSUBTITLES_NAME = "OpenSubtitles v3"
+        private val IMDB_EXTRACT_REGEX = Regex("\\btt\\d{5,}\\b", RegexOption.IGNORE_CASE)
+        private val YEAR_EXTRACT_REGEX = Regex("\\b(19|20)\\d{2}\\b")
+        private val SERIES_EPISODE_REGEX = Regex("^(.+?):(\\d+):(\\d+)$")
+        private val NOISY_TITLE_SUFFIX_REGEX = Regex(
+            "(?:\\((?:19|20)\\d{2}\\)|\\[[^\\]]*]|\\b(?:hindi|english|dual audio|multi audio|1080p|720p|2160p|4k|hdrip|webrip|web-dl|bluray|hevc|x264|x265)\\b).*$",
+            RegexOption.IGNORE_CASE
+        )
     }
 
     override suspend fun getSubtitles(
@@ -41,30 +54,95 @@ class SubtitleRepositoryImpl @Inject constructor(
         videoHash: String?,
         videoSize: Long?,
         filename: String?,
+        title: String?,
+        year: String?,
+        season: Int?,
+        episode: Int?,
+        imdbId: String?,
         onProgress: ((completed: Int, total: Int, addonName: String?) -> Unit)?,
         onSubtitlesEmitted: ((List<Subtitle>) -> Unit)?
     ): List<Subtitle> = withContext(Dispatchers.IO) {
         if (ServerItemRef.isServerId(id) || ServerItemRef.isServerId(videoId)) return@withContext emptyList()
         val requestType = canonicalSubtitleType(type)
+        val epMatch = videoId?.trim()?.let { SERIES_EPISODE_REGEX.matchEntire(it) }
+        val effectiveSeason = season ?: epMatch?.groupValues?.get(2)?.toIntOrNull()
+        val effectiveEpisode = episode ?: epMatch?.groupValues?.get(3)?.toIntOrNull()
+        val inferredType = resolveInferredMediaType(requestType, effectiveSeason, effectiveEpisode)
         val startedAtMs = System.currentTimeMillis()
-        Log.d(TAG, "Fetching subtitles for type=$requestType, id=$id, videoId=$videoId")
-        
-        // Get installed addons
-        val addons = try {
-            addonRepository.getInstalledAddons().first().enabledAddons()
+        Log.d(TAG, "Fetching subtitles for type=$requestType (inferred=$inferredType), id=$id, videoId=$videoId")
+
+        val allInstalled = try {
+            addonRepository.getInstalledAddons().first()
         } catch (e: Exception) {
             Log.e(TAG, "Failed to get installed addons", e)
             return@withContext emptyList()
         }
+        val addons = allInstalled.enabledAddons()
+        val explicitDisabledOpenSubtitles = allInstalled.any { addon ->
+            !addon.enabled && (
+                addon.id == OPENSUBTITLES_ID ||
+                    addon.baseUrl.contains("opensubtitles-v3.strem.io", ignoreCase = true)
+                )
+        }
 
-        // Filter addons that support subtitles resource
-        val subtitleAddons = addons.filter { addon ->
-            addon.resources.any { resource ->
-                isSubtitleResource(resource.name) && supportsType(addon, resource, requestType, id)
+        val directImdb = extractImdbId(id) ?: extractImdbId(videoId) ?: extractImdbId(imdbId)
+        val resolvedImdbBase = directImdb ?: title?.let {
+            withTimeoutOrNull(6_000L) { resolveImdbIdFromCinemeta(inferredType, it, year) }
+        }
+        val resolvedImdbId = resolvedImdbBase?.let { imdb ->
+            if (inferredType == "series" && effectiveSeason != null && effectiveEpisode != null && effectiveSeason > 0 && effectiveEpisode > 0) {
+                "$imdb:$effectiveSeason:$effectiveEpisode"
+            } else {
+                imdb
             }
         }
-        
-        Log.d(TAG, "Found ${subtitleAddons.size} subtitle addons: ${subtitleAddons.map { it.name }}")
+        val candidateIds = listOfNotNull(
+            videoId?.trim()?.takeIf { it.isNotEmpty() },
+            id.trim().takeIf { it.isNotEmpty() },
+            resolvedImdbId
+        ).distinct()
+        val candidateTypes = listOf(requestType, inferredType).distinct()
+
+        // Filter addons that support subtitles resource for any candidate type & id
+        val subtitleAddons = addons.filter { addon ->
+            addon.resources.any { resource ->
+                isSubtitleResource(resource.name) &&
+                    candidateTypes.any { candType ->
+                        candidateIds.any { candId ->
+                            supportsType(addon, resource, candType, candId)
+                        }
+                    }
+            }
+        }.toMutableList()
+
+        val hasOpenSubtitlesAddon = subtitleAddons.any {
+            it.id == OPENSUBTITLES_ID || it.baseUrl.contains("opensubtitles-v3.strem.io", ignoreCase = true)
+        }
+        if (!hasOpenSubtitlesAddon && !explicitDisabledOpenSubtitles && resolvedImdbId != null) {
+            subtitleAddons += Addon(
+                id = OPENSUBTITLES_ID,
+                name = OPENSUBTITLES_NAME,
+                displayName = OPENSUBTITLES_NAME,
+                version = "1.0.0",
+                description = null,
+                logo = null,
+                baseUrl = OPENSUBTITLES_BASE_URL,
+                catalogs = emptyList(),
+                types = listOf(ContentType.MOVIE, ContentType.SERIES),
+                rawTypes = listOf("movie", "series"),
+                resources = listOf(
+                    AddonResource(
+                        name = "subtitles",
+                        types = listOf("movie", "series"),
+                        idPrefixes = listOf("tt")
+                    )
+                ),
+                idPrefixes = listOf("tt"),
+                enabled = true
+            )
+        }
+
+        Log.d(TAG, "Found ${subtitleAddons.size} subtitle addons: ${subtitleAddons.map { it.name }} (resolvedImdb=$resolvedImdbId)")
 
         if (subtitleAddons.isEmpty()) {
             return@withContext emptyList()
@@ -81,9 +159,34 @@ class SubtitleRepositoryImpl @Inject constructor(
             subtitleAddons.map { addon ->
                 async {
                     val addonStartMs = System.currentTimeMillis()
+                    val matchingResource = addon.resources.firstOrNull { resource ->
+                        isSubtitleResource(resource.name) &&
+                            candidateTypes.any { candType ->
+                                candidateIds.any { candId ->
+                                    supportsType(addon, resource, candType, candId)
+                                }
+                            }
+                    }
+                    val targetType = candidateTypes.firstOrNull { candType ->
+                        matchingResource != null && candidateIds.any { candId ->
+                            supportsType(addon, matchingResource, candType, candId)
+                        }
+                    } ?: inferredType
+                    val targetId = candidateIds.firstOrNull { candId ->
+                        matchingResource != null && supportsType(addon, matchingResource, targetType, candId)
+                    } ?: (resolvedImdbId ?: videoId ?: id)
+
                     val subtitles = try {
                         withTimeoutOrNull(PER_ADDON_TIMEOUT_MS) {
-                            fetchSubtitlesFromAddon(addon, type, id, videoId, videoHash, videoSize, filename)
+                            fetchSubtitlesFromAddon(
+                                addon = addon,
+                                type = targetType,
+                                id = targetId,
+                                videoId = targetId,
+                                videoHash = videoHash,
+                                videoSize = videoSize,
+                                filename = filename
+                            )
                         }
                     } catch (e: CancellationException) {
                         throw e
@@ -128,6 +231,54 @@ class SubtitleRepositoryImpl @Inject constructor(
 
     private fun canonicalSubtitleType(type: String): String {
         return if (type.equals("tv", ignoreCase = true)) "series" else type.lowercase()
+    }
+
+    private fun resolveInferredMediaType(type: String, season: Int?, episode: Int?): String {
+        val canonical = canonicalSubtitleType(type)
+        if (canonical == "series" || canonical == "movie") return canonical
+        return if (season != null && episode != null && season > 0 && episode > 0) "series" else "movie"
+    }
+
+    private fun extractImdbId(raw: String?): String? =
+        raw?.let { IMDB_EXTRACT_REGEX.find(it)?.value?.lowercase() }
+
+    private suspend fun resolveImdbIdFromCinemeta(
+        mediaType: String,
+        rawTitle: String,
+        rawYear: String?
+    ): String? {
+        val cleanedTitle = rawTitle
+            .let { NOISY_TITLE_SUFFIX_REGEX.replace(it, "") }
+            .replace(Regex("\\s+"), " ")
+            .trim()
+            .ifBlank { rawTitle.trim() }
+        if (cleanedTitle.isBlank()) return null
+
+        val expectedYear = rawYear?.let { YEAR_EXTRACT_REGEX.find(it)?.value }
+            ?: YEAR_EXTRACT_REGEX.find(rawTitle)?.value
+        val normTarget = cleanedTitle.lowercase().replace(Regex("[^a-z0-9\\s]"), "").replace(Regex("\\s+"), " ").trim()
+        val catalogType = if (mediaType == "series") "series" else "movie"
+        val searchUrl = "$CINEMETA_SEARCH_BASE_URL/catalog/$catalogType/top/search=${encodePathSegment(cleanedTitle)}.json"
+        val res = safeApiCall(context) { api.getCatalog(searchUrl) }
+        val metas = (res as? NetworkResult.Success)?.data?.metas?.filterNotNull().orEmpty()
+        val candidates = metas.mapNotNull { meta ->
+            val ttId = meta.id?.takeIf { it.startsWith("tt", ignoreCase = true) } ?: return@mapNotNull null
+            val metaName = meta.name.orEmpty()
+            val metaYear = (meta.releaseInfo ?: meta.released)?.let { YEAR_EXTRACT_REGEX.find(it)?.value }
+            Triple(ttId, metaName, metaYear)
+        }
+        if (candidates.isEmpty()) return null
+
+        if (expectedYear != null) {
+            candidates.firstOrNull { (_, name, y) ->
+                val normName = name.lowercase().replace(Regex("[^a-z0-9\\s]"), "").replace(Regex("\\s+"), " ").trim()
+                normName == normTarget && y == expectedYear
+            }?.let { return it.first }
+        }
+        return candidates.firstOrNull { (_, name, _) ->
+            val normName = name.lowercase().replace(Regex("[^a-z0-9\\s]"), "").replace(Regex("\\s+"), " ").trim()
+            normName == normTarget
+        }?.first
     }
     
     private fun supportsType(addon: Addon, resource: com.nuvio.tv.domain.model.AddonResource, type: String, id: String): Boolean {

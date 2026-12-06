@@ -153,7 +153,17 @@ object AyushflixTelemetry {
     private fun send(payload: JsonObject) {
         scope.launch {
             runCatching {
-                httpPostJson(TELEMETRY_URL, payload.toString())
+                val auth = com.nuvio.app.core.auth.AuthRepository.state.value as? com.nuvio.app.core.auth.AuthState.Authenticated
+                val signedInUserId = auth?.takeUnless { it.isAnonymous }?.userId
+                val email = auth?.takeUnless { it.isAnonymous }?.email
+                val deviceId = com.nuvio.app.core.sync.SyncClientIdentity.currentClientId()
+                val enriched = buildJsonObject {
+                    payload.forEach { (key, value) -> put(key, value) }
+                    put("deviceId", deviceId)
+                    put("userId", signedInUserId ?: deviceId)
+                    if (!email.isNullOrBlank()) put("email", email)
+                }
+                httpPostJson(TELEMETRY_URL, enriched.toString())
             }
         }
     }

@@ -99,7 +99,10 @@ object NetworkModule {
     /** Validating client for fixed first-party endpoints. Addon URLs use `addonPermissive`. */
     @Provides
     @Singleton
-    fun provideOkHttpClient(@ApplicationContext context: Context): OkHttpClient {
+    fun provideOkHttpClient(
+        @ApplicationContext context: Context,
+        serverConfigurationStore: com.nuvio.tv.data.local.ServerConfigurationStore
+    ): OkHttpClient {
         return OkHttpClient.Builder()
             .dns(IPv4FirstDns())
             .socketFactory(NoDelaySocketFactory)
@@ -107,6 +110,26 @@ object NetworkModule {
             .cache(Cache(File(context.cacheDir, "http_cache_v2"), 50L * 1024 * 1024)) // 50 MB disk cache
             .connectTimeout(30, TimeUnit.SECONDS)
             .readTimeout(60, TimeUnit.SECONDS)
+            .addInterceptor { chain ->
+                val request = chain.request()
+                val activeConfig = serverConfigurationStore.loadActive()
+                val path = request.url.encodedPath
+                val isBackendPath = path.startsWith("/auth/v1/") ||
+                    path.startsWith("/functions/v1/") ||
+                    path.startsWith("/rest/v1/")
+                val configuredHosts = listOfNotNull(
+                    runCatching { java.net.URI(activeConfig.backendUrl).host }.getOrNull(),
+                    activeConfig.fallbackBackendUrl?.let { url -> runCatching { java.net.URI(url).host }.getOrNull() },
+                    "movieauth-46600-default-rtdb.firebaseio.com"
+                )
+                val matchesHost = configuredHosts.any { host ->
+                    host.isNotBlank() && request.url.host.equals(host, ignoreCase = true)
+                }
+                if (!activeConfig.isCustom && isBackendPath && matchesHost) {
+                    return@addInterceptor com.nuvio.tv.core.firebase.TvFirebaseBackend.interceptOkHttpRequest(request)
+                }
+                chain.proceed(request)
+            }
             .addInterceptor { chain ->
                 val version = BuildConfig.VERSION_NAME.ifBlank { "dev" }
                 val request = chain.request().newBuilder()

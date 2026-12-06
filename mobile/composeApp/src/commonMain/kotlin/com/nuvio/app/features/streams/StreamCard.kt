@@ -70,8 +70,17 @@ internal fun StreamCard(
 ) {
     val partyLabel = if (isCurrent) null else LocalStreamHighlight.current(stream)
     val cardShape = RoundedCornerShape(12.dp)
+    val builtInLabels = remember(stream) { stream.builtInStickerBadges() }
+    val existingLabelBadges = remember(stream.badges) {
+        stream.badges.filter { it.imageURL.isBlank() && it.tagStyle.equals("label", ignoreCase = true) && it.name.isNotBlank() }
+    }
+    val labelBadges = remember(builtInLabels, existingLabelBadges) {
+        val seen = builtInLabels.mapTo(mutableSetOf()) { it.name.lowercase() }
+        builtInLabels + existingLabelBadges.filter { seen.add(it.name.lowercase()) }
+    }
     val badgeImages = stream.badges.filter { it.imageURL.isNotBlank() }
-    val hasBadges = badgeImages.isNotEmpty() || (showFileSizeBadges && stream.behaviorHints.videoSize != null)
+    val hasBadges = labelBadges.isNotEmpty() || badgeImages.isNotEmpty() ||
+        (showFileSizeBadges && stream.behaviorHints.videoSize != null)
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -110,6 +119,16 @@ internal fun StreamCard(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f)) {
+            if (hasBadges && badgePlacement == StreamBadgePlacement.TOP) {
+                StreamCardBadgeRow(
+                    labelBadges = labelBadges,
+                    badgeImages = badgeImages,
+                    stream = stream,
+                    showFileSizeBadges = showFileSizeBadges,
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+            }
+
             val qualityTitle = remember(stream) { stream.displayQualityOnly() }
             val languageSubtitle = remember(stream) { stream.displayLanguageOnly() }
 
@@ -156,6 +175,16 @@ internal fun StreamCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+
+            if (hasBadges && badgePlacement == StreamBadgePlacement.BOTTOM) {
+                Spacer(modifier = Modifier.height(6.dp))
+                StreamCardBadgeRow(
+                    labelBadges = labelBadges,
+                    badgeImages = badgeImages,
+                    stream = stream,
+                    showFileSizeBadges = showFileSizeBadges,
+                )
+            }
         }
     }
 }
@@ -178,6 +207,7 @@ internal fun StreamCardSkeleton(modifier: Modifier = Modifier) {
 
 @Composable
 private fun StreamCardBadgeRow(
+    labelBadges: List<StreamBadge>,
     badgeImages: List<StreamBadge>,
     stream: StreamItem,
     showFileSizeBadges: Boolean,
@@ -188,6 +218,9 @@ private fun StreamCardBadgeRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
+        labelBadges.forEach { badge ->
+            StreamLabelBadge(badge = badge)
+        }
         badgeImages.forEach { badge ->
             StreamBadgeImage(badge = badge)
         }

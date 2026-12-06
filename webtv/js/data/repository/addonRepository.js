@@ -10,7 +10,10 @@ const ADDON_ENABLED_STATES_KEY = "installedAddonEnabledStates";
 const PROFILES_KEY = "profiles";
 const PROFILE_SCOPED_VERSION = 1;
 const MANIFEST_SUFFIX = "/manifest.json";
-const DEFAULT_ADDON_URLS = ["https://cncverse.dpdns.org/u/p_zz2r1rvih3ql/manifest.json"];
+const DEFAULT_ADDON_URLS = [
+  "https://cncverse.dpdns.org/u/p_zz2r1rvih3ql/manifest.json",
+  "https://opensubtitles-v3.strem.io/manifest.json"
+];
 const MANIFEST_CACHE_KEY = "addonManifestCacheV2";
 const MANIFEST_CACHE_VERSION = 2;
 const MANIFEST_CACHE_TTL_MS = 6 * 60 * 60 * 1000;

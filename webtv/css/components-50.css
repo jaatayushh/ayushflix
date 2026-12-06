@@ -317,3 +317,12 @@
   overflow: hidden;
   background: transparent;
 }
+
+.stream-route-stream-badge.label,
+.stream-route-stream-badge.size {
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  background: rgba(15, 23, 42, 0.9);
+  border-color: rgba(148, 163, 184, 0.35);
+  color: #f8fafc;
+}

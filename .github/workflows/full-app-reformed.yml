@@ -90,6 +90,63 @@ jobs:
           path: dist-release/mobile/*.apk
           if-no-files-found: error
 
+  mobile-ios:
+    name: Mobile iOS IPA
+    runs-on: macos-26
+    timeout-minutes: 60
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+      IOS_CONFIGURATION: Release
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v6
+
+      - name: Set up Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Prepare iOS dependencies and local properties
+        working-directory: mobile
+        run: |
+          set -euo pipefail
+          chmod +x gradlew scripts/*.sh || true
+          echo "SIMKL_APP_NAME=ayushflix" > local.properties
+          ./scripts/prepare-ios-dependencies.sh
+
+      - name: Build unsigned iOS IPA
+        working-directory: mobile
+        run: |
+          set -euo pipefail
+          ./scripts/build-ios-ipa.sh
+
+      - name: Stage iOS IPA
+        run: |
+          set -euo pipefail
+          mkdir -p dist-release/ios
+          found=""
+          while IFS= read -r -d '' candidate; do
+            found="$candidate"
+            break
+          done < <(find mobile -maxdepth 6 -type f -name "*.ipa" -print0)
+          if [[ -z "${found}" ]]; then
+            echo "Expected iOS IPA was not produced." >&2
+            exit 1
+          fi
+          cp "${found}" "dist-release/ios/Ayushflix-iOS-3.0.0.ipa"
+          ls -lh dist-release/ios/
+
+      - name: Upload iOS IPA
+        uses: actions/upload-artifact@v7
+        with:
+          name: ayushflix-mobile-ios
+          path: dist-release/ios/*.ipa
+          if-no-files-found: error
+
   tv-android:
     name: Android TV APK
     runs-on: ubuntu-latest
@@ -394,6 +451,7 @@ jobs:
     name: Publish 3.0.0 (full app reformed)
     needs:
       - mobile-android
+      - mobile-ios
       - tv-android
       - webtv-packages
       - desktop-windows
@@ -421,7 +479,7 @@ jobs:
           ## Ayushflix 3.0.0 — Full App Reformed
 
           Built cleanly via GitHub Actions across all 4 platforms:
-          - **Mobile Android**: `Ayushflix-3.0.0.apk` (universal) & `Ayushflix-Mobile-3.0.0-*.apk`
+          - **Mobile**: Android `Ayushflix-3.0.0.apk` / `Ayushflix-Mobile-3.0.0-*.apk` & unsigned iOS `Ayushflix-iOS-3.0.0.ipa`
           - **Android TV**: `Ayushflix-TV-3.0.0-*.apk`
           - **Desktop**: Windows `.exe` / `.msi`, macOS `.dmg` (`arm64` / `x86_64`)
           - **Smart TV**: LG webOS `Ayushflix-WebOS-3.0.0.ipk`, Samsung Tizen `Ayushflix-Tizen-3.0.0.wgt`

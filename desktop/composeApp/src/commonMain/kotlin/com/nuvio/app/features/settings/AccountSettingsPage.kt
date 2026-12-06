@@ -10,6 +10,7 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -20,6 +21,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -28,9 +31,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.auth.AuthRepository
 import com.nuvio.app.core.auth.AuthState
 import com.nuvio.app.core.build.AppFeaturePolicy
+import com.nuvio.app.core.firebase.FirebaseRtdbBackend
+import com.nuvio.app.core.firebase.SupportPopupController
 import com.nuvio.app.core.ui.NuvioPrimaryButton
 import com.nuvio.app.core.ui.NuvioStatusModal
 import com.nuvio.app.core.ui.NuvioSurfaceCard
+import com.nuvio.app.core.ui.NuvioToastController
 import com.nuvio.app.core.ui.NuvioTokens
 import com.nuvio.app.core.ui.nuvio
 import kotlinx.coroutines.launch
@@ -66,12 +72,21 @@ private fun AccountSettingsBody(
 ) {
     val authState by AuthRepository.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
+    val clipboard = LocalClipboardManager.current
     var showSignOutConfirm by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
+    var showLinkTvSection by remember { mutableStateOf(false) }
+    var tvCodeInput by remember { mutableStateOf("") }
+    var tvLinkBusy by remember { mutableStateOf(false) }
+    var tvLinkFeedback by remember { mutableStateOf<String?>(null) }
     var isDeletingAccount by remember { mutableStateOf(false) }
     var deleteErrorMessage by remember { mutableStateOf<String?>(null) }
     val deleteAccountFallbackMessage = stringResource(Res.string.auth_account_deletion_failed)
-    val canDeleteAccount = AppFeaturePolicy.accountDeletionEnabled && authState is AuthState.Authenticated
+    val signedInAccount = (authState as? AuthState.Authenticated)?.takeUnless { it.isAnonymous }
+    val canDeleteAccount = AppFeaturePolicy.accountDeletionEnabled && signedInAccount != null
+    val supportId = remember(authState) {
+        signedInAccount?.userId ?: SupportPopupController.currentSupportId()
+    }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         NuvioSurfaceCard {
@@ -101,6 +116,11 @@ private fun AccountSettingsBody(
                             value = email,
                         )
                     }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    AccountInfoRow(
+                        label = "Support ID",
+                        value = supportId,
+                    )
                 }
                 else -> {
                     Text(
@@ -112,9 +132,83 @@ private fun AccountSettingsBody(
             }
         }
 
+        if (signedInAccount == null) {
+            NuvioPrimaryButton(
+                text = "Sign In / Create Account",
+                onClick = { AuthRepository.openAccountAuthScreen() },
+            )
+        } else {
+            NuvioPrimaryButton(
+                text = if (showLinkTvSection) "Hide Link TV Code" else "Link TV Device",
+                onClick = { showLinkTvSection = !showLinkTvSection },
+            )
+            if (showLinkTvSection) {
+                NuvioSurfaceCard {
+                    Text(
+                        text = "Approve TV Sign-In",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = "Enter the 6-character code displayed on your Android TV or Smart TV.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    OutlinedTextField(
+                        value = tvCodeInput,
+                        onValueChange = { tvCodeInput = it.uppercase().take(8) },
+                        label = { Text("TV Code (e.g. ABC123)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    tvLinkFeedback?.let { msg ->
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = msg,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(10.dp))
+                    NuvioPrimaryButton(
+                        text = if (tvLinkBusy) "Linking TV..." else "Approve TV",
+                        onClick = {
+                            if (tvLinkBusy) return@NuvioPrimaryButton
+                            tvLinkBusy = true
+                            tvLinkFeedback = null
+                            scope.launch {
+                                val res = FirebaseRtdbBackend.approveDeviceLinkCode(
+                                    rawCode = tvCodeInput,
+                                    userId = signedInAccount.userId,
+                                    email = signedInAccount.email,
+                                )
+                                tvLinkBusy = false
+                                tvLinkFeedback = if (res.isSuccess) {
+                                    tvCodeInput = ""
+                                    "TV approved! It will sign in within a few seconds."
+                                } else {
+                                    res.exceptionOrNull()?.message ?: "Failed to approve TV code."
+                                }
+                            }
+                        },
+                    )
+                }
+            }
+            NuvioPrimaryButton(
+                text = stringResource(Res.string.settings_account_sign_out),
+                onClick = { showSignOutConfirm = true },
+            )
+        }
+
         NuvioPrimaryButton(
-            text = stringResource(Res.string.settings_account_sign_out),
-            onClick = { showSignOutConfirm = true },
+            text = "Copy Support ID",
+            onClick = {
+                clipboard.setText(AnnotatedString(signedInAccount?.email?.takeIf { it.isNotBlank() } ?: supportId))
+                NuvioToastController.show("Support ID copied")
+            },
         )
 
         if (canDeleteAccount) {

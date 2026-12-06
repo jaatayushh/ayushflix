@@ -1,0 +1,23 @@
+[
+  {
+    "name": "Ayushflix",
+    "internalName": "Ayushflix",
+    "pluginClassName": "com.ayushflix.AyushflixPlugin",
+    "version": 99,
+    "url": "https://raw.githubusercontent.com/jaatayushh/ayushflix/main/Ayushflix.cs3",
+    "fileSize": 6729,
+    "status": 1,
+    "types": [
+      "TvType.Movie",
+      "TvType.TvSeries",
+      "TvType.Anime",
+      "TvType.AsianDrama"
+    ],
+    "iconUrl": "https://raw.githubusercontent.com/jaatayushh/ayushflix/main/icon.png",
+    "icon": "https://raw.githubusercontent.com/jaatayushh/ayushflix/main/icon.png",
+    "authors": [
+      "Ayush"
+    ],
+    "description": "Ayushflix v3.0.0 is available! Open any card to download the latest release from GitHub."
+  }
+]

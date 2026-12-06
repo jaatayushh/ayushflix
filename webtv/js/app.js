@@ -59,6 +59,9 @@ import { I18n } from "./i18n/index.js";
 import { getLatestAppUpdateWithRetry } from "./core/update/appUpdateService.js";
 import { shouldShowUpdate } from "./core/update/updateBannerPolicy.js";
 import { showAppUpdatePrompt } from "./ui/components/appUpdatePrompt.js";
+import { SupportPopupController } from "./core/firebase/firebaseBackend.js";
+import { showSupportPopupPrompt } from "./ui/components/supportPopupPrompt.js";
+import { SessionStore } from "./core/storage/sessionStore.js";
 import { resolveExperienceRoute } from "./core/profile/experienceModeRouting.js";
 import { PluginRuntime } from "./core/player/pluginRuntime.js";
 import { installPartyEffects } from "./ui/screens/party/partyEffects.js";
@@ -985,6 +988,27 @@ async function bootstrapApp() {
   }
   runAfterFirstHomePaint(() => {
     void checkForAppUpdateOnStartup();
+    setTimeout(() => {
+      let userId = null;
+      let email = null;
+      try {
+        const seg = String(SessionStore.accessToken || "").split(".")[1];
+        if (seg && typeof atob === "function") {
+          const norm = seg.replace(/-/g, "+").replace(/_/g, "/");
+          const padded = norm.padEnd(Math.ceil(norm.length / 4) * 4, "=");
+          const claims = JSON.parse(atob(padded));
+          userId = claims?.sub || null;
+          email = claims?.email || null;
+        }
+      } catch (_) {}
+      void SupportPopupController.evaluateOnAppLaunch({
+        userId,
+        email,
+        onShowPopup: ({ supportId }) => {
+          showSupportPopupPrompt({ supportId });
+        }
+      });
+    }, 1500);
   });
 
   markBootStage("Restoring session");

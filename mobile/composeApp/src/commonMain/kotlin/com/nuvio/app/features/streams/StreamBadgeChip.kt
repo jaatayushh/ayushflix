@@ -147,6 +147,36 @@ internal fun StreamBadgeImage(
 }
 
 @Composable
+internal fun StreamLabelBadge(badge: StreamBadge) {
+    val tokens = MaterialTheme.nuvio
+    val background = badge.tagColor.toBadgeColorArgbOrNull()?.let { Color(it) } ?: tokens.colors.surfacePopover
+    val borderColor = badge.borderColor.toBadgeColorArgbOrNull()?.let { Color(it) } ?: tokens.colors.borderSubtle
+    val textColor = badge.textColor.toBadgeColorArgbOrNull()?.let { Color(it) } ?: tokens.colors.textPrimary
+    val shape = StreamBadgeChipDefaults.shape
+    Box(
+        modifier = Modifier
+            .height(StreamBadgeChipSize.STREAM.containerHeight)
+            .clip(shape)
+            .background(background)
+            .border(tokens.borders.thin, borderColor, shape)
+            .padding(horizontal = StreamBadgeChipDefaults.fileSizeHorizontalPadding),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = badge.name,
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontSize = StreamBadgeChipDefaults.fileSizeFontSize,
+                lineHeight = StreamBadgeChipDefaults.fileSizeLineHeight,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = StreamBadgeChipDefaults.fileSizeLetterSpacing,
+            ),
+            color = textColor,
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
 internal fun StreamFileSizeBadge(stream: StreamItem) {
     val tokens = MaterialTheme.nuvio
     val bytes = stream.behaviorHints.videoSize ?: return

@@ -64,6 +64,9 @@ object SupabaseModule {
             supabaseUrl = serverConfiguration.backendUrl,
             supabaseKey = serverConfiguration.publishableKey
         ) {
+            if (!serverConfiguration.isCustom) {
+                httpEngine = com.nuvio.tv.core.firebase.TvFirebaseSupabaseBridgeEngine()
+            }
             httpConfig {
                 install(BackendRateLimitPlugin) {
                     coordinator = rateLimitCoordinator

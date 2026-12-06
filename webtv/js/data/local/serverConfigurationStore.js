@@ -7,15 +7,16 @@ import {
   TV_LOGIN_WEB_BASE_URL
 } from "../../config.js";
 import { createServerConfiguration } from "../../core/server/serverConfiguration.js";
+import { FIREBASE_RTDB_BASE_URL } from "../../core/firebase/firebaseBackend.js";
 
 export const SERVER_CONFIGURATION_KEY = "nuvioServerConfigurationV1";
 let activeConfiguration = null;
 
 function officialConfiguration() {
   return createServerConfiguration({
-    backendUrl: SUPABASE_URL,
-    publishableKey: SUPABASE_ANON_KEY,
-    capabilities: { emailPasswordAuth: false, tvLogin: true, watchParty: true },
+    backendUrl: SUPABASE_URL || FIREBASE_RTDB_BASE_URL,
+    publishableKey: SUPABASE_ANON_KEY || "ayushflix-firebase-rtdb",
+    capabilities: { emailPasswordAuth: true, tvLogin: true, watchParty: true },
     isCustom: false,
     fallbackBackendUrl: SUPABASE_FALLBACK_URL,
     tvLoginWebBaseUrl: TV_LOGIN_WEB_BASE_URL,

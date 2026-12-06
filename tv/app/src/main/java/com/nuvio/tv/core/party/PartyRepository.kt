@@ -7,7 +7,6 @@ import com.nuvio.tv.core.sync.SyncClientIdentity
 import com.nuvio.tv.data.remote.supabase.AvatarRepository
 import com.nuvio.tv.domain.model.AuthState
 import com.nuvio.tv.domain.model.ServerConfiguration
-import io.github.jan.supabase.realtime.Presence
 import io.github.jan.supabase.realtime.Realtime
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -280,7 +279,12 @@ class PartyRepository @Inject constructor(
     private fun startSession(party: ActiveParty, playback: PartyPlayback?) {
         val job = SupervisorJob(scope.coroutineContext[Job])
         val session = CoroutineScope(dispatcher + job)
-        val partyChannel = PartyChannel(realtime, party.id, party.memberId)
+        val partyChannel = PartyChannel(
+            realtime = realtime,
+            partyId = party.id,
+            memberId = party.memberId,
+            useFirebaseBackend = !serverConfiguration.isCustom
+        )
         sessionJob = job
         sessionScope = session
         channel = partyChannel
@@ -389,14 +393,14 @@ class PartyRepository @Inject constructor(
         }
     }
 
-    private fun onPresence(joins: Map<String, Presence>, leaves: Map<String, Presence>) {
+    private fun onPresence(joins: Map<String, kotlinx.serialization.json.JsonObject>, leaves: Map<String, kotlinx.serialization.json.JsonObject>) {
         val party = _state.value.party ?: return
         val presence = party.presence.toMutableMap()
         val left = leaves.keys.filter { it != party.memberId && it !in joins }
         presence -= left.toSet()
         joins.forEach { (key, value) ->
             if (key == party.memberId || key in presence) return@forEach
-            val decoded = decode(value.state, PartyPresence.serializer()) ?: PartyPresence(memberId = key)
+            val decoded = decode(value, PartyPresence.serializer()) ?: PartyPresence(memberId = key)
             presence[key] = decoded.copy(memberId = key)
             if (decoded.status == PartyMemberStatus.Ready) ignoredWaiting.remove(key)
         }

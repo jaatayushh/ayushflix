@@ -203,6 +203,8 @@ export function createStreamScreenMethods08() {
       const partyShared = Boolean(stream.partyShared);
       const partySource = !partyShared && Boolean(this.isPartySourceStream?.(stream));
       const descriptionLines = formatted.language ? [formatted.language] : [];
+      const badgePlacement = resolveStreamBadgePlacement(badgeSettings);
+      const badgesMarkup = renderStreamBadges(stream, streamBadgesEnabled, badgeSettings);
 
       const virtualRowStyle =
         virtualized && Number.isFinite(Number(virtualRowGap))
@@ -217,9 +219,11 @@ export function createStreamScreenMethods08() {
                      data-stream-id="${escapeHtml(stream.id)}"
                      data-stream-row="${index}">
               <div class="stream-route-card-copy">
+                ${badgePlacement === "TOP" ? badgesMarkup : ""}
                 <div class="stream-route-card-heading" dir="${contentTextDirection(headline)}">${escapeHtml(headline)}</div>
                 ${partySource ? `<div class="stream-route-party-source" dir="auto">${escapeHtml(t("party_source", {}, "Party's source"))}</div>` : ""}
                 ${descriptionLines.map((line, lineIndex) => `<div class="stream-route-card-line${lineIndex > 0 ? " secondary" : ""}" dir="${contentTextDirection(line)}">${escapeHtml(line)}</div>`).join("")}
+                ${badgePlacement !== "TOP" ? badgesMarkup : ""}
               </div>
             </article>
           </div>

@@ -1,0 +1,201 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import crypto from "node:crypto";
+
+const storage = new Map();
+globalThis.localStorage = {
+  getItem: (k) => (storage.has(String(k)) ? storage.get(String(k)) : null),
+  setItem: (k, v) => storage.set(String(k), String(v)),
+  removeItem: (k) => storage.delete(String(k))
+};
+
+const { FirebaseBackend, SupportPopupController, sha256Hex, FIREBASE_RTDB_BASE_URL } = await import(
+  "./firebaseBackend.js"
+);
+const { RealtimeSocket } = await import("../network/realtimeClient.js");
+
+test("sha256Hex matches Node crypto SHA-256 across ASCII and UTF-8", () => {
+  for (const input of ["", "ayushflix@example.com", "nuvio-web-1234567890abcdef", "hello-🔥"]) {
+    assert.equal(sha256Hex(input), crypto.createHash("sha256").update(input, "utf8").digest("hex"));
+  }
+});
+
+test("FirebaseBackend handles email signup, signin, TV pairing, and Watch Party lifecycle", async () => {
+  const originalFetch = globalThis.fetch;
+  const db = {};
+
+  const rtdbGet = (path) => {
+    const clean = path.replace(/^ayushflix_v3\/?/, "").replace(/\.json$/, "");
+    if (!clean) return db;
+    const parts = clean.split("/");
+    let cur = db;
+    for (const part of parts) {
+      if (cur == null || typeof cur !== "object") return null;
+      cur = cur[part];
+    }
+    return cur ?? null;
+  };
+  const rtdbSet = (path, val, merge = false) => {
+    const clean = path.replace(/^ayushflix_v3\/?/, "").replace(/\.json$/, "");
+    const parts = clean.split("/");
+    let cur = db;
+    for (let i = 0; i < parts.length - 1; i += 1) {
+      if (!cur[parts[i]] || typeof cur[parts[i]] !== "object") cur[parts[i]] = {};
+      cur = cur[parts[i]];
+    }
+    const last = parts[parts.length - 1];
+    if (merge && cur[last] && typeof cur[last] === "object" && val && typeof val === "object") {
+      Object.assign(cur[last], val);
+    } else {
+      cur[last] = val;
+    }
+    return cur[last];
+  };
+  const rtdbDel = (path) => {
+    const clean = path.replace(/^ayushflix_v3\/?/, "").replace(/\.json$/, "");
+    const parts = clean.split("/");
+    let cur = db;
+    for (let i = 0; i < parts.length - 1; i += 1) {
+      cur = cur?.[parts[i]];
+      if (!cur) return;
+    }
+    delete cur[parts[parts.length - 1]];
+  };
+
+  globalThis.fetch = async (url, init = {}) => {
+    const u = new URL(String(url));
+    const p = u.pathname.replace(/^\//, "");
+    const method = (init.method || "GET").toUpperCase();
+    const body = init.body ? JSON.parse(init.body) : null;
+    let out = null;
+    if (method === "GET") out = rtdbGet(p);
+    else if (method === "PUT") out = rtdbSet(p, body, false);
+    else if (method === "PATCH") out = rtdbSet(p, body, true);
+    else if (method === "DELETE") rtdbDel(p);
+    return {
+      ok: true,
+      status: 200,
+      text: async () => JSON.stringify(out),
+      json: async () => out
+    };
+  };
+
+  try {
+    const signupRes = await FirebaseBackend.handleHttpRequest(
+      `${FIREBASE_RTDB_BASE_URL}/auth/v1/signup`,
+      {
+        method: "POST",
+        body: JSON.stringify({ email: "user@ayushflix.app", password: "secret123" })
+      }
+    );
+    assert.equal(signupRes.status, 200);
+    const session = await signupRes.json();
+    assert.ok(session.access_token);
+    assert.equal(session.user.email, "user@ayushflix.app");
+
+    const badLogin = await FirebaseBackend.handleHttpRequest(
+      `${FIREBASE_RTDB_BASE_URL}/auth/v1/token?grant_type=password`,
+      {
+        method: "POST",
+        body: JSON.stringify({ email: "user@ayushflix.app", password: "wrong" })
+      }
+    );
+    assert.equal(badLogin.status, 400);
+
+    const createPartyRes = await FirebaseBackend.handleHttpRequest(
+      `${FIREBASE_RTDB_BASE_URL}/rest/v1/rpc/watch_party_create`,
+      {
+        method: "POST",
+        headers: { Authorization: `Bearer ${session.access_token}` },
+        body: JSON.stringify({
+          p_device_id: "host-tv-1",
+          p_display_name: "Host TV",
+          p_media: { content_id: "tt0133093", content_type: "movie", title: "The Matrix" }
+        })
+      }
+    );
+    assert.equal(createPartyRes.status, 200);
+    const created = await createPartyRes.json();
+    assert.equal(created.ok, true);
+    assert.equal(created.members.length, 1);
+
+    const joinRes = await FirebaseBackend.handleHttpRequest(
+      `${FIREBASE_RTDB_BASE_URL}/rest/v1/rpc/watch_party_join`,
+      {
+        method: "POST",
+        body: JSON.stringify({
+          p_code: created.party.code,
+          p_device_id: "guest-phone-2",
+          p_display_name: "Guest Phone"
+        })
+      }
+    );
+    const joined = await joinRes.json();
+    assert.equal(joined.ok, true);
+    assert.equal(joined.members.length, 2);
+
+    const msgRes = await FirebaseBackend.handleHttpRequest(
+      `${FIREBASE_RTDB_BASE_URL}/rest/v1/rpc/watch_party_send_message`,
+      {
+        method: "POST",
+        body: JSON.stringify({
+          p_party_id: created.party.id,
+          p_device_id: "guest-phone-2",
+          p_body: "Ready!"
+        })
+      }
+    );
+    const msgJson = await msgRes.json();
+    assert.equal(msgJson.message.body, "Ready!");
+    assert.equal(msgJson.message.mine, true);
+
+    const listRes = await FirebaseBackend.handleHttpRequest(
+      `${FIREBASE_RTDB_BASE_URL}/rest/v1/rpc/watch_party_list_messages`,
+      {
+        method: "POST",
+        body: JSON.stringify({ p_party_id: created.party.id, p_device_id: "host-tv-1", p_after: 0 })
+      }
+    );
+    const listed = await listRes.json();
+    assert.equal(listed.messages.length, 1);
+    assert.equal(listed.messages[0].mine, false);
+
+    // RealtimeSocket uses Firebase polling without constructing a WebSocket
+    let wsConstructed = false;
+    const sock = new RealtimeSocket({
+      url: `wss://movieauth-46600-default-rtdb.firebaseio.com/realtime/v1/websocket`,
+      createWebSocket: () => {
+        wsConstructed = true;
+        throw new Error("Should not create WebSocket in Firebase mode");
+      }
+    });
+    const chan = sock.channel(`watch-party:${created.party.id}`, {
+      presenceKey: joined.member_id
+    });
+    chan.subscribe();
+    await new Promise((r) => setTimeout(r, 40));
+    assert.equal(wsConstructed, false);
+    assert.equal(chan.isSubscribed, true);
+    sock.removeChannel(chan);
+
+    // Supporter suppression blocks popup once donor email is flagged
+    db.supporters = {
+      [sha256Hex("donor@ayushflix.app")]: { hidePopup: true }
+    };
+    assert.equal(await FirebaseBackend.isSupporterSuppressed(["donor@ayushflix.app"]), true);
+    assert.equal(await FirebaseBackend.isSupporterSuppressed(["other@ayushflix.app"]), false);
+
+    storage.set("ayushflix_launch_count", "3");
+    let shown = false;
+    const triggered = await SupportPopupController.evaluateOnAppLaunch({
+      email: "donor@ayushflix.app",
+      onShowPopup: () => {
+        shown = true;
+      }
+    });
+    assert.equal(triggered, false);
+    assert.equal(shown, false);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});

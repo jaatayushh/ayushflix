@@ -71,6 +71,12 @@ export function createAuthQrSignInScreenMethods03() {
       void this.startQr();
     },
     async submitEmailLogin() {
+      return this._submitEmailAuth("signin");
+    },
+    async submitEmailSignUp() {
+      return this._submitEmailAuth("signup");
+    },
+    async _submitEmailAuth(mode) {
       if (this.isLeaving || this.isEmailSubmitting) return;
       const email = String(this.email || "").trim();
       const password = String(this.password || "");
@@ -83,7 +89,11 @@ export function createAuthQrSignInScreenMethods03() {
       this.emailError = "";
       this.render();
       try {
-        await AuthManager.signInWithEmail(email, password);
+        if (mode === "signup") {
+          await AuthManager.signUpWithEmail(email, password);
+        } else {
+          await AuthManager.signInWithEmail(email, password);
+        }
         LocalStore.remove(GUEST_QR_BYPASS_KEY);
         LocalStore.set("hasSeenAuthQrOnFirstLaunch", true);
         this.isSignedIn = true;
@@ -91,7 +101,7 @@ export function createAuthQrSignInScreenMethods03() {
         this.isConnectedStatsLoading = true;
         void this.loadConnectedStats();
       } catch (error) {
-        console.error("SignIn failed", error);
+        console.error(mode === "signup" ? "SignUp failed" : "SignIn failed", error);
         if (this.isMounted) this.emailError = this.toFriendlyEmailError(error);
       } finally {
         this.isEmailSubmitting = false;

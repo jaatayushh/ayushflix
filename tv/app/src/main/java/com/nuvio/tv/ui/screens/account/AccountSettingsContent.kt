@@ -58,6 +58,8 @@ import com.nuvio.tv.domain.model.AuthState
 import androidx.compose.ui.res.stringResource
 import com.nuvio.tv.R
 import com.nuvio.tv.core.util.firstGraphemeOrNull
+import android.content.Context
+import androidx.compose.ui.platform.LocalContext
 
 @Composable
 fun AccountSettingsContent(
@@ -119,6 +121,17 @@ fun AccountSettingsContent(
                         }
                     )
                 }
+                item(key = "account_support_id_signed_out") {
+                    val context = LocalContext.current
+                    val supportId = remember(context) {
+                        context.getSharedPreferences("nuvio_sync_client_identity", Context.MODE_PRIVATE)
+                            .getString("client_instance_id", null)
+                            .orEmpty()
+                    }
+                    if (supportId.isNotBlank()) {
+                        StatusCard(label = "Support ID", value = supportId)
+                    }
+                }
             }
 
             is AuthState.FullAccount -> Unit
@@ -151,6 +164,17 @@ private fun SignedInAccountSettingsContent(
             val authState = uiState.authState as AuthState.FullAccount
             item(key = "account_status") {
                 StatusCard(label = stringResource(R.string.account_signed_in_label), value = authState.email)
+            }
+            item(key = "account_support_id_signed_in") {
+                val context = LocalContext.current
+                val supportId = remember(context) {
+                    context.getSharedPreferences("nuvio_sync_client_identity", Context.MODE_PRIVATE)
+                        .getString("client_instance_id", null)
+                        .orEmpty()
+                }
+                if (supportId.isNotBlank()) {
+                    StatusCard(label = "Support ID", value = supportId)
+                }
             }
             item(key = "account_sync_note_signed_in") {
                 AccountInlineNote(text = stringResource(R.string.account_sync_restart_note))

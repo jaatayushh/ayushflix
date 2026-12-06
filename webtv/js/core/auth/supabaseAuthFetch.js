@@ -2,6 +2,7 @@ import { ServerConfigurationStore } from "../../data/local/serverConfigurationSt
 import { withRequestTimeout } from "../network/requestTimeout.js";
 import { recordSyncFailure } from "../sync/syncBackoffPolicy.js";
 import { trackSessionRequest } from "./sessionLifecycle.js";
+import { FirebaseBackend } from "../firebase/firebaseBackend.js";
 
 const AUTH_REQUEST_TIMEOUT_MS = 15000;
 const RETRYABLE_AUTH_STATUSES = new Set([
@@ -58,6 +59,9 @@ async function fetchSupabaseAuthInternal(endpoint, init = {}) {
   const canFallback =
     Boolean(fallbackBaseUrl) && fallbackBaseUrl.toLowerCase() !== primaryBaseUrl.toLowerCase();
   const primaryUrl = authUrl(primaryBaseUrl, endpoint);
+  if (FirebaseBackend.isFirebaseBackendUrl(primaryUrl, configuration)) {
+    return FirebaseBackend.handleHttpRequest(primaryUrl, init);
+  }
 
   try {
     const response = await withRequestTimeout(

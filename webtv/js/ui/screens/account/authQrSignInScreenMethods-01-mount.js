@@ -184,6 +184,10 @@ export function createAuthQrSignInScreenMethods01() {
                       data-action="email-submit" ${this.isEmailSubmitting ? "disabled" : ""}>
                 ${escapeHtml(I18n.t(this.isEmailSubmitting ? "auth.email.signingIn" : "auth.email.signIn"))}
               </button>
+              <button type="button" id="auth-email-signup" class="qr-action-btn qr-action-btn-secondary focusable"
+                      data-action="email-signup" ${this.isEmailSubmitting ? "disabled" : ""}>
+                Create Account
+              </button>
               ${this.emailError ? `<p class="qr-login-error" role="alert">${escapeHtml(this.emailError)}</p>` : ""}
             </form>
           `;

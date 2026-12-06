@@ -63,6 +63,8 @@ import com.nuvio.app.core.auth.DeviceSessionRegistration
 import com.nuvio.app.core.build.AppFeaturePolicy
 import com.nuvio.app.core.deeplink.AppDeepLink
 import com.nuvio.app.core.deeplink.AppDeepLinkRepository
+import com.nuvio.app.core.firebase.SupportPopupController
+import com.nuvio.app.core.firebase.SupportPopupDialog
 import com.nuvio.app.core.format.formatReleaseDateForDisplay
 import com.nuvio.app.core.network.NetworkCondition
 import com.nuvio.app.core.network.NetworkStatusRepository
@@ -682,6 +684,10 @@ internal fun MainAppContent(
     LaunchedEffect(authState, activeProfileIndex) {
         if (!ownsAppRuntime) return@LaunchedEffect
         val authenticatedState = authState as? AuthState.Authenticated
+        SupportPopupController.evaluateOnAppLaunch(
+            userId = authenticatedState?.takeUnless { it.isAnonymous }?.userId,
+            email = authenticatedState?.takeUnless { it.isAnonymous }?.email,
+        )
         val activeProfileId = activeProfileIndex
         val syncProfileId = activeProfileId?.takeIf {
             authenticatedState != null && !authenticatedState.isAnonymous
@@ -2288,6 +2294,13 @@ internal fun MainAppContent(
             )
 
             ControllerMainOverlay(currentRoute = currentRoute)
+
+            val showSupportPopup by SupportPopupController.visible.collectAsStateWithLifecycle()
+            SupportPopupDialog(
+                visible = ownsAppRuntime && showSupportPopup,
+                showShareOption = true,
+                onDismiss = SupportPopupController::dismiss,
+            )
 
             }
         }

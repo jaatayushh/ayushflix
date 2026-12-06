@@ -48,6 +48,7 @@ private data class AddonPushItem(
 
 private const val ADDON_PUSH_DEBOUNCE_MS = 500L
 const val PRELOADED_CNCVERSE_MANIFEST_URL = "https://cncverse.dpdns.org/u/p_zz2r1rvih3ql/manifest.json"
+const val PRELOADED_OPENSUBTITLES_MANIFEST_URL = "https://opensubtitles-v3.strem.io/manifest.json"
 
 object AddonRepository {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -72,10 +73,16 @@ object AddonRepository {
             it.startsWith("http://127.0.0.1:") || it.startsWith("http://localhost:")
         }
         val shouldPreloadDefault = !AddonStorage.hasPreloadedDefaultAddons(currentProfileId) || sanitizedUrls.isEmpty()
-        val combinedUrls = if (shouldPreloadDefault && !sanitizedUrls.contains(PRELOADED_CNCVERSE_MANIFEST_URL)) {
-            listOf(PRELOADED_CNCVERSE_MANIFEST_URL) + sanitizedUrls
-        } else {
-            sanitizedUrls
+        val needsOpenSubtitlesMigration = !shouldPreloadDefault &&
+            sanitizedUrls == listOf(PRELOADED_CNCVERSE_MANIFEST_URL)
+        val combinedUrls = when {
+            shouldPreloadDefault -> {
+                listOf(PRELOADED_CNCVERSE_MANIFEST_URL, PRELOADED_OPENSUBTITLES_MANIFEST_URL) + sanitizedUrls
+            }
+            needsOpenSubtitlesMigration -> {
+                sanitizedUrls + PRELOADED_OPENSUBTITLES_MANIFEST_URL
+            }
+            else -> sanitizedUrls
         }
         val storedUrls = dedupeManifestUrls(combinedUrls)
         AddonStorage.saveInstalledAddonUrls(currentProfileId, storedUrls)
@@ -83,10 +90,13 @@ object AddonRepository {
         val enabledByUrl = loadLocalEnabledStates()
             .filterKeys { !it.startsWith("http://127.0.0.1:") && !it.startsWith("http://localhost:") }
             .toMutableMap()
-        if (shouldPreloadDefault) {
-            enabledByUrl[PRELOADED_CNCVERSE_MANIFEST_URL] = true
+        if (shouldPreloadDefault || needsOpenSubtitlesMigration) {
+            if (shouldPreloadDefault) {
+                enabledByUrl[PRELOADED_CNCVERSE_MANIFEST_URL] = true
+                AddonStorage.markPreloadedDefaultAddons(currentProfileId)
+            }
+            enabledByUrl.putIfAbsent(PRELOADED_OPENSUBTITLES_MANIFEST_URL, true)
             AddonStorage.saveAddonEnabledStates(currentProfileId, enabledByUrl)
-            AddonStorage.markPreloadedDefaultAddons(currentProfileId)
         }
         log.d { "initialize() — local addon count: ${storedUrls.size}" }
 
@@ -128,8 +138,12 @@ object AddonRepository {
     }
 
     suspend fun pullFromServer(profileId: Int) {
-        log.i { "pullFromServer() -> locked to localhost engine, skipping remote sync" }
-        return
+        if (com.nuvio.app.core.auth.AuthRepository.state.value.let {
+                it !is com.nuvio.app.core.auth.AuthState.Authenticated || it.isAnonymous
+            }
+        ) {
+            return
+        }
         currentProfileId = resolveEffectiveProfileId(profileId)
         log.i { "pullFromServer() — profileId=$profileId, initialized=$initialized" }
         runCatching {
@@ -140,6 +154,13 @@ object AddonRepository {
                     order("sort_order", Order.ASCENDING)
                 }
                 .decodeList<AddonRow>()
+
+            if (rows.isEmpty() && _uiState.value.addons.isNotEmpty()) {
+                // Keep newly registered user's preloaded local addons and seed them up to Firebase
+                pushToServer()
+                initialized = true
+                return
+            }
 
             val rowsByUrl = linkedMapOf<String, AddonRow>()
             rows.forEach { row ->

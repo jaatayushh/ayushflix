@@ -64,6 +64,7 @@ object StreamParser {
                 addonLogo = addonLogo,
                 streamType = normalizeStreamType(obj.string("type")),
                 clientResolve = clientResolve,
+                externalSubtitles = obj.toStreamSubtitles(),
                 behaviorHints = StreamBehaviorHints(
                     bingeGroup = hintsObj?.string("bingeGroup"),
                     notWebReady = (hintsObj?.boolean("notWebReady") ?: false) || proxyHeaders != null,
@@ -147,6 +148,22 @@ object StreamParser {
             response = responseHeaders,
         )
     }
+
+    private fun JsonObject.toStreamSubtitles(): List<StreamSubtitle> =
+        (this["subtitles"] as? JsonArray)?.mapNotNull { element ->
+            val subObj = element as? JsonObject ?: return@mapNotNull null
+            val subUrl = subObj.string("url")?.trim()?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+            val lang = subObj.string("lang") ?: subObj.string("language") ?: "und"
+            val label = subObj.string("name") ?: subObj.string("label") ?: subObj.string("title")
+            val headers = subObj.objectValue("headers")?.stringMap()?.takeIf { it.isNotEmpty() }
+                ?: subObj.objectValue("behaviorHints")?.toProxyHeaders()?.request
+            StreamSubtitle(
+                url = subUrl,
+                language = lang,
+                name = label,
+                headers = headers,
+            )
+        }.orEmpty()
 
     private fun JsonObject.toClientResolve(): StreamClientResolve =
         StreamClientResolve(

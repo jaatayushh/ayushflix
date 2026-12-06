@@ -1418,7 +1418,20 @@ private fun StreamCard(
         if (language != null) "$quality • $language" else quality
     }
     val streamDescription: String? = null
-    val hasBadges = false
+    val builtInBadges = remember(stream) { StreamFilters.extractBuiltInBadges(stream) }
+    val allBadges = remember(stream.badges, builtInBadges) {
+        if (stream.badges.isEmpty()) builtInBadges
+        else {
+            val seen = HashSet<String>(builtInBadges.size + stream.badges.size)
+            buildList {
+                (builtInBadges + stream.badges).forEach { badge ->
+                    val key = (badge.imageURL.ifBlank { badge.name }).lowercase()
+                    if (seen.add(key)) add(badge)
+                }
+            }
+        }
+    }
+    val hasBadges = allBadges.isNotEmpty() || (showFileSizeBadges && stream.behaviorHints?.videoSize != null)
     val cardShape = RoundedCornerShape(NuvioTheme.radii.md)
     val hasGradientFocusRing = NuvioTheme.palette.focusRingGradient.size > 1
 
@@ -1489,9 +1502,9 @@ private fun StreamCard(
                 verticalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.xs)
             ) {
                 if (hasBadges && badgePlacement == StreamBadgePlacement.TOP) {
-                    if (stream.badges.isNotEmpty() || (showFileSizeBadges && stream.behaviorHints?.videoSize != null)) {
+                    if (allBadges.isNotEmpty() || (showFileSizeBadges && stream.behaviorHints?.videoSize != null)) {
                         StreamBadgeChips(
-                            badges = stream.badges,
+                            badges = allBadges,
                             fileSizeBytes = stream.behaviorHints?.videoSize,
                             showFileSizeBadge = showFileSizeBadges,
                             animate = shouldAnimateBadges,
@@ -1540,9 +1553,9 @@ private fun StreamCard(
                 }
 
                 if (hasBadges && badgePlacement == StreamBadgePlacement.BOTTOM) {
-                    if (stream.badges.isNotEmpty() || (showFileSizeBadges && stream.behaviorHints?.videoSize != null)) {
+                    if (allBadges.isNotEmpty() || (showFileSizeBadges && stream.behaviorHints?.videoSize != null)) {
                         StreamBadgeChips(
-                            badges = stream.badges,
+                            badges = allBadges,
                             fileSizeBytes = stream.behaviorHints?.videoSize,
                             showFileSizeBadge = showFileSizeBadges,
                             animate = shouldAnimateBadges,

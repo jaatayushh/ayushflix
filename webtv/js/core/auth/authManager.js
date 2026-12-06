@@ -315,8 +315,8 @@ class AuthManagerClass {
 
     if (!token || SessionStore.isAnonymousSession) {
       if (generation === this.sessionGeneration && !this.teardownPromise) {
-        SessionStore.isAnonymousSession = true;
-        this.setState(AuthState.AUTHENTICATED);
+        SessionStore.clear();
+        this.setState(AuthState.SIGNED_OUT);
       }
       return;
     }
@@ -363,6 +363,33 @@ class AuthManagerClass {
   // ------------------------------------
   // EMAIL LOGIN
   // ------------------------------------
+  async signUpWithEmail(email, password) {
+    const generation = this.sessionGeneration;
+    const serverSwitchGeneration = this.serverSwitchGeneration;
+    const key = publishableKey();
+    const res = await fetchSupabaseAuth("/auth/v1/signup", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        apikey: key
+      },
+      body: JSON.stringify({ email, password }),
+      signal: this.getSessionSignal()
+    });
+
+    if (!res.ok) {
+      throw new Error(await parseResponseError(res, "Sign up failed"));
+    }
+
+    const data = await res.json();
+    await this.commitAuthenticatedSession({
+      accessToken: data?.access_token,
+      refreshToken: data?.refresh_token,
+      expectedGeneration: generation,
+      expectedServerSwitchGeneration: serverSwitchGeneration
+    });
+  }
+
   async signInWithEmail(email, password) {
     const generation = this.sessionGeneration;
     const serverSwitchGeneration = this.serverSwitchGeneration;

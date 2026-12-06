@@ -13,7 +13,18 @@ internal fun PlayerScreenRuntime.fetchAddonSubtitlesForActiveItem() {
     }
     val type = activeAddonSubtitleType.takeIf { it.isNotBlank() } ?: return
     val videoId = activeVideoId?.takeIf { it.isNotBlank() } ?: return
-    SubtitleRepository.fetchAddonSubtitles(type, videoId)
+    val meta = metaUiState.meta
+    SubtitleRepository.fetchAddonSubtitles(
+        type = type,
+        videoId = videoId,
+        lookup = SubtitleLookupMetadata(
+            title = meta?.name?.takeIf { it.isNotBlank() } ?: title,
+            year = meta?.releaseInfo,
+            season = activeSeasonNumber,
+            episode = activeEpisodeNumber,
+            imdbId = meta?.imdbId ?: parentMetaId.takeIf { it.startsWith("tt", ignoreCase = true) },
+        ),
+    )
 }
 
 internal fun PlayerScreenRuntime.setSubtitleDelay(delayMs: Int) {

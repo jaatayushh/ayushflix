@@ -41,6 +41,9 @@ object SupabaseProvider {
             supabaseUrl = configuration.backendUrl,
             supabaseKey = configuration.publishableKey,
         ) {
+            if (!configuration.isCustom) {
+                httpEngine = FirebaseSupabaseBridgeEngine()
+            }
             httpConfig {
                 install(BackendRateLimitPlugin) {
                     coordinator = rateLimitCoordinator

@@ -437,6 +437,16 @@ private fun JoinContent(
                 .fillMaxWidth()
                 .height(52.dp),
         )
+        if (blockedError == PartyError.SignInRequired) {
+            DialogButton(
+                text = "Sign In / Create Account",
+                onClick = { com.nuvio.app.core.auth.AuthRepository.openAccountAuthScreen() },
+                style = DialogButtonStyle.Secondary,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp),
+            )
+        }
         ExperimentalNote(textAlign = TextAlign.Center)
         AnimatedVisibility(
             visible = preview == null,

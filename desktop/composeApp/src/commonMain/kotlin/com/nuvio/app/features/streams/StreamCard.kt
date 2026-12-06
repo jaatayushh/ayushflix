@@ -84,7 +84,12 @@ internal fun StreamCard(
     val partyLabel = if (isCurrent) null else LocalStreamHighlight.current(stream)
     val cardShape = RoundedCornerShape(12.dp)
     val badgeImages = stream.badges.filter { it.imageURL.isNotBlank() }
-    val labelBadges = stream.badges.filter { it.isLabelBadge() }
+    val builtInLabels = remember(stream) { stream.builtInStickerBadges() }
+    val existingLabelBadges = remember(stream.badges) { stream.badges.filter { it.isLabelBadge() } }
+    val labelBadges = remember(builtInLabels, existingLabelBadges) {
+        val seen = builtInLabels.mapTo(mutableSetOf()) { it.name.lowercase() }
+        builtInLabels + existingLabelBadges.filter { seen.add(it.name.lowercase()) }
+    }
     val hasBadges = badgeImages.isNotEmpty() || labelBadges.isNotEmpty() ||
         (showFileSizeBadges && stream.behaviorHints.videoSize != null)
     var cardPositionInRoot by remember { mutableStateOf(Offset.Zero) }
@@ -144,6 +149,16 @@ internal fun StreamCard(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f)) {
+            if (hasBadges && badgePlacement == StreamBadgePlacement.TOP) {
+                StreamCardBadgeRow(
+                    badgeImages = badgeImages,
+                    labelBadges = labelBadges,
+                    stream = stream,
+                    showFileSizeBadges = showFileSizeBadges,
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+            }
+
             val qualityLabel = stream.displayQualityOnly()
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -177,6 +192,16 @@ internal fun StreamCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
+                )
+            }
+
+            if (hasBadges && badgePlacement == StreamBadgePlacement.BOTTOM) {
+                Spacer(modifier = Modifier.height(6.dp))
+                StreamCardBadgeRow(
+                    badgeImages = badgeImages,
+                    labelBadges = labelBadges,
+                    stream = stream,
+                    showFileSizeBadges = showFileSizeBadges,
                 )
             }
         }

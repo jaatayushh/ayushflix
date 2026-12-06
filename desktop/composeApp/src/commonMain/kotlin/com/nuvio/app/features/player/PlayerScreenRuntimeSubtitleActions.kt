@@ -21,6 +21,14 @@ internal fun PlayerScreenRuntime.fetchAddonSubtitlesForActiveItem() {
     // comes from the local engine once the stream is resolved, mirroring NuvioTV where
     // currentStreamUrl is set to the local engine URL for torrents.
     val hashableUrl = p2pResolvedSourceUrl ?: activeSourceUrl
+    val meta = metaUiState.meta
+    val lookup = SubtitleLookupMetadata(
+        title = meta?.name?.takeIf { it.isNotBlank() } ?: title,
+        year = meta?.releaseInfo,
+        season = activeSeasonNumber,
+        episode = activeEpisodeNumber,
+        imdbId = meta?.imdbId ?: parentMetaId.takeIf { it.startsWith("tt", ignoreCase = true) },
+    )
     if (extras?.videoHash == null && hashableUrl.isNotBlank() &&
         (hashableUrl.startsWith("http://", true) || hashableUrl.startsWith("https://", true))
     ) {
@@ -35,9 +43,10 @@ internal fun PlayerScreenRuntime.fetchAddonSubtitlesForActiveItem() {
                 activeSubtitleExtras = enriched
                 persistComputedVideoHash(enriched)
             },
+            lookup = lookup,
         )
     } else {
-        SubtitleRepository.fetchAddonSubtitles(type, videoId, extras)
+        SubtitleRepository.fetchAddonSubtitles(type, videoId, extras, lookup)
     }
 }
 

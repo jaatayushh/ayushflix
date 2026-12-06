@@ -69,6 +69,7 @@ import { localizedGenreText } from "../../../i18n/genreLabels.js";
 import { matchStreamBadges, normalizeStreamBadgeChipColor, normalizeStreamBadgeRules } from "../../../core/streams/streamBadgeRules.js";
 
 import { normalizeMathematicalAlphanumericSymbols } from "../../../core/streams/streamDisplayText.js";
+import { extractBuiltInStreamBadges } from "../../../core/streams/streamFilters.js";
 
 import { renderLoadingIndicator } from "../../components/loadingIndicator.js";
 
@@ -123,9 +124,28 @@ export function renderImageBadgeChip(badge = {}) {
   `;
 }
 
+export function renderLabelBadgeChip(badge = {}) {
+  const name = String(badge?.name || "").trim();
+  if (!name) {
+    return "";
+  }
+  const backgroundColor = normalizeStreamBadgeChipColor(badge.tagColor) || "#1E293B";
+  const outlineColor = normalizeStreamBadgeChipColor(badge.borderColor) || "#475569";
+  const textColor = normalizeStreamBadgeChipColor(badge.textColor) || "#FFFFFF";
+  const style = `background:${backgroundColor};border-color:${outlineColor};color:${textColor};`;
+  return `<span class="stream-route-stream-badge label" style="${escapeHtml(style)}">${escapeHtml(name)}</span>`;
+}
+
 export function renderImportedStreamBadgeChipContents(stream = {}, badges = [], showFileSizeBadges = true) {
   const sizeBytes = stream.behaviorHints?.videoSize;
   const chips = [];
+  const labelBadges = extractBuiltInStreamBadges(stream);
+  labelBadges.slice(0, STREAM_BADGE_LIMIT).forEach((badge) => {
+    const chip = renderLabelBadgeChip(badge);
+    if (chip) {
+      chips.push(chip);
+    }
+  });
   badges.slice(0, STREAM_BADGE_LIMIT).forEach((badge) => {
     const chip = renderImageBadgeChip(badge);
     if (chip) {
@@ -159,6 +179,9 @@ export function renderStreamBadges(stream = {}, enabled = true, badgeSettings = 
 export function hasStreamBadges(stream = {}, enabled = true, badgeSettings = null) {
   if (!enabled) {
     return false;
+  }
+  if (extractBuiltInStreamBadges(stream).length > 0) {
+    return true;
   }
   const currentBadgeSettings = badgeSettings || StreamBadgeSettingsStore.snapshot();
   if (currentBadgeSettings.showFileSizeBadges !== false && stream.behaviorHints?.videoSize != null) {

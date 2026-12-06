@@ -152,14 +152,17 @@ internal fun StreamBadgeImage(
 /** A badge a source draws as its name, in its colours, rather than as an image. */
 @Composable
 internal fun StreamLabelBadge(badge: StreamBadge) {
-    val background = badge.tagColor.toBadgeColorArgbOrNull()?.let { Color(it) } ?: MaterialTheme.nuvio.colors.surfacePopover
-    val textColor = badge.textColor.toBadgeColorArgbOrNull()?.let { Color(it) } ?: MaterialTheme.nuvio.colors.textPrimary
+    val tokens = MaterialTheme.nuvio
+    val background = badge.tagColor.toBadgeColorArgbOrNull()?.let { Color(it) } ?: tokens.colors.surfacePopover
+    val borderColor = badge.borderColor.toBadgeColorArgbOrNull()?.let { Color(it) } ?: tokens.colors.borderSubtle
+    val textColor = badge.textColor.toBadgeColorArgbOrNull()?.let { Color(it) } ?: tokens.colors.textPrimary
     val shape = StreamBadgeChipDefaults.shape
     Box(
         modifier = Modifier
             .height(StreamBadgeChipSize.STREAM.containerHeight)
             .clip(shape)
             .background(background)
+            .border(tokens.borders.thin, borderColor, shape)
             .padding(horizontal = StreamBadgeChipDefaults.fileSizeHorizontalPadding),
         contentAlignment = Alignment.Center,
     ) {

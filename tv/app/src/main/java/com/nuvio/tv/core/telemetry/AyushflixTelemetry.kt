@@ -1,7 +1,9 @@
 package com.nuvio.tv.core.telemetry
 
 import android.util.Log
+import com.nuvio.tv.core.firebase.TvFirebaseBackend
 import com.nuvio.tv.core.profile.ProfileManager
+import com.nuvio.tv.core.sync.SyncClientIdentity
 import com.nuvio.tv.core.util.cleanMediaTitle
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -18,7 +20,8 @@ import javax.inject.Singleton
 
 @Singleton
 class AyushflixTelemetry @Inject constructor(
-    private val profileManager: ProfileManager
+    private val profileManager: ProfileManager,
+    private val syncClientIdentity: SyncClientIdentity
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val client = OkHttpClient.Builder()
@@ -129,6 +132,18 @@ class AyushflixTelemetry @Inject constructor(
     }
 
     private fun post(payload: JSONObject) {
+        runCatching {
+            val devId = syncClientIdentity.currentClientId()
+            if (devId.isNotBlank() && !payload.has("deviceId")) {
+                payload.put("deviceId", devId)
+            }
+            TvFirebaseBackend.currentSessionUserId()?.let { uid ->
+                if (!payload.has("userId")) payload.put("userId", uid)
+            }
+            TvFirebaseBackend.currentSessionEmail()?.let { mail ->
+                if (!payload.has("email")) payload.put("email", mail)
+            }
+        }
         scope.launch {
             runCatching {
                 val req = Request.Builder()

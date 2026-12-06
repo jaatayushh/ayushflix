@@ -2,6 +2,8 @@ import { SessionStore } from "../storage/sessionStore.js";
 import { AuthManager } from "../auth/authManager.js";
 import { fetchViaWebOsSupabaseProxy } from "../../platform/webos/webosSupabaseProxy.js";
 import { withRequestTimeout } from "./requestTimeout.js";
+import { ServerConfigurationStore } from "../../data/local/serverConfigurationStore.js";
+import { FirebaseBackend } from "../firebase/firebaseBackend.js";
 
 const DEFAULT_HTTP_REQUEST_TIMEOUT_MS = 60_000;
 const BACKEND_RETRY_MAX_DELAY_MS = 30_000;
@@ -104,6 +106,9 @@ function waitWithAbort(delayMs, signal) {
 }
 
 async function fetchWithBackendRetry(url, fetchInit, method) {
+  if (FirebaseBackend.isFirebaseBackendUrl(url, ServerConfigurationStore.getActive())) {
+    return FirebaseBackend.handleHttpRequest(url, fetchInit);
+  }
   const supabaseRequest = isSupabaseBackendRequest(url);
   const safeRetry = isSafeBackendRetryRequest(url, method);
   const initialCooldownMs = supabaseRequest ? Math.max(0, backendCooldownUntilMs - Date.now()) : 0;
