@@ -1,12 +1,12 @@
-name: Build Unsigned iOS IPA (3.1.0)
+name: Build Unsigned iOS IPA (3.2.0)
 
 on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: Release tag to upload Ayushflix-iOS-3.1.0.ipa into
+        description: Release tag to upload Ayushflix-iOS-3.2.0.ipa into
         required: true
-        default: '3.1.0'
+        default: '3.2.0'
 
 permissions:
   contents: write
@@ -80,15 +80,15 @@ jobs:
           ./gradlew --stop || true
           sleep 3
           if (( ${NUVIO_MACOS_MEM_GB:-8} <= 8 )); then
-            export NUVIO_GRADLE_JVMARGS="-Xmx1024M -Dfile.encoding=UTF-8 -XX:MaxMetaspaceSize=512m -XX:+UseG1GC"
-            export GRADLE_OPTS="-Xmx1024M -Dfile.encoding=UTF-8"
+            export NUVIO_GRADLE_JVMARGS="-Xmx5120M -Dfile.encoding=UTF-8 -XX:MaxMetaspaceSize=768m -XX:+UseG1GC"
+            export GRADLE_OPTS="-Xmx5120M -Dfile.encoding=UTF-8"
             export KOTLIN_DAEMON_JVMARGS="-Xmx512M"
             sed -i '' \
-              -e "s/org\.gradle\.jvmargs=.*/org.gradle.jvmargs=-Xmx1024M -Dfile.encoding=UTF-8 -XX:MaxMetaspaceSize=512m -XX:+UseG1GC/" \
+              -e "s/org\.gradle\.jvmargs=.*/org.gradle.jvmargs=-Xmx5120M -Dfile.encoding=UTF-8 -XX:MaxMetaspaceSize=768m -XX:+UseG1GC/" \
               -e "s/kotlin\.daemon\.jvmargs=.*/kotlin.daemon.jvmargs=-Xmx512M/" \
               gradle.properties
           fi
-          NUVIO_IOS_DISTRIBUTION=full ./gradlew :composeApp:linkReleaseFrameworkIosArm64 --no-configuration-cache --max-workers=1
+          NUVIO_IOS_DISTRIBUTION=full ./gradlew :composeApp:linkReleaseFrameworkIosArm64 --no-daemon --no-configuration-cache --max-workers=1
           ./gradlew --stop || true
           sleep 3
           ./scripts/build-ios-ipa.sh
@@ -106,7 +106,7 @@ jobs:
             echo "Expected iOS IPA was not produced." >&2
             exit 1
           fi
-          cp "${found}" "dist-release/ios/Ayushflix-iOS-3.1.0.ipa"
+          cp "${found}" "dist-release/ios/Ayushflix-iOS-3.2.0.ipa"
           ls -lh dist-release/ios/
 
       - name: Upload iOS IPA artifact
@@ -120,6 +120,6 @@ jobs:
         run: |
           set -euo pipefail
           tag="${{ inputs.release_tag }}"
-          gh release upload "${tag}" "dist-release/ios/Ayushflix-iOS-3.1.0.ipa" \
+          gh release upload "${tag}" "dist-release/ios/Ayushflix-iOS-3.2.0.ipa" \
             --repo "${GITHUB_REPOSITORY}" \
             --clobber

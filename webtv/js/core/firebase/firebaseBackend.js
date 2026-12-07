@@ -1471,7 +1471,14 @@ export const FirebaseBackend = {
 
       if (path.endsWith("/functions/v1/delete-account")) {
         if (!caller?.userId) return makeResponse(401, authError("Unauthorized", "unauthorized"));
-        if (caller.email) await rtdbDelete(`accounts/${sha256Hex(caller.email.toLowerCase())}`);
+        if (caller.email) {
+          const emailKey = sha256Hex(caller.email.toLowerCase());
+          const account = await rtdbGet(`accounts/${emailKey}`).catch(() => null);
+          if (account?.sessionToken) {
+            await rtdbDelete(`sessions/${sanitizeSegment(account.sessionToken)}`).catch(() => {});
+          }
+          await rtdbDelete(`accounts/${emailKey}`);
+        }
         await rtdbDelete(`users/${sanitizeSegment(caller.userId)}`);
         this.setActiveSessionHint(null, null);
         return makeResponse(200, { ok: true });

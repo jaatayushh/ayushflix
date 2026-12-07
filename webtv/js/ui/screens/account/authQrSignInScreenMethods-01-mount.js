@@ -293,9 +293,12 @@ export function createAuthQrSignInScreenMethods01() {
           : `<button type="button" id="qr-refresh-btn" class="qr-action-btn qr-action-btn-primary focusable" data-action="refresh">
                  ${escapeHtml(I18n.t("auth.qr.refresh"))}
                </button>`;
-      const continueLabel = `<button type="button" id="qr-back-btn" class="qr-action-btn qr-action-btn-secondary focusable" data-action="back">
+      const continueLabel =
+        !this.onboardingMode || this.isSignedIn
+          ? `<button type="button" id="qr-back-btn" class="qr-action-btn qr-action-btn-secondary focusable" data-action="back">
           ${escapeHtml(backLabel)}
-        </button>`;
+        </button>`
+          : "";
       return `${refreshAction}${continueLabel}`;
     },
     renderServerMenu(items) {

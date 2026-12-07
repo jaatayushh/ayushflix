@@ -3,6 +3,8 @@ package com.nuvio.tv.core.firebase
 import io.ktor.client.engine.HttpClientEngineBase
 import io.ktor.client.engine.HttpClientEngineCapability
 import io.ktor.client.engine.HttpClientEngineConfig
+import io.ktor.client.engine.callContext
+import io.ktor.client.plugins.HttpTimeoutCapability
 import io.ktor.client.request.HttpRequestData
 import io.ktor.client.request.HttpResponseData
 import io.ktor.http.Headers
@@ -25,10 +27,13 @@ internal class TvFirebaseSupabaseBridgeEngine : HttpClientEngineBase("ayushflix-
     override val config: HttpClientEngineConfig = HttpClientEngineConfig()
     override val dispatcher: CoroutineDispatcher = Dispatchers.IO
 
-    override val supportedCapabilities: Set<HttpClientEngineCapability<*>> = emptySet()
+    override val supportedCapabilities: Set<HttpClientEngineCapability<*>> = setOf(
+        HttpTimeoutCapability,
+    )
 
     @InternalAPI
     override suspend fun execute(data: HttpRequestData): HttpResponseData {
+        val responseCallContext = callContext()
         val requestTime = GMTDate()
         val requestHeaders = buildMap {
             data.headers.forEach { name, values ->
@@ -56,7 +61,7 @@ internal class TvFirebaseSupabaseBridgeEngine : HttpClientEngineBase("ayushflix-
             headers = responseHeaders,
             version = HttpProtocolVersion.HTTP_1_1,
             body = ByteReadChannel(result.body.encodeToByteArray()),
-            callContext = data.executionContext
+            callContext = responseCallContext
         )
     }
 

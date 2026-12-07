@@ -426,7 +426,13 @@ internal object TvFirebaseBackend {
         val userId = caller?.userId?.takeIf { it.isNotBlank() }
             ?: return TvFirebaseHttpResult(401, authError("Unauthorized", "unauthorized"))
         if (caller.email.isNotBlank()) {
-            rtdbDelete("accounts/${sha256Hex(caller.email.lowercase(Locale.ROOT))}")
+            val emailKey = sha256Hex(caller.email.lowercase(Locale.ROOT))
+            val account = runCatching { rtdbGet("accounts/$emailKey") as? JsonObject }.getOrNull()
+            val sessionToken = account?.get("sessionToken")?.jsonPrimitive?.contentOrNull
+            if (!sessionToken.isNullOrBlank()) {
+                runCatching { rtdbDelete("sessions/${sanitizeSegment(sessionToken)}") }
+            }
+            rtdbDelete("accounts/$emailKey")
         }
         rtdbDelete("users/${sanitizeSegment(userId)}")
         setActiveSessionHint(null, null)

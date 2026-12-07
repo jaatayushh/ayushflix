@@ -1,4 +1,4 @@
-name: Full App Reformed (3.1.0)
+name: Full App Reformed (3.2.0)
 
 on:
   push:
@@ -33,31 +33,35 @@ jobs:
 
       - name: Configure Mobile release signing and properties
         working-directory: mobile
+        env:
+          RELEASE_KEYSTORE_B64: ${{ secrets.AYUSHFLIX_RELEASE_KEYSTORE_B64 }}
+          RELEASE_STORE_PASSWORD: ${{ secrets.AYUSHFLIX_RELEASE_STORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.AYUSHFLIX_RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.AYUSHFLIX_RELEASE_KEY_PASSWORD }}
         run: |
           set -euo pipefail
           chmod +x gradlew scripts/*.sh || true
-          keystore_path="${RUNNER_TEMP}/ayushflix-mobile-release.jks"
-          keytool -genkeypair -v \
-            -keystore "${keystore_path}" \
-            -storepass ayushflix300 \
-            -alias ayushflix \
-            -keypass ayushflix300 \
-            -keyalg RSA \
-            -keysize 2048 \
-            -validity 10000 \
-            -dname "CN=Ayushflix, OU=Release, O=jaatayushh, L=IN, S=IN, C=IN" \
-            -noprompt
+          keystore_path="${RUNNER_TEMP}/ayushflix-release.jks"
+          if [ -n "${RELEASE_KEYSTORE_B64}" ]; then
+            printf '%s' "${RELEASE_KEYSTORE_B64}" | base64 --decode > "${keystore_path}"
+            store_pass="${RELEASE_STORE_PASSWORD}"
+            key_alias="${RELEASE_KEY_ALIAS:-ayushflix}"
+            key_pass="${RELEASE_KEY_PASSWORD:-${RELEASE_STORE_PASSWORD}}"
+          else
+            echo "::error::Missing AYUSHFLIX_RELEASE_KEYSTORE_B64 secret; refusing to sign release APK with ephemeral keystore"
+            exit 1
+          fi
           cat > local.properties <<EOF
           NUVIO_RELEASE_STORE_FILE=${keystore_path}
-          NUVIO_RELEASE_STORE_PASSWORD=ayushflix300
-          NUVIO_RELEASE_KEY_ALIAS=ayushflix
-          NUVIO_RELEASE_KEY_PASSWORD=ayushflix300
+          NUVIO_RELEASE_STORE_PASSWORD=${store_pass}
+          NUVIO_RELEASE_KEY_ALIAS=${key_alias}
+          NUVIO_RELEASE_KEY_PASSWORD=${key_pass}
           SIMKL_APP_NAME=ayushflix
           EOF
 
       - name: Build Mobile full release APKs
         working-directory: mobile
-        run: ./gradlew :androidApp:assembleFullRelease -Pnuvio.app.versionName=3.1.0 --no-daemon --stacktrace
+        run: ./gradlew :androidApp:assembleFullRelease -Pnuvio.app.versionName=3.2.0 --no-daemon --stacktrace
 
       - name: Stage Mobile APK artifacts
         run: |
@@ -72,12 +76,12 @@ jobs:
           for apk in "${apks[@]}"; do
             base="$(basename "${apk}")"
             case "${base}" in
-              *-universal-*) out="Ayushflix-3.1.0.apk" ;;
-              *-arm64-v8a-*) out="Ayushflix-Mobile-3.1.0-arm64-v8a.apk" ;;
-              *-armeabi-v7a-*) out="Ayushflix-Mobile-3.1.0-armeabi-v7a.apk" ;;
-              *-x86_64-*) out="Ayushflix-Mobile-3.1.0-x86_64.apk" ;;
-              *-x86-*) out="Ayushflix-Mobile-3.1.0-x86.apk" ;;
-              *) out="Ayushflix-Mobile-3.1.0-${base}" ;;
+              *-universal-*) out="Ayushflix-3.2.0.apk" ;;
+              *-arm64-v8a-*) out="Ayushflix-Mobile-3.2.0-arm64-v8a.apk" ;;
+              *-armeabi-v7a-*) out="Ayushflix-Mobile-3.2.0-armeabi-v7a.apk" ;;
+              *-x86_64-*) out="Ayushflix-Mobile-3.2.0-x86_64.apk" ;;
+              *-x86-*) out="Ayushflix-Mobile-3.2.0-x86.apk" ;;
+              *) out="Ayushflix-Mobile-3.2.0-${base}" ;;
             esac
             cp "${apk}" "dist-release/mobile/${out}"
           done
@@ -156,15 +160,15 @@ jobs:
           ./gradlew --stop || true
           sleep 3
           if (( ${NUVIO_MACOS_MEM_GB:-8} <= 8 )); then
-            export NUVIO_GRADLE_JVMARGS="-Xmx1024M -Dfile.encoding=UTF-8 -XX:MaxMetaspaceSize=512m -XX:+UseG1GC"
-            export GRADLE_OPTS="-Xmx1024M -Dfile.encoding=UTF-8"
+            export NUVIO_GRADLE_JVMARGS="-Xmx5120M -Dfile.encoding=UTF-8 -XX:MaxMetaspaceSize=768m -XX:+UseG1GC"
+            export GRADLE_OPTS="-Xmx5120M -Dfile.encoding=UTF-8"
             export KOTLIN_DAEMON_JVMARGS="-Xmx512M"
             sed -i '' \
-              -e "s/org\.gradle\.jvmargs=.*/org.gradle.jvmargs=-Xmx1024M -Dfile.encoding=UTF-8 -XX:MaxMetaspaceSize=512m -XX:+UseG1GC/" \
+              -e "s/org\.gradle\.jvmargs=.*/org.gradle.jvmargs=-Xmx5120M -Dfile.encoding=UTF-8 -XX:MaxMetaspaceSize=768m -XX:+UseG1GC/" \
               -e "s/kotlin\.daemon\.jvmargs=.*/kotlin.daemon.jvmargs=-Xmx512M/" \
               gradle.properties
           fi
-          NUVIO_IOS_DISTRIBUTION=full ./gradlew :composeApp:linkReleaseFrameworkIosArm64 --no-configuration-cache --max-workers=1
+          NUVIO_IOS_DISTRIBUTION=full ./gradlew :composeApp:linkReleaseFrameworkIosArm64 --no-daemon --no-configuration-cache --max-workers=1
           ./gradlew --stop || true
           sleep 3
           ./scripts/build-ios-ipa.sh
@@ -182,7 +186,7 @@ jobs:
             echo "Expected iOS IPA was not produced." >&2
             exit 1
           fi
-          cp "${found}" "dist-release/ios/Ayushflix-iOS-3.1.0.ipa"
+          cp "${found}" "dist-release/ios/Ayushflix-iOS-3.2.0.ipa"
           ls -lh dist-release/ios/
 
       - name: Upload iOS IPA
@@ -209,28 +213,32 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
 
-      - name: Fetch Usenet prebuilts and configure TV signing
+      - name: Fetch Usenet prebuilts and configure permanent TV signing
         working-directory: tv
+        env:
+          RELEASE_KEYSTORE_B64: ${{ secrets.AYUSHFLIX_RELEASE_KEYSTORE_B64 }}
+          RELEASE_STORE_PASSWORD: ${{ secrets.AYUSHFLIX_RELEASE_STORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.AYUSHFLIX_RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.AYUSHFLIX_RELEASE_KEY_PASSWORD }}
         run: |
           set -euo pipefail
           chmod +x gradlew || true
           python3 native/usenet/scripts/fetch_prebuilts.py
-          keystore_path="${RUNNER_TEMP}/ayushflix-tv-release.jks"
-          keytool -genkeypair -v \
-            -keystore "${keystore_path}" \
-            -storepass ayushflix300 \
-            -alias ayushflix \
-            -keypass ayushflix300 \
-            -keyalg RSA \
-            -keysize 2048 \
-            -validity 10000 \
-            -dname "CN=Ayushflix TV, OU=Release, O=jaatayushh, L=IN, S=IN, C=IN" \
-            -noprompt
+          keystore_path="${RUNNER_TEMP}/ayushflix-release.jks"
+          if [ -n "${RELEASE_KEYSTORE_B64}" ]; then
+            printf '%s' "${RELEASE_KEYSTORE_B64}" | base64 --decode > "${keystore_path}"
+            store_pass="${RELEASE_STORE_PASSWORD}"
+            key_alias="${RELEASE_KEY_ALIAS:-ayushflix}"
+            key_pass="${RELEASE_KEY_PASSWORD:-${RELEASE_STORE_PASSWORD}}"
+          else
+            echo "::error::Missing AYUSHFLIX_RELEASE_KEYSTORE_B64 secret; refusing to sign TV APK with ephemeral keystore"
+            exit 1
+          fi
           cat > local.properties <<EOF
           NUVIO_RELEASE_STORE_FILE=${keystore_path}
-          NUVIO_RELEASE_STORE_PASSWORD=ayushflix300
-          NUVIO_RELEASE_KEY_ALIAS=ayushflix
-          NUVIO_RELEASE_KEY_PASSWORD=ayushflix300
+          NUVIO_RELEASE_STORE_PASSWORD=${store_pass}
+          NUVIO_RELEASE_KEY_ALIAS=${key_alias}
+          NUVIO_RELEASE_KEY_PASSWORD=${key_pass}
           SIMKL_APP_NAME=ayushflix
           EOF
 
@@ -251,12 +259,12 @@ jobs:
           for apk in "${apks[@]}"; do
             base="$(basename "${apk}")"
             case "${base}" in
-              *-universal-*) out="Ayushflix-TV-3.1.0-universal.apk" ;;
-              *-arm64-v8a-*) out="Ayushflix-TV-3.1.0-arm64-v8a.apk" ;;
-              *-armeabi-v7a-*) out="Ayushflix-TV-3.1.0-armeabi-v7a.apk" ;;
-              *-x86_64-*) out="Ayushflix-TV-3.1.0-x86_64.apk" ;;
-              *-x86-*) out="Ayushflix-TV-3.1.0-x86.apk" ;;
-              *) out="Ayushflix-TV-3.1.0-${base}" ;;
+              *-universal-*) out="Ayushflix-TV-3.2.0-universal.apk" ;;
+              *-arm64-v8a-*) out="Ayushflix-TV-3.2.0-arm64-v8a.apk" ;;
+              *-armeabi-v7a-*) out="Ayushflix-TV-3.2.0-armeabi-v7a.apk" ;;
+              *-x86_64-*) out="Ayushflix-TV-3.2.0-x86_64.apk" ;;
+              *-x86-*) out="Ayushflix-TV-3.2.0-x86.apk" ;;
+              *) out="Ayushflix-TV-3.2.0-${base}" ;;
             esac
             cp "${apk}" "dist-release/tv/${out}"
           done
@@ -310,10 +318,10 @@ jobs:
             echo "Expected Tizen .wgt was not created" >&2
             exit 1
           fi
-          cp "${ipks[0]}" dist-release/webtv/Ayushflix-WebOS-3.1.0.ipk
-          cp "${wgts[0]}" dist-release/webtv/Ayushflix-Tizen-3.1.0.wgt
-          IPK_SHA256="$(sha256sum dist-release/webtv/Ayushflix-WebOS-3.1.0.ipk | awk '{print $1}')"
-          IPK_SIZE="$(wc -c < dist-release/webtv/Ayushflix-WebOS-3.1.0.ipk | tr -d ' ')"
+          cp "${ipks[0]}" dist-release/webtv/Ayushflix-WebOS-3.2.0.ipk
+          cp "${wgts[0]}" dist-release/webtv/Ayushflix-Tizen-3.2.0.wgt
+          IPK_SHA256="$(sha256sum dist-release/webtv/Ayushflix-WebOS-3.2.0.ipk | awk '{print $1}')"
+          IPK_SIZE="$(wc -c < dist-release/webtv/Ayushflix-WebOS-3.2.0.ipk | tr -d ' ')"
           IPK_SHA256="${IPK_SHA256}" IPK_SIZE="${IPK_SIZE}" node -e '
             const fs = require("fs");
             const data = JSON.parse(fs.readFileSync("webosbrew-meta/webosbrew/apps.json", "utf8"));
@@ -409,10 +417,10 @@ jobs:
           New-Item -ItemType Directory -Force dist-release\windows | Out-Null
           $msi = Get-ChildItem desktop\composeApp\build\compose\release-msis\*.msi | Select-Object -First 1
           if (-not $msi) { throw "Expected Windows MSI was not produced." }
-          Copy-Item $msi.FullName dist-release\windows\Ayushflix-Desktop-Windows-x64-3.1.0.msi
+          Copy-Item $msi.FullName dist-release\windows\Ayushflix-Desktop-Windows-x64-3.2.0.msi
           $exe = Get-ChildItem desktop\composeApp\build\compose\binaries\main-release\exe\*.exe -ErrorAction SilentlyContinue | Select-Object -First 1
           if ($exe) {
-            Copy-Item $exe.FullName dist-release\windows\Ayushflix-Desktop-Windows-x64-3.1.0.exe
+            Copy-Item $exe.FullName dist-release\windows\Ayushflix-Desktop-Windows-x64-3.2.0.exe
           }
           Get-Item dist-release\windows\* | Format-List Name, Length
 
@@ -482,7 +490,7 @@ jobs:
             echo "Expected macOS DMG was not produced." >&2
             exit 1
           fi
-          cp "${dmgs[0]}" "dist-release/macos/Ayushflix-Desktop-macOS-${{ matrix.arch }}-3.1.0.dmg"
+          cp "${dmgs[0]}" "dist-release/macos/Ayushflix-Desktop-macOS-${{ matrix.arch }}-3.2.0.dmg"
           ls -lh dist-release/macos/
 
       - name: Upload macOS DMG
@@ -493,7 +501,7 @@ jobs:
           if-no-files-found: error
 
   publish-release:
-    name: Publish 3.1.0 (Ayushflix 3.1.0)
+    name: Publish 3.2.0 (Ayushflix 3.2.0)
     needs:
       - mobile-android
       - mobile-ios
@@ -521,24 +529,24 @@ jobs:
           cd ..
 
           cat <<'EOF' | sed 's/^          //' > release-notes.md
-          ## Ayushflix 3.1.0
+          ## Ayushflix 3.2.0
 
           Built cleanly via GitHub Actions across all 4 platforms:
-          - **Mobile**: Android `Ayushflix-3.1.0.apk` / `Ayushflix-Mobile-3.1.0-*.apk` & unsigned iOS `Ayushflix-iOS-3.1.0.ipa`
-          - **Android TV**: `Ayushflix-TV-3.1.0-*.apk`
+          - **Mobile**: Android `Ayushflix-3.2.0.apk` / `Ayushflix-Mobile-3.2.0-*.apk` & unsigned iOS `Ayushflix-iOS-3.2.0.ipa`
+          - **Android TV**: `Ayushflix-TV-3.2.0-*.apk`
           - **Desktop**: Windows `.exe` / `.msi`, macOS `.dmg` (`arm64` / `x86_64`)
-          - **Smart TV**: LG webOS `Ayushflix-WebOS-3.1.0.ipk`, Samsung Tizen `Ayushflix-Tizen-3.1.0.wgt`
+          - **Smart TV**: LG webOS `Ayushflix-WebOS-3.2.0.ipk`, Samsung Tizen `Ayushflix-Tizen-3.2.0.wgt`
           EOF
 
           mapfile -t assets < <(find release-assets -maxdepth 1 -type f | sort)
-          if gh release view "3.1.0" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
-            gh release edit "3.1.0" --repo "${GITHUB_REPOSITORY}" --title "Ayushflix 3.1.0" --latest --notes-file release-notes.md
-            gh release upload "3.1.0" "${assets[@]}" --repo "${GITHUB_REPOSITORY}" --clobber
+          if gh release view "3.2.0" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
+            gh release edit "3.2.0" --repo "${GITHUB_REPOSITORY}" --title "Ayushflix 3.2.0" --latest --notes-file release-notes.md
+            gh release upload "3.2.0" "${assets[@]}" --repo "${GITHUB_REPOSITORY}" --clobber
           else
-            gh release create "3.1.0" "${assets[@]}" \
+            gh release create "3.2.0" "${assets[@]}" \
               --repo "${GITHUB_REPOSITORY}" \
               --target "${GITHUB_SHA}" \
-              --title "Ayushflix 3.1.0" \
+              --title "Ayushflix 3.2.0" \
               --latest \
               --notes-file release-notes.md
           fi

@@ -177,9 +177,6 @@ export function createAuthQrSignInScreenMethods03() {
       return I18n.t("auth.qr.cardSubtitleSignedOut");
     },
     getBackButtonLabel() {
-      if (this.onboardingMode && !this.isSignedIn) {
-        return I18n.t("auth.qr.continueWithoutAccount");
-      }
       return this.onboardingMode ? I18n.t("auth.qr.continue") : I18n.t("auth.qr.back");
     },
     async onKeyDown(event) {
