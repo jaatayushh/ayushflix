@@ -110,6 +110,7 @@ test("FirebaseBackend handles email signup, signin, TV pairing, and Watch Party 
         body: JSON.stringify({
           p_device_id: "host-tv-1",
           p_display_name: "Host TV",
+          p_profile_index: 1,
           p_media: { content_id: "tt0133093", content_type: "movie", title: "The Matrix" }
         })
       }
@@ -119,25 +120,44 @@ test("FirebaseBackend handles email signup, signin, TV pairing, and Watch Party 
     assert.equal(created.ok, true);
     assert.equal(created.members.length, 1);
 
+    const guestHdr = Buffer.from(JSON.stringify({ alg: "HS256", typ: "JWT" })).toString("base64url");
+    const guestPayload = Buffer.from(JSON.stringify({ sub: "guest-user-2", email: "guest@example.com" })).toString("base64url");
+    const guestJwt = `${guestHdr}.${guestPayload}.sig`;
+
+    const crossLinkRes = await FirebaseBackend.handleHttpRequest(
+      `${FIREBASE_RTDB_BASE_URL}/rest/v1/rpc/watch_party_link_profile`,
+      {
+        method: "POST",
+        headers: { Authorization: `Bearer ${guestJwt}` },
+        body: JSON.stringify({ p_device_id: "guest-phone-2", p_profile_index: 1 })
+      }
+    );
+    const crossLink = await crossLinkRes.json();
+    assert.equal(crossLink.error, "party_not_found");
+
     const joinRes = await FirebaseBackend.handleHttpRequest(
       `${FIREBASE_RTDB_BASE_URL}/rest/v1/rpc/watch_party_join`,
       {
         method: "POST",
+        headers: { Authorization: `Bearer ${guestJwt}` },
         body: JSON.stringify({
           p_code: created.party.code,
           p_device_id: "guest-phone-2",
-          p_display_name: "Guest Phone"
+          p_display_name: "Guest Phone",
+          p_profile_index: 1
         })
       }
     );
     const joined = await joinRes.json();
     assert.equal(joined.ok, true);
     assert.equal(joined.members.length, 2);
+    assert.notEqual(joined.member_id, created.party.host_member_id);
 
     const msgRes = await FirebaseBackend.handleHttpRequest(
       `${FIREBASE_RTDB_BASE_URL}/rest/v1/rpc/watch_party_send_message`,
       {
         method: "POST",
+        headers: { Authorization: `Bearer ${guestJwt}` },
         body: JSON.stringify({
           p_party_id: created.party.id,
           p_device_id: "guest-phone-2",
@@ -153,6 +173,7 @@ test("FirebaseBackend handles email signup, signin, TV pairing, and Watch Party 
       `${FIREBASE_RTDB_BASE_URL}/rest/v1/rpc/watch_party_list_messages`,
       {
         method: "POST",
+        headers: { Authorization: `Bearer ${session.access_token}` },
         body: JSON.stringify({ p_party_id: created.party.id, p_device_id: "host-tv-1", p_after: 0 })
       }
     );

@@ -470,18 +470,18 @@ internal object TvFirebaseBackend {
         return when (fn) {
             "watch_party_enabled" -> TvFirebaseHttpResult(200, "true")
             "watch_party_clock" -> TvFirebaseHttpResult(200, currentServerNowMs().toString())
-            "watch_party_create" -> handleWatchPartyCreate(params)
-            "watch_party_join" -> handleWatchPartyJoin(params)
-            "watch_party_link_profile" -> handleWatchPartyLinkProfile(params)
+            "watch_party_create" -> handleWatchPartyCreate(params, caller)
+            "watch_party_join" -> handleWatchPartyJoin(params, caller)
+            "watch_party_link_profile" -> handleWatchPartyLinkProfile(params, caller)
             "watch_party_preview" -> handleWatchPartyPreview(params)
-            "watch_party_heartbeat" -> handleWatchPartyHeartbeat(params)
-            "watch_party_update" -> handleWatchPartyUpdate(params)
-            "watch_party_leave" -> handleWatchPartyLeave(params)
-            "watch_party_end" -> handleWatchPartyEnd(params)
-            "watch_party_set_host_only" -> handleWatchPartyHostOnly(params)
-            "watch_party_remove_member" -> handleWatchPartyRemoveMember(params)
-            "watch_party_send_message" -> handleWatchPartySendMessage(params)
-            "watch_party_list_messages" -> handleWatchPartyListMessages(params)
+            "watch_party_heartbeat" -> handleWatchPartyHeartbeat(params, caller)
+            "watch_party_update" -> handleWatchPartyUpdate(params, caller)
+            "watch_party_leave" -> handleWatchPartyLeave(params, caller)
+            "watch_party_end" -> handleWatchPartyEnd(params, caller)
+            "watch_party_set_host_only" -> handleWatchPartyHostOnly(params, caller)
+            "watch_party_remove_member" -> handleWatchPartyRemoveMember(params, caller)
+            "watch_party_send_message" -> handleWatchPartySendMessage(params, caller)
+            "watch_party_list_messages" -> handleWatchPartyListMessages(params, caller)
 
             "start_device_login_session", "start_tv_login_session" -> handleStartDeviceLogin(params)
             "poll_tv_login_session" -> handlePollTvLogin(params)
@@ -1203,16 +1203,41 @@ internal object TvFirebaseBackend {
         return TvFirebaseHttpResult(200, buildJsonArray { add(row) }.toString())
     }
 
-    private suspend fun handleWatchPartyCreate(params: JsonObject): TvFirebaseHttpResult {
+    private fun findPartyMemberEntry(
+        members: Map<String, JsonElement>,
+        deviceId: String,
+        callerUserId: String?,
+        allowCompanionDevice: Boolean = false,
+    ): Map.Entry<String, JsonElement>? {
+        val devSeg = deviceId.takeIf { it.isNotBlank() }?.let(::sanitizeSegment)
+        return members.entries.firstOrNull { (_, v) ->
+            val obj = v as? JsonObject ?: return@firstOrNull false
+            val memberUserId = obj["user_id"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+            val userMatches = callerUserId == null || memberUserId == null || memberUserId == callerUserId
+            if (!userMatches) return@firstOrNull false
+            val memberDevice = obj["device_id"]?.jsonPrimitive?.contentOrNull.orEmpty()
+            if (deviceId.isNotBlank() && memberDevice == deviceId) return@firstOrNull true
+            if (allowCompanionDevice && devSeg != null && callerUserId != null && memberUserId == callerUserId) {
+                val companions = obj["companion_devices"] as? JsonObject
+                if (companions?.get(devSeg)?.jsonPrimitive?.booleanOrNull == true) return@firstOrNull true
+            }
+            false
+        }
+    }
+
+    private suspend fun handleWatchPartyCreate(params: JsonObject, caller: CallerSession?): TvFirebaseHttpResult {
+        val callerUserId = caller?.userId?.takeIf { it.isNotBlank() }
+            ?: return TvFirebaseHttpResult(200, partyErrorSnapshot("unauthorized").toString())
         val partyId = UUID.randomUUID().toString()
         val code = generatePartyCode()
         val memberId = "m_${generateRandomHex(8)}"
         val nowMs = currentServerNowMs()
-        val member = buildMemberObject(memberId, params, nowMs)
+        val member = buildMemberObject(memberId, params, nowMs, callerUserId)
         val partyInfo = buildJsonObject {
             put("id", partyId)
             put("code", code)
             put("host_member_id", memberId)
+            put("host_user_id", callerUserId)
             put("host_only", false)
             put("max_members", 10)
             put("media", params["p_media"] ?: JsonNull)
@@ -1233,7 +1258,9 @@ internal object TvFirebaseBackend {
         return TvFirebaseHttpResult(200, buildPartySnapshot(room, memberId, nowMs).toString())
     }
 
-    private suspend fun handleWatchPartyJoin(params: JsonObject): TvFirebaseHttpResult {
+    private suspend fun handleWatchPartyJoin(params: JsonObject, caller: CallerSession?): TvFirebaseHttpResult {
+        val callerUserId = caller?.userId?.takeIf { it.isNotBlank() }
+            ?: return TvFirebaseHttpResult(200, partyErrorSnapshot("unauthorized").toString())
         val rawCode = params["p_code"]?.jsonPrimitive?.contentOrNull.orEmpty().uppercase(Locale.ROOT).filter { it.isLetterOrDigit() }
         val codeEntry = rtdbGet("watch_party_codes/$rawCode") as? JsonObject
             ?: return TvFirebaseHttpResult(200, partyErrorSnapshot("party_not_found").toString())
@@ -1246,31 +1273,51 @@ internal object TvFirebaseBackend {
         val nowMs = currentServerNowMs()
         val deviceId = params["p_device_id"]?.jsonPrimitive?.contentOrNull.orEmpty()
         val existingMembers = (room["members"] as? JsonObject).orEmpty()
-        val existingMemberId = existingMembers.entries.firstOrNull { (_, v) ->
-            (v as? JsonObject)?.get("device_id")?.jsonPrimitive?.contentOrNull == deviceId
-        }?.key
+        val existingEntry = findPartyMemberEntry(existingMembers, deviceId, callerUserId)
+        val existingMemberId = existingEntry?.key
+        val maxMembers = (room["party"] as? JsonObject)?.get("max_members")?.jsonPrimitive?.intOrNull ?: 10
+        if (existingMemberId == null && existingMembers.size >= maxMembers) {
+            return TvFirebaseHttpResult(200, partyErrorSnapshot("party_full").toString())
+        }
         val memberId = existingMemberId ?: "m_${generateRandomHex(8)}"
-        val memberObj = buildMemberObject(memberId, params, nowMs)
+        val existingPresence = (existingEntry?.value as? JsonObject)?.get("presence")
+        val memberObj = buildMemberObject(memberId, params, nowMs, callerUserId, existingPresence)
         rtdbPut("watch_party/${sanitizeSegment(partyId)}/members/${sanitizeSegment(memberId)}", memberObj)
         val refreshed = rtdbGet("watch_party/${sanitizeSegment(partyId)}") as? JsonObject ?: room
         return TvFirebaseHttpResult(200, buildPartySnapshot(refreshed, memberId, nowMs).toString())
     }
 
-    private suspend fun handleWatchPartyLinkProfile(params: JsonObject): TvFirebaseHttpResult {
-        val memberId = params["p_member_id"]?.jsonPrimitive?.contentOrNull
+    private suspend fun handleWatchPartyLinkProfile(params: JsonObject, caller: CallerSession?): TvFirebaseHttpResult {
+        val callerUserId = caller?.userId?.takeIf { it.isNotBlank() }
+            ?: return TvFirebaseHttpResult(200, partyErrorSnapshot("party_not_found").toString())
+        val memberId = params["p_member_id"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
         val deviceId = params["p_device_id"]?.jsonPrimitive?.contentOrNull.orEmpty()
         val profileIndex = params["p_profile_index"]?.jsonPrimitive?.intOrNull ?: 1
         val allParties = rtdbGet("watch_party") as? JsonObject ?: return TvFirebaseHttpResult(200, partyErrorSnapshot("party_not_found").toString())
-        for ((_, roomEl) in allParties) {
+        for ((partyId, roomEl) in allParties) {
             val room = roomEl as? JsonObject ?: continue
             if (room["ended"]?.jsonPrimitive?.booleanOrNull == true) continue
             val members = (room["members"] as? JsonObject) ?: continue
             val matchedEntry = members.entries.firstOrNull { (id, v) ->
                 val obj = v as? JsonObject ?: return@firstOrNull false
-                (memberId != null && id == memberId) ||
-                    obj["profile_index"]?.jsonPrimitive?.intOrNull == profileIndex ||
-                    obj["device_id"]?.jsonPrimitive?.contentOrNull == deviceId
+                val ownerUserId = obj["user_id"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+                if (ownerUserId != callerUserId) return@firstOrNull false
+                if (memberId != null) {
+                    id == memberId
+                } else {
+                    val memberProfileIdx = obj["profile_index"]?.jsonPrimitive?.intOrNull
+                    val memberDeviceId = obj["device_id"]?.jsonPrimitive?.contentOrNull.orEmpty()
+                    memberProfileIdx == profileIndex && (deviceId.isBlank() || memberDeviceId != deviceId)
+                }
             } ?: continue
+            if (deviceId.isNotBlank()) {
+                runCatching {
+                    rtdbPut(
+                        "watch_party/${sanitizeSegment(partyId)}/members/${sanitizeSegment(matchedEntry.key)}/companion_devices/${sanitizeSegment(deviceId)}",
+                        JsonPrimitive(true)
+                    )
+                }
+            }
             return TvFirebaseHttpResult(200, buildPartySnapshot(room, matchedEntry.key, currentServerNowMs()).toString())
         }
         return TvFirebaseHttpResult(200, partyErrorSnapshot("party_not_found").toString())
@@ -1301,9 +1348,10 @@ internal object TvFirebaseBackend {
         )
     }
 
-    private suspend fun handleWatchPartyHeartbeat(params: JsonObject): TvFirebaseHttpResult {
+    private suspend fun handleWatchPartyHeartbeat(params: JsonObject, caller: CallerSession?): TvFirebaseHttpResult {
         val partyId = params["p_party_id"]?.jsonPrimitive?.contentOrNull.orEmpty()
         val deviceId = params["p_device_id"]?.jsonPrimitive?.contentOrNull.orEmpty()
+        val callerUserId = caller?.userId?.takeIf { it.isNotBlank() }
         val pid = sanitizeSegment(partyId)
         val room = rtdbGet("watch_party/$pid") as? JsonObject
             ?: return TvFirebaseHttpResult(200, partyErrorSnapshot("party_ended").toString())
@@ -1311,47 +1359,55 @@ internal object TvFirebaseBackend {
             return TvFirebaseHttpResult(200, partyErrorSnapshot("party_ended").toString())
         }
         val members = (room["members"] as? JsonObject).orEmpty()
-        val memberEntry = members.entries.firstOrNull { (_, v) ->
-            (v as? JsonObject)?.get("device_id")?.jsonPrimitive?.contentOrNull == deviceId
-        } ?: return TvFirebaseHttpResult(200, partyErrorSnapshot("not_member").toString())
+        val memberEntry = findPartyMemberEntry(members, deviceId, callerUserId)
+            ?: return TvFirebaseHttpResult(200, partyErrorSnapshot("not_member").toString())
         val nowMs = currentServerNowMs()
         rtdbPatch("watch_party/$pid/members/${sanitizeSegment(memberEntry.key)}", buildJsonObject { put("last_seen", nowMs) })
         return TvFirebaseHttpResult(200, buildPartySnapshot(room, memberEntry.key, nowMs).toString())
     }
 
-    private suspend fun handleWatchPartyUpdate(params: JsonObject): TvFirebaseHttpResult {
+    private suspend fun handleWatchPartyUpdate(params: JsonObject, caller: CallerSession?): TvFirebaseHttpResult {
         val partyId = params["p_party_id"]?.jsonPrimitive?.contentOrNull.orEmpty()
         val deviceId = params["p_device_id"]?.jsonPrimitive?.contentOrNull.orEmpty()
+        val callerUserId = caller?.userId?.takeIf { it.isNotBlank() }
         val pid = sanitizeSegment(partyId)
         val room = rtdbGet("watch_party/$pid") as? JsonObject
             ?: return TvFirebaseHttpResult(200, partyErrorSnapshot("party_ended").toString())
         if (room["ended"]?.jsonPrimitive?.booleanOrNull == true) {
             return TvFirebaseHttpResult(200, partyErrorSnapshot("party_ended").toString())
         }
+        val members = (room["members"] as? JsonObject).orEmpty()
+        val callerEntry = findPartyMemberEntry(members, deviceId, callerUserId)
+            ?: return TvFirebaseHttpResult(200, partyErrorSnapshot("not_member").toString())
+        val partyObj = room["party"] as? JsonObject
+        val hostId = partyObj?.get("host_member_id")?.jsonPrimitive?.contentOrNull
+        val isHost = callerEntry.key == hostId
+        val hostOnly = partyObj?.get("host_only")?.jsonPrimitive?.booleanOrNull == true
         val nowMs = currentServerNowMs()
         val patchObj = buildJsonObject {
-            params["p_media"]?.takeIf { it !is JsonNull }?.let { put("media", it) }
-            params["p_playback"]?.takeIf { it !is JsonNull }?.let { put("playback", it) }
+            if (isHost) {
+                params["p_media"]?.takeIf { it !is JsonNull }?.let { put("media", it) }
+            }
+            if (!hostOnly || isHost) {
+                params["p_playback"]?.takeIf { it !is JsonNull }?.let { put("playback", it) }
+            }
             put("updated_at", nowMs)
         }
-        if (patchObj.isNotEmpty()) rtdbPatch("watch_party/$pid/party", patchObj)
+        if (patchObj.size > 1) rtdbPatch("watch_party/$pid/party", patchObj)
         val refreshed = rtdbGet("watch_party/$pid") as? JsonObject ?: room
-        val memberId = (refreshed["members"] as? JsonObject).orEmpty().entries.firstOrNull { (_, v) ->
-            (v as? JsonObject)?.get("device_id")?.jsonPrimitive?.contentOrNull == deviceId
-        }?.key
+        val memberId = findPartyMemberEntry((refreshed["members"] as? JsonObject).orEmpty(), deviceId, callerUserId)?.key
         return TvFirebaseHttpResult(200, buildPartySnapshot(refreshed, memberId, nowMs).toString())
     }
 
-    private suspend fun handleWatchPartyLeave(params: JsonObject): TvFirebaseHttpResult {
+    private suspend fun handleWatchPartyLeave(params: JsonObject, caller: CallerSession?): TvFirebaseHttpResult {
         val partyId = params["p_party_id"]?.jsonPrimitive?.contentOrNull.orEmpty()
         val deviceId = params["p_device_id"]?.jsonPrimitive?.contentOrNull.orEmpty()
+        val callerUserId = caller?.userId?.takeIf { it.isNotBlank() }
         val pid = sanitizeSegment(partyId)
         val room = rtdbGet("watch_party/$pid") as? JsonObject
             ?: return TvFirebaseHttpResult(200, buildJsonObject { put("ok", true) }.toString())
         val members = (room["members"] as? JsonObject).orEmpty()
-        val leavingId = members.entries.firstOrNull { (_, v) ->
-            (v as? JsonObject)?.get("device_id")?.jsonPrimitive?.contentOrNull == deviceId
-        }?.key
+        val leavingId = findPartyMemberEntry(members, deviceId, callerUserId)?.key
         if (leavingId != null) {
             rtdbDelete("watch_party/$pid/members/${sanitizeSegment(leavingId)}")
             val partyObj = room["party"] as? JsonObject
@@ -1362,60 +1418,88 @@ internal object TvFirebaseBackend {
                     rtdbPatch("watch_party/$pid/party", buildJsonObject { put("host_member_id", nextHost) })
                 } else {
                     rtdbPatch("watch_party/$pid", buildJsonObject { put("ended", true) })
+                    val code = partyObj["code"]?.jsonPrimitive?.contentOrNull
+                    if (!code.isNullOrBlank()) rtdbDelete("watch_party_codes/${sanitizeSegment(code)}")
                 }
             }
         }
         return TvFirebaseHttpResult(200, buildJsonObject { put("ok", true) }.toString())
     }
 
-    private suspend fun handleWatchPartyEnd(params: JsonObject): TvFirebaseHttpResult {
+    private suspend fun handleWatchPartyEnd(params: JsonObject, caller: CallerSession?): TvFirebaseHttpResult {
         val partyId = params["p_party_id"]?.jsonPrimitive?.contentOrNull.orEmpty()
+        val deviceId = params["p_device_id"]?.jsonPrimitive?.contentOrNull.orEmpty()
+        val callerUserId = caller?.userId?.takeIf { it.isNotBlank() }
         val pid = sanitizeSegment(partyId)
         val room = rtdbGet("watch_party/$pid") as? JsonObject
-        val code = (room?.get("party") as? JsonObject)?.get("code")?.jsonPrimitive?.contentOrNull
+            ?: return TvFirebaseHttpResult(200, buildJsonObject { put("ok", true) }.toString())
+        val partyObj = room["party"] as? JsonObject
+        val hostId = partyObj?.get("host_member_id")?.jsonPrimitive?.contentOrNull
+        val members = (room["members"] as? JsonObject).orEmpty()
+        val callerEntry = findPartyMemberEntry(members, deviceId, callerUserId)
+        if (callerEntry?.key != hostId) {
+            return TvFirebaseHttpResult(200, partyErrorSnapshot("not_host").toString())
+        }
+        val code = partyObj?.get("code")?.jsonPrimitive?.contentOrNull
         rtdbPatch("watch_party/$pid", buildJsonObject { put("ended", true); put("updated_at", currentServerNowMs()) })
         if (!code.isNullOrBlank()) rtdbDelete("watch_party_codes/${sanitizeSegment(code)}")
         return TvFirebaseHttpResult(200, buildJsonObject { put("ok", true) }.toString())
     }
 
-    private suspend fun handleWatchPartyHostOnly(params: JsonObject): TvFirebaseHttpResult {
+    private suspend fun handleWatchPartyHostOnly(params: JsonObject, caller: CallerSession?): TvFirebaseHttpResult {
         val partyId = params["p_party_id"]?.jsonPrimitive?.contentOrNull.orEmpty()
         val deviceId = params["p_device_id"]?.jsonPrimitive?.contentOrNull.orEmpty()
+        val callerUserId = caller?.userId?.takeIf { it.isNotBlank() }
         val hostOnly = params["p_host_only"]?.jsonPrimitive?.booleanOrNull ?: false
         val pid = sanitizeSegment(partyId)
+        val room = rtdbGet("watch_party/$pid") as? JsonObject
+            ?: return TvFirebaseHttpResult(200, partyErrorSnapshot("party_ended").toString())
+        val members = (room["members"] as? JsonObject).orEmpty()
+        val callerEntry = findPartyMemberEntry(members, deviceId, callerUserId)
+            ?: return TvFirebaseHttpResult(200, partyErrorSnapshot("not_member").toString())
+        val hostId = (room["party"] as? JsonObject)?.get("host_member_id")?.jsonPrimitive?.contentOrNull
+        if (callerEntry.key != hostId) {
+            return TvFirebaseHttpResult(200, partyErrorSnapshot("not_host").toString())
+        }
         rtdbPatch("watch_party/$pid/party", buildJsonObject { put("host_only", hostOnly); put("updated_at", currentServerNowMs()) })
         val refreshed = rtdbGet("watch_party/$pid") as? JsonObject ?: return TvFirebaseHttpResult(200, partyErrorSnapshot("party_ended").toString())
-        val memberId = (refreshed["members"] as? JsonObject).orEmpty().entries.firstOrNull { (_, v) ->
-            (v as? JsonObject)?.get("device_id")?.jsonPrimitive?.contentOrNull == deviceId
-        }?.key
-        return TvFirebaseHttpResult(200, buildPartySnapshot(refreshed, memberId, currentServerNowMs()).toString())
+        return TvFirebaseHttpResult(200, buildPartySnapshot(refreshed, callerEntry.key, currentServerNowMs()).toString())
     }
 
-    private suspend fun handleWatchPartyRemoveMember(params: JsonObject): TvFirebaseHttpResult {
+    private suspend fun handleWatchPartyRemoveMember(params: JsonObject, caller: CallerSession?): TvFirebaseHttpResult {
         val partyId = params["p_party_id"]?.jsonPrimitive?.contentOrNull.orEmpty()
         val deviceId = params["p_device_id"]?.jsonPrimitive?.contentOrNull.orEmpty()
+        val callerUserId = caller?.userId?.takeIf { it.isNotBlank() }
         val targetMemberId = params["p_member_id"]?.jsonPrimitive?.contentOrNull.orEmpty()
         val pid = sanitizeSegment(partyId)
-        if (targetMemberId.isNotBlank()) rtdbDelete("watch_party/$pid/members/${sanitizeSegment(targetMemberId)}")
+        val room = rtdbGet("watch_party/$pid") as? JsonObject
+            ?: return TvFirebaseHttpResult(200, partyErrorSnapshot("party_ended").toString())
+        val members = (room["members"] as? JsonObject).orEmpty()
+        val callerEntry = findPartyMemberEntry(members, deviceId, callerUserId)
+            ?: return TvFirebaseHttpResult(200, partyErrorSnapshot("not_member").toString())
+        val hostId = (room["party"] as? JsonObject)?.get("host_member_id")?.jsonPrimitive?.contentOrNull
+        if (callerEntry.key != hostId) {
+            return TvFirebaseHttpResult(200, partyErrorSnapshot("not_host").toString())
+        }
+        if (targetMemberId.isNotBlank() && targetMemberId != hostId) {
+            rtdbDelete("watch_party/$pid/members/${sanitizeSegment(targetMemberId)}")
+        }
         val refreshed = rtdbGet("watch_party/$pid") as? JsonObject ?: return TvFirebaseHttpResult(200, partyErrorSnapshot("party_ended").toString())
-        val memberId = (refreshed["members"] as? JsonObject).orEmpty().entries.firstOrNull { (_, v) ->
-            (v as? JsonObject)?.get("device_id")?.jsonPrimitive?.contentOrNull == deviceId
-        }?.key
-        return TvFirebaseHttpResult(200, buildPartySnapshot(refreshed, memberId, currentServerNowMs()).toString())
+        return TvFirebaseHttpResult(200, buildPartySnapshot(refreshed, callerEntry.key, currentServerNowMs()).toString())
     }
 
-    private suspend fun handleWatchPartySendMessage(params: JsonObject): TvFirebaseHttpResult {
+    private suspend fun handleWatchPartySendMessage(params: JsonObject, caller: CallerSession?): TvFirebaseHttpResult {
         val partyId = params["p_party_id"]?.jsonPrimitive?.contentOrNull.orEmpty()
         val deviceId = params["p_device_id"]?.jsonPrimitive?.contentOrNull.orEmpty()
+        val callerUserId = caller?.userId?.takeIf { it.isNotBlank() }
         val body = params["p_body"]?.jsonPrimitive?.contentOrNull.orEmpty()
         val clientId = params["p_client_id"]?.jsonPrimitive?.contentOrNull.orEmpty()
         val pid = sanitizeSegment(partyId)
         val room = rtdbGet("watch_party/$pid") as? JsonObject
             ?: return TvFirebaseHttpResult(200, buildJsonObject { put("error", "party_ended") }.toString())
         val members = (room["members"] as? JsonObject).orEmpty()
-        val memberEntry = members.entries.firstOrNull { (_, v) ->
-            (v as? JsonObject)?.get("device_id")?.jsonPrimitive?.contentOrNull == deviceId
-        } ?: return TvFirebaseHttpResult(200, buildJsonObject { put("error", "not_member") }.toString())
+        val memberEntry = findPartyMemberEntry(members, deviceId, callerUserId, allowCompanionDevice = true)
+            ?: return TvFirebaseHttpResult(200, buildJsonObject { put("error", "not_member") }.toString())
         val memberObj = memberEntry.value as? JsonObject ?: JsonObject(emptyMap())
         val nowMs = currentServerNowMs()
         val msgId = nowMs * 100L + random.nextInt(90) + 10
@@ -1439,17 +1523,16 @@ internal object TvFirebaseBackend {
         )
     }
 
-    private suspend fun handleWatchPartyListMessages(params: JsonObject): TvFirebaseHttpResult {
+    private suspend fun handleWatchPartyListMessages(params: JsonObject, caller: CallerSession?): TvFirebaseHttpResult {
         val partyId = params["p_party_id"]?.jsonPrimitive?.contentOrNull.orEmpty()
         val deviceId = params["p_device_id"]?.jsonPrimitive?.contentOrNull.orEmpty()
+        val callerUserId = caller?.userId?.takeIf { it.isNotBlank() }
         val after = params["p_after"]?.jsonPrimitive?.longOrNull ?: 0L
         val pid = sanitizeSegment(partyId)
         val room = rtdbGet("watch_party/$pid") as? JsonObject
             ?: return TvFirebaseHttpResult(200, buildJsonObject { put("messages", JsonArray(emptyList())) }.toString())
         val members = (room["members"] as? JsonObject).orEmpty()
-        val selfMemberId = members.entries.firstOrNull { (_, v) ->
-            (v as? JsonObject)?.get("device_id")?.jsonPrimitive?.contentOrNull == deviceId
-        }?.key
+        val selfMemberId = findPartyMemberEntry(members, deviceId, callerUserId, allowCompanionDevice = true)?.key
         val messagesMap = (room["messages"] as? JsonObject).orEmpty()
         val items = messagesMap.values
             .mapNotNull { it as? JsonObject }
@@ -1462,14 +1545,24 @@ internal object TvFirebaseBackend {
         return TvFirebaseHttpResult(200, buildJsonObject { put("messages", JsonArray(items)) }.toString())
     }
 
-    private fun buildMemberObject(memberId: String, params: JsonObject, nowMs: Long): JsonObject =
+    private fun buildMemberObject(
+        memberId: String,
+        params: JsonObject,
+        nowMs: Long,
+        userId: String,
+        existingPresence: JsonElement? = null
+    ): JsonObject =
         buildJsonObject {
             put("id", memberId)
+            put("user_id", userId)
             put("device_id", params["p_device_id"]?.jsonPrimitive?.contentOrNull.orEmpty())
             put("display_name", params["p_display_name"]?.jsonPrimitive?.contentOrNull ?: "User")
             put("avatar_url", params["p_avatar_url"] ?: JsonNull)
             put("avatar_color", params["p_avatar_color"] ?: JsonNull)
             params["p_profile_index"]?.let { put("profile_index", it) }
+            if (existingPresence != null && existingPresence !is JsonNull) {
+                put("presence", existingPresence)
+            }
             put("last_seen", nowMs)
         }
 

@@ -479,6 +479,30 @@ async function resolveEffectiveOwnerId(userId) {
   return typeof owner === "string" && owner.trim() ? owner.trim() : userId;
 }
 
+function findPartyMemberEntry(membersMap, devId, callerUserId, allowCompanionDevice = false) {
+  const devSeg = devId ? sanitizeSegment(devId) : "";
+  return (
+    Object.entries(membersMap || {}).find(([, m]) => {
+      if (!m) return false;
+      const memberUserId = m.user_id ? String(m.user_id) : "";
+      const userMatches = !callerUserId || !memberUserId || memberUserId === callerUserId;
+      if (!userMatches) return false;
+      if (devId && m.device_id === devId) return true;
+      if (
+        allowCompanionDevice &&
+        devSeg &&
+        callerUserId &&
+        memberUserId === callerUserId &&
+        m.companion_devices &&
+        m.companion_devices[devSeg] === true
+      ) {
+        return true;
+      }
+      return false;
+    }) || null
+  );
+}
+
 async function handleRpc(fn, params, caller) {
   const userId = caller?.userId || "";
   const email = caller?.email || "";
@@ -490,11 +514,13 @@ async function handleRpc(fn, params, caller) {
     case "watch_party_clock":
       return makeResponse(200, nowMs);
     case "watch_party_create": {
+      if (!userId) return makeResponse(200, { error: "unauthorized" });
       const partyId = generateUuidV4();
       const code = generatePartyCode();
       const memberId = `m_${generateRandomHex(8)}`;
       const member = {
         id: memberId,
+        user_id: userId,
         device_id: String(params.p_device_id || ""),
         display_name: String(params.p_display_name || "User"),
         avatar_url: params.p_avatar_url ?? null,
@@ -507,6 +533,7 @@ async function handleRpc(fn, params, caller) {
           id: partyId,
           code,
           host_member_id: memberId,
+          host_user_id: userId,
           host_only: false,
           max_members: 10,
           media: params.p_media ?? null,
@@ -522,6 +549,7 @@ async function handleRpc(fn, params, caller) {
       return makeResponse(200, buildPartySnapshot(room, memberId, nowMs));
     }
     case "watch_party_join": {
+      if (!userId) return makeResponse(200, { error: "unauthorized" });
       const rawCode = String(params.p_code || "")
         .toUpperCase()
         .replace(/[^A-Z0-9]/g, "");
@@ -532,17 +560,22 @@ async function handleRpc(fn, params, caller) {
       if (!room) return makeResponse(200, { error: "party_not_found" });
       if (room.ended) return makeResponse(200, { error: "party_ended" });
       const devId = String(params.p_device_id || "");
-      const existingEntry = Object.entries(room.members || {}).find(
-        ([, m]) => m?.device_id === devId
-      );
+      const existingMembers = room.members || {};
+      const existingEntry = findPartyMemberEntry(existingMembers, devId, userId);
+      const maxMembers = Number(room.party?.max_members || 10);
+      if (!existingEntry && Object.keys(existingMembers).length >= maxMembers) {
+        return makeResponse(200, { error: "party_full" });
+      }
       const memberId = existingEntry ? existingEntry[0] : `m_${generateRandomHex(8)}`;
       const member = {
         id: memberId,
+        user_id: userId,
         device_id: devId,
         display_name: String(params.p_display_name || "User"),
         avatar_url: params.p_avatar_url ?? null,
         avatar_color: params.p_avatar_color ?? null,
         ...(params.p_profile_index != null ? { profile_index: params.p_profile_index } : {}),
+        ...(existingEntry?.[1]?.presence ? { presence: existingEntry[1].presence } : {}),
         last_seen: nowMs
       };
       await rtdbPut(`watch_party/${pid}/members/${sanitizeSegment(memberId)}`, member);
@@ -550,19 +583,25 @@ async function handleRpc(fn, params, caller) {
       return makeResponse(200, buildPartySnapshot(refreshed, memberId, nowMs));
     }
     case "watch_party_link_profile": {
+      if (!userId) return makeResponse(200, { error: "party_not_found" });
       const targetMemberId = params.p_member_id || null;
       const devId = String(params.p_device_id || "");
       const profileIndex = Number(params.p_profile_index || 1);
       const all = (await rtdbGet("watch_party")) || {};
-      for (const room of Object.values(all)) {
+      for (const [partyId, room] of Object.entries(all)) {
         if (!room || room.ended) continue;
-        const matched = Object.entries(room.members || {}).find(
-          ([id, m]) =>
-            (targetMemberId && id === targetMemberId) ||
-            Number(m?.profile_index) === profileIndex ||
-            (devId && m?.device_id === devId)
-        );
+        const matched = Object.entries(room.members || {}).find(([id, m]) => {
+          if (!m || String(m.user_id || "") !== userId) return false;
+          if (targetMemberId) return id === targetMemberId;
+          return Number(m.profile_index) === profileIndex && (!devId || m.device_id !== devId);
+        });
         if (matched) {
+          if (devId) {
+            await rtdbPut(
+              `watch_party/${sanitizeSegment(partyId)}/members/${sanitizeSegment(matched[0])}/companion_devices/${sanitizeSegment(devId)}`,
+              true
+            ).catch(() => {});
+          }
           return makeResponse(200, buildPartySnapshot(room, matched[0], nowMs));
         }
       }
@@ -591,7 +630,7 @@ async function handleRpc(fn, params, caller) {
       const devId = String(params.p_device_id || "");
       const room = await rtdbGet(`watch_party/${pid}`);
       if (!room || room.ended) return makeResponse(200, { error: "party_ended" });
-      const entry = Object.entries(room.members || {}).find(([, m]) => m?.device_id === devId);
+      const entry = findPartyMemberEntry(room.members, devId, userId);
       if (!entry) return makeResponse(200, { error: "not_member" });
       await rtdbPatch(`watch_party/${pid}/members/${sanitizeSegment(entry[0])}`, {
         last_seen: nowMs
@@ -603,13 +642,17 @@ async function handleRpc(fn, params, caller) {
       const devId = String(params.p_device_id || "");
       const room = await rtdbGet(`watch_party/${pid}`);
       if (!room || room.ended) return makeResponse(200, { error: "party_ended" });
+      const callerEntry = findPartyMemberEntry(room.members, devId, userId);
+      if (!callerEntry) return makeResponse(200, { error: "not_member" });
+      const isHost = callerEntry[0] === room.party?.host_member_id;
+      const hostOnly = Boolean(room.party?.host_only);
       const patch = { updated_at: nowMs };
-      if (params.p_media !== undefined && params.p_media !== null) patch.media = params.p_media;
-      if (params.p_playback !== undefined && params.p_playback !== null)
+      if (isHost && params.p_media !== undefined && params.p_media !== null) patch.media = params.p_media;
+      if ((!hostOnly || isHost) && params.p_playback !== undefined && params.p_playback !== null)
         patch.playback = params.p_playback;
       await rtdbPatch(`watch_party/${pid}/party`, patch);
       const refreshed = (await rtdbGet(`watch_party/${pid}`)) || room;
-      const entry = Object.entries(refreshed.members || {}).find(([, m]) => m?.device_id === devId);
+      const entry = findPartyMemberEntry(refreshed.members, devId, userId);
       return makeResponse(200, buildPartySnapshot(refreshed, entry?.[0] || null, nowMs));
     }
     case "watch_party_leave": {
@@ -618,7 +661,7 @@ async function handleRpc(fn, params, caller) {
       const room = await rtdbGet(`watch_party/${pid}`);
       if (!room) return makeResponse(200, { ok: true });
       const members = room.members || {};
-      const entry = Object.entries(members).find(([, m]) => m?.device_id === devId);
+      const entry = findPartyMemberEntry(members, devId, userId);
       if (entry) {
         const leavingId = entry[0];
         await rtdbDelete(`watch_party/${pid}/members/${sanitizeSegment(leavingId)}`);
@@ -628,6 +671,9 @@ async function handleRpc(fn, params, caller) {
             await rtdbPatch(`watch_party/${pid}/party`, { host_member_id: nextHost });
           } else {
             await rtdbPatch(`watch_party/${pid}`, { ended: true });
+            if (room.party?.code) {
+              await rtdbDelete(`watch_party_codes/${sanitizeSegment(room.party.code)}`);
+            }
           }
         }
       }
@@ -635,7 +681,13 @@ async function handleRpc(fn, params, caller) {
     }
     case "watch_party_end": {
       const pid = sanitizeSegment(params.p_party_id || "");
+      const devId = String(params.p_device_id || "");
       const room = await rtdbGet(`watch_party/${pid}`);
+      if (!room) return makeResponse(200, { ok: true });
+      const callerEntry = findPartyMemberEntry(room.members, devId, userId);
+      if (callerEntry?.[0] !== room.party?.host_member_id) {
+        return makeResponse(200, { error: "not_host" });
+      }
       await rtdbPatch(`watch_party/${pid}`, { ended: true, updated_at: nowMs });
       if (room?.party?.code) {
         await rtdbDelete(`watch_party_codes/${sanitizeSegment(room.party.code)}`);
@@ -645,32 +697,44 @@ async function handleRpc(fn, params, caller) {
     case "watch_party_set_host_only": {
       const pid = sanitizeSegment(params.p_party_id || "");
       const devId = String(params.p_device_id || "");
+      const room = await rtdbGet(`watch_party/${pid}`);
+      if (!room || room.ended) return makeResponse(200, { error: "party_ended" });
+      const callerEntry = findPartyMemberEntry(room.members, devId, userId);
+      if (!callerEntry) return makeResponse(200, { error: "not_member" });
+      if (callerEntry[0] !== room.party?.host_member_id) {
+        return makeResponse(200, { error: "not_host" });
+      }
       await rtdbPatch(`watch_party/${pid}/party`, {
         host_only: Boolean(params.p_host_only),
         updated_at: nowMs
       });
       const refreshed = await rtdbGet(`watch_party/${pid}`);
       if (!refreshed) return makeResponse(200, { error: "party_ended" });
-      const entry = Object.entries(refreshed.members || {}).find(([, m]) => m?.device_id === devId);
-      return makeResponse(200, buildPartySnapshot(refreshed, entry?.[0] || null, nowMs));
+      return makeResponse(200, buildPartySnapshot(refreshed, callerEntry[0], nowMs));
     }
     case "watch_party_remove_member": {
       const pid = sanitizeSegment(params.p_party_id || "");
       const devId = String(params.p_device_id || "");
-      if (params.p_member_id) {
+      const room = await rtdbGet(`watch_party/${pid}`);
+      if (!room || room.ended) return makeResponse(200, { error: "party_ended" });
+      const callerEntry = findPartyMemberEntry(room.members, devId, userId);
+      if (!callerEntry) return makeResponse(200, { error: "not_member" });
+      if (callerEntry[0] !== room.party?.host_member_id) {
+        return makeResponse(200, { error: "not_host" });
+      }
+      if (params.p_member_id && params.p_member_id !== room.party?.host_member_id) {
         await rtdbDelete(`watch_party/${pid}/members/${sanitizeSegment(params.p_member_id)}`);
       }
       const refreshed = await rtdbGet(`watch_party/${pid}`);
       if (!refreshed) return makeResponse(200, { error: "party_ended" });
-      const entry = Object.entries(refreshed.members || {}).find(([, m]) => m?.device_id === devId);
-      return makeResponse(200, buildPartySnapshot(refreshed, entry?.[0] || null, nowMs));
+      return makeResponse(200, buildPartySnapshot(refreshed, callerEntry[0], nowMs));
     }
     case "watch_party_send_message": {
       const pid = sanitizeSegment(params.p_party_id || "");
       const devId = String(params.p_device_id || "");
       const room = await rtdbGet(`watch_party/${pid}`);
       if (!room || room.ended) return makeResponse(200, { error: "party_ended" });
-      const entry = Object.entries(room.members || {}).find(([, m]) => m?.device_id === devId);
+      const entry = findPartyMemberEntry(room.members, devId, userId, true);
       if (!entry) return makeResponse(200, { error: "not_member" });
       const msgId = nowMs * 100 + Math.floor(Math.random() * 90) + 10;
       const msg = {
@@ -693,7 +757,7 @@ async function handleRpc(fn, params, caller) {
       const after = Number(params.p_after || 0);
       const room = await rtdbGet(`watch_party/${pid}`);
       if (!room) return makeResponse(200, { messages: [] });
-      const selfEntry = Object.entries(room.members || {}).find(([, m]) => m?.device_id === devId);
+      const selfEntry = findPartyMemberEntry(room.members, devId, userId, true);
       const selfId = selfEntry?.[0] || null;
       const messages = Object.values(room.messages || {})
         .filter((m) => m && Number(m.id || 0) > after)
