@@ -33,6 +33,12 @@ internal data class FirebaseHttpResult(
 internal object FirebaseRtdbBackend {
     const val BASE_URL = "https://movieauth-46600-default-rtdb.firebaseio.com"
     const val NAMESPACE = "ayushflix_v3"
+    const val FIREBASE_PROJECT_ID = "movieauth-46600"
+    const val FIREBASE_WEB_API_KEY = "AIzaSyC3_PQOTM1nKWBSwGeUclofBKIVYfx2E6A"
+    private const val FIRESTORE_KV_BASE = "https://firestore.googleapis.com/v1/projects/$FIREBASE_PROJECT_ID/databases/(default)/documents/ayushflix_kv"
+    private const val FIRESTORE_DOCS_BASE = "https://firestore.googleapis.com/v1/projects/$FIREBASE_PROJECT_ID/databases/(default)/documents"
+    private const val IDENTITY_TOOLKIT_BASE = "https://identitytoolkit.googleapis.com/v1"
+    private const val SECURE_TOKEN_BASE = "https://securetoken.googleapis.com/v1"
     const val KOFI_URL = "https://ko-fi.com/jaatayushh"
     const val RELEASE_URL = "https://github.com/jaatayushh/ayushflix/releases/latest"
     const val DEVICE_LINK_URL = "https://jaatayushh.github.io/ayushflix/link"
@@ -55,72 +61,305 @@ internal object FirebaseRtdbBackend {
 
     fun currentServerNowMs(): Long = GMTDate().timestamp
 
-    private fun rtdbUrl(path: String): String {
-        val clean = path.trim('/').let { if (it.isEmpty()) NAMESPACE else "$NAMESPACE/$it" }
-        return "$BASE_URL/$clean.json"
+    private val leafOnlyRoots = setOf(
+        "tv_logins",
+        "tv_login_user_codes",
+        "sync_codes",
+        "supporters",
+        "watch_party_codes",
+        "legacy_accounts",
+        "legacy_sessions",
+        "uid_map",
+    )
+
+    private fun cleanKvPath(path: String): String = path.trim('/')
+
+    private fun kvDocId(path: String): String = cleanKvPath(path).replace('/', '~')
+
+    private fun urlEncodePart(raw: String): String {
+        val hex = "0123456789ABCDEF"
+        val out = StringBuilder()
+        for (b in raw.encodeToByteArray()) {
+            val ch = b.toInt() and 0xFF
+            val isUnreserved = (ch in 0x41..0x5A) || (ch in 0x61..0x7A) || (ch in 0x30..0x39) ||
+                ch == '-'.code || ch == '_'.code || ch == '.'.code || ch == '~'.code
+            if (isUnreserved) {
+                out.append(ch.toChar())
+            } else {
+                out.append('%').append(hex[(ch ushr 4) and 0xF]).append(hex[ch and 0xF])
+            }
+        }
+        return out.toString()
     }
 
-    private suspend fun rtdbGet(path: String): JsonElement? {
+    private fun makeKvFields(path: String, data: JsonElement): JsonObject {
+        val clean = cleanKvPath(path)
+        val parts = clean.split('/').filter { it.isNotEmpty() }
+        val root = parts.firstOrNull().orEmpty()
+        val scope = if (parts.size >= 2) "${parts[0]}/${parts[1]}" else clean
+        return buildJsonObject {
+            put("fields", buildJsonObject {
+                put("path", buildJsonObject { put("stringValue", clean) })
+                put("root", buildJsonObject { put("stringValue", root) })
+                put("scope", buildJsonObject { put("stringValue", scope) })
+                put("valueJson", buildJsonObject { put("stringValue", data.toString()) })
+                put("updatedAt", buildJsonObject { put("integerValue", currentServerNowMs().toString()) })
+            })
+        }
+    }
+
+    private suspend fun firestoreGetDoc(path: String): JsonElement? {
+        val clean = cleanKvPath(path)
+        if (clean.isEmpty()) return null
         val res = httpRequestRaw(
             method = "GET",
-            url = rtdbUrl(path),
+            url = "$FIRESTORE_KV_BASE/${urlEncodePart(kvDocId(clean))}?key=$FIREBASE_WEB_API_KEY",
             headers = mapOf("Accept" to "application/json"),
             body = "",
         )
+        if (res.status == 404) return null
         if (res.status !in 200..299) {
-            throw IllegalStateException("Firebase RTDB GET $path failed (${res.status})")
+            throw IllegalStateException("Firestore GET $clean failed (${res.status})")
         }
-        val trimmed = res.body.trim()
-        if (trimmed.isEmpty() || trimmed == "null") return null
-        return runCatching { json.parseToJsonElement(trimmed) }.getOrNull()
+        val doc = runCatching { json.parseToJsonElement(res.body.trim()) as? JsonObject }.getOrNull() ?: return null
+        val fields = doc["fields"] as? JsonObject ?: return null
+        val raw = (fields["valueJson"] as? JsonObject)?.get("stringValue")?.jsonPrimitive?.contentOrNull ?: return null
+        return runCatching { json.parseToJsonElement(raw) }.getOrNull()
     }
 
-    private suspend fun rtdbPut(path: String, data: JsonElement): JsonElement? {
-        val res = httpRequestRaw(
-            method = "PUT",
-            url = rtdbUrl(path),
-            headers = mapOf(
-                "Accept" to "application/json",
-                "Content-Type" to "application/json",
-            ),
-            body = data.toString(),
-        )
-        if (res.status !in 200..299) {
-            throw IllegalStateException("Firebase RTDB PUT $path failed (${res.status})")
-        }
-        val trimmed = res.body.trim()
-        if (trimmed.isEmpty() || trimmed == "null") return null
-        return runCatching { json.parseToJsonElement(trimmed) }.getOrNull()
-    }
-
-    private suspend fun rtdbPatch(path: String, data: JsonObject): JsonElement? {
+    private suspend fun firestoreWriteDoc(path: String, data: JsonElement): JsonElement {
+        val clean = cleanKvPath(path)
         val res = httpRequestRaw(
             method = "PATCH",
-            url = rtdbUrl(path),
+            url = "$FIRESTORE_KV_BASE/${urlEncodePart(kvDocId(clean))}?key=$FIREBASE_WEB_API_KEY",
             headers = mapOf(
                 "Accept" to "application/json",
                 "Content-Type" to "application/json",
             ),
-            body = data.toString(),
+            body = makeKvFields(clean, data).toString(),
         )
         if (res.status !in 200..299) {
-            throw IllegalStateException("Firebase RTDB PATCH $path failed (${res.status})")
+            throw IllegalStateException("Firestore PUT $clean failed (${res.status})")
         }
-        val trimmed = res.body.trim()
-        if (trimmed.isEmpty() || trimmed == "null") return null
-        return runCatching { json.parseToJsonElement(trimmed) }.getOrNull()
+        return data
     }
 
-    private suspend fun rtdbDelete(path: String) {
+    private suspend fun firestoreDeleteDoc(path: String) {
+        val clean = cleanKvPath(path)
+        if (clean.isEmpty()) return
         val res = httpRequestRaw(
             method = "DELETE",
-            url = rtdbUrl(path),
+            url = "$FIRESTORE_KV_BASE/${urlEncodePart(kvDocId(clean))}?key=$FIREBASE_WEB_API_KEY",
             headers = mapOf("Accept" to "application/json"),
             body = "",
         )
         if (res.status !in 200..299 && res.status != 404) {
-            throw IllegalStateException("Firebase RTDB DELETE $path failed (${res.status})")
+            throw IllegalStateException("Firestore DELETE $clean failed (${res.status})")
         }
+    }
+
+    private suspend fun firestoreQueryField(fieldName: String, fieldValue: String): List<Pair<String, JsonElement>> {
+        val queryBody = buildJsonObject {
+            put("structuredQuery", buildJsonObject {
+                put("from", buildJsonArray {
+                    add(buildJsonObject { put("collectionId", "ayushflix_kv") })
+                })
+                put("where", buildJsonObject {
+                    put("fieldFilter", buildJsonObject {
+                        put("field", buildJsonObject { put("fieldPath", fieldName) })
+                        put("op", "EQUAL")
+                        put("value", buildJsonObject { put("stringValue", fieldValue) })
+                    })
+                })
+            })
+        }
+        val res = httpRequestRaw(
+            method = "POST",
+            url = "$FIRESTORE_DOCS_BASE:runQuery?key=$FIREBASE_WEB_API_KEY",
+            headers = mapOf(
+                "Accept" to "application/json",
+                "Content-Type" to "application/json",
+            ),
+            body = queryBody.toString(),
+        )
+        if (res.status !in 200..299) {
+            throw IllegalStateException("Firestore query $fieldName=$fieldValue failed (${res.status})")
+        }
+        val rows = runCatching { json.parseToJsonElement(res.body.trim()) as? JsonArray }.getOrNull() ?: return emptyList()
+        val out = ArrayList<Pair<String, JsonElement>>(rows.size)
+        for (row in rows) {
+            val doc = (row as? JsonObject)?.get("document") as? JsonObject ?: continue
+            val fields = doc["fields"] as? JsonObject ?: continue
+            val p = (fields["path"] as? JsonObject)?.get("stringValue")?.jsonPrimitive?.contentOrNull ?: continue
+            val raw = (fields["valueJson"] as? JsonObject)?.get("stringValue")?.jsonPrimitive?.contentOrNull ?: continue
+            val parsed = runCatching { json.parseToJsonElement(raw) }.getOrNull() ?: continue
+            out.add(p to parsed)
+        }
+        return out
+    }
+
+    private fun mergeJsonIntoMap(target: MutableMap<String, JsonElement>, segs: List<String>, idx: Int, value: JsonElement) {
+        val key = segs[idx]
+        if (idx == segs.lastIndex) {
+            if (key == "__meta" && value is JsonObject) {
+                value.forEach { (k, v) -> target[k] = v }
+            } else {
+                val existing = target[key]
+                if (existing is JsonObject && value is JsonObject) {
+                    val merged = existing.toMutableMap()
+                    value.forEach { (k, v) -> merged[k] = v }
+                    target[key] = JsonObject(merged)
+                } else {
+                    target[key] = value
+                }
+            }
+            return
+        }
+        val childMap = (target[key] as? JsonObject)?.toMutableMap() ?: LinkedHashMap()
+        mergeJsonIntoMap(childMap, segs, idx + 1, value)
+        target[key] = JsonObject(childMap)
+    }
+
+    private suspend fun rtdbGet(path: String): JsonElement? {
+        val clean = cleanKvPath(path)
+        if (clean.isEmpty()) return null
+        val parts = clean.split('/').filter { it.isNotEmpty() }
+        val isParentNode = (parts[0] == "watch_party" && parts.size == 2) || (parts[0] == "users" && parts.size == 2)
+        if (!isParentNode) {
+            val direct = firestoreGetDoc(clean)
+            if (direct != null) return direct
+            if (parts.size >= 2 && leafOnlyRoots.contains(parts[0])) return null
+            if (parts[0] == "users" && parts.size >= 4 && parts[2] != "profiles") return null
+            if (parts[0] == "users" && parts.size >= 5) return null
+        }
+
+        val field = if (parts.size == 1) "root" else "scope"
+        val valStr = if (parts.size == 1) parts[0] else "${parts[0]}/${parts[1]}"
+        val rows = firestoreQueryField(field, valStr)
+            .filter { (p, _) -> p == clean || p.startsWith("$clean/") }
+            .sortedBy { (p, _) -> p.count { ch -> ch == '/' } }
+        if (rows.isEmpty()) return null
+        if (rows.size == 1 && rows[0].first == clean) return rows[0].second
+
+        val rootMap = LinkedHashMap<String, JsonElement>()
+        for ((p, v) in rows) {
+            val rel = if (p == clean) "" else p.removePrefix("$clean/")
+            if (rel.isEmpty() || rel == "__meta") {
+                if (v is JsonObject) v.forEach { (k, item) -> rootMap[k] = item }
+                continue
+            }
+            val segs = rel.split('/').filter { it.isNotEmpty() }
+            if (segs.isNotEmpty()) mergeJsonIntoMap(rootMap, segs, 0, v)
+        }
+        return JsonObject(rootMap)
+    }
+
+    private suspend fun rtdbPut(path: String, data: JsonElement): JsonElement? {
+        val clean = cleanKvPath(path)
+        val parts = clean.split('/').filter { it.isNotEmpty() }
+        if (parts.getOrNull(0) == "watch_party" && parts.size == 2 && data is JsonObject) {
+            val meta = LinkedHashMap<String, JsonElement>()
+            for ((k, v) in data) {
+                when {
+                    k == "party" -> firestoreWriteDoc("$clean/party", v)
+                    k == "members" && v is JsonObject -> v.forEach { (mid, m) -> firestoreWriteDoc("$clean/members/$mid", m) }
+                    k == "messages" && v is JsonObject -> v.forEach { (msgid, m) -> firestoreWriteDoc("$clean/messages/$msgid", m) }
+                    else -> meta[k] = v
+                }
+            }
+            if (meta.isNotEmpty()) firestoreWriteDoc("$clean/__meta", JsonObject(meta))
+            return data
+        }
+        return firestoreWriteDoc(clean, data)
+    }
+
+    private suspend fun rtdbPatch(path: String, data: JsonObject): JsonElement? {
+        val clean = cleanKvPath(path)
+        val parts = clean.split('/').filter { it.isNotEmpty() }
+        if (parts.getOrNull(0) == "watch_party" && parts.size == 2) {
+            val existingMeta = (firestoreGetDoc("$clean/__meta") as? JsonObject)?.toMutableMap() ?: LinkedHashMap()
+            var wroteMeta = false
+            for ((k, v) in data) {
+                if (k == "party" && v is JsonObject) {
+                    rtdbPatch("$clean/party", v)
+                } else {
+                    existingMeta[k] = v
+                    wroteMeta = true
+                }
+            }
+            if (wroteMeta) firestoreWriteDoc("$clean/__meta", JsonObject(existingMeta))
+            return data
+        }
+        val existing = firestoreGetDoc(clean) as? JsonObject
+        val merged = if (existing != null) {
+            val map = existing.toMutableMap()
+            data.forEach { (k, v) -> map[k] = v }
+            JsonObject(map)
+        } else {
+            data
+        }
+        return firestoreWriteDoc(clean, merged)
+    }
+
+    private suspend fun rtdbDelete(path: String) {
+        val clean = cleanKvPath(path)
+        if (clean.isEmpty()) return
+        val parts = clean.split('/').filter { it.isNotEmpty() }
+        firestoreDeleteDoc(clean)
+        val mightHaveChildren = parts.size == 1 ||
+            (parts[0] == "users" && parts.size == 2) ||
+            (parts[0] == "watch_party" && (parts.size == 2 || (parts.size == 4 && parts[2] == "members")))
+        if (!mightHaveChildren) return
+        val field = if (parts.size == 1) "root" else "scope"
+        val valStr = if (parts.size == 1) parts[0] else "${parts[0]}/${parts[1]}"
+        val rows = runCatching { firestoreQueryField(field, valStr) }.getOrNull().orEmpty()
+        for ((p, _) in rows) {
+            if (p == clean || p.startsWith("$clean/")) {
+                runCatching { firestoreDeleteDoc(p) }
+            }
+        }
+    }
+
+    private suspend fun firebaseAuthCall(endpoint: String, body: JsonObject): Pair<Boolean, JsonObject> {
+        val res = httpRequestRaw(
+            method = "POST",
+            url = "$IDENTITY_TOOLKIT_BASE/$endpoint?key=$FIREBASE_WEB_API_KEY",
+            headers = mapOf(
+                "Accept" to "application/json",
+                "Content-Type" to "application/json",
+            ),
+            body = body.toString(),
+        )
+        val parsed = runCatching { json.parseToJsonElement(res.body.trim()) as? JsonObject }.getOrNull() ?: JsonObject(emptyMap())
+        return (res.status in 200..299) to parsed
+    }
+
+    private suspend fun firebaseTokenRefresh(refreshToken: String): Pair<Boolean, JsonObject> {
+        val res = httpRequestRaw(
+            method = "POST",
+            url = "$SECURE_TOKEN_BASE/token?key=$FIREBASE_WEB_API_KEY",
+            headers = mapOf(
+                "Accept" to "application/json",
+                "Content-Type" to "application/x-www-form-urlencoded",
+            ),
+            body = "grant_type=refresh_token&refresh_token=${urlEncodePart(refreshToken)}",
+        )
+        val parsed = runCatching { json.parseToJsonElement(res.body.trim()) as? JsonObject }.getOrNull() ?: JsonObject(emptyMap())
+        return (res.status in 200..299) to parsed
+    }
+
+    private fun extractFirebaseErrorMessage(data: JsonObject): String =
+        ((data["error"] as? JsonObject)?.get("message")?.jsonPrimitive?.contentOrNull).orEmpty()
+
+    private fun mapFirebaseAuthError(fbMessage: String, fallbackMsg: String): Triple<Int, String, String> = when {
+        fbMessage.contains("EMAIL_EXISTS") -> Triple(422, "user_already_exists", "User already registered with this email.")
+        fbMessage.contains("WEAK_PASSWORD") -> Triple(400, "weak_password", "Password must be at least 6 characters.")
+        fbMessage.contains("INVALID_EMAIL") -> Triple(400, "validation_failed", "Please enter a valid email address.")
+        fbMessage.contains("INVALID_LOGIN_CREDENTIALS") || fbMessage.contains("INVALID_PASSWORD") || fbMessage.contains("EMAIL_NOT_FOUND") ->
+            Triple(400, "invalid_grant", "Invalid login credentials")
+        fbMessage.contains("USER_DISABLED") -> Triple(403, "user_banned", "This account has been disabled.")
+        fbMessage.contains("TOO_MANY_ATTEMPTS") -> Triple(429, "over_request_rate_limit", "Too many attempts. Please try again shortly.")
+        else -> Triple(400, "invalid_grant", fallbackMsg.ifBlank { fbMessage.ifBlank { "Authentication failed." } })
     }
 
     suspend fun isSupporterSuppressed(identifiers: Collection<String>): Boolean {
@@ -224,11 +463,6 @@ internal object FirebaseRtdbBackend {
         }
         val token = sessionToken ?: generateRandomHex(24)
         val approvedAtMs = currentServerNowMs()
-        rtdbPut("sessions/${sanitizeSegment(token)}", buildJsonObject {
-            put("userId", userId)
-            put("email", email.orEmpty())
-            put("createdAt", approvedAtMs)
-        })
         val approvalPatch = buildJsonObject {
             put("status", "approved")
             put("userId", userId)
@@ -260,7 +494,7 @@ internal object FirebaseRtdbBackend {
         when {
             path.endsWith("/auth/v1/signup") -> handleSignup(bodyObj)
             path.endsWith("/auth/v1/token") -> handleToken(queryParams["grant_type"].orEmpty(), bodyObj, authSession)
-            path.endsWith("/auth/v1/user") -> handleGetOrUpdateUser(method, bodyObj, authSession)
+            path.endsWith("/auth/v1/user") -> handleGetOrUpdateUser(method, headers, bodyObj, authSession)
             path.endsWith("/auth/v1/logout") -> FirebaseHttpResult(204, "")
             path.endsWith("/functions/v1/delete-account") -> handleDeleteAccount(authSession)
             path.endsWith("/functions/v1/tv-logins-exchange") -> handleTvLoginExchange(bodyObj)
@@ -290,28 +524,27 @@ internal object FirebaseRtdbBackend {
             return FirebaseHttpResult(400, authError("Password must be at least 6 characters.", "weak_password"))
         }
         val emailKey = sha256Hex(email)
-        val existing = rtdbGet("accounts/$emailKey") as? JsonObject
-        if (existing != null) {
+        val legacy = rtdbGet("legacy_accounts/$emailKey") as? JsonObject
+        if (legacy != null) {
             return FirebaseHttpResult(422, authError("User already registered with this email.", "user_already_exists"))
         }
-        val userId = generateUuidV4()
-        val salt = generateRandomHex(16)
-        val passwordHash = sha256Hex("$salt:$password")
-        val nowMs = currentServerNowMs()
-        val refreshToken = generateRandomHex(24)
-
-        val accountObj = buildJsonObject {
-            put("userId", userId)
+        val (ok, fbData) = firebaseAuthCall("accounts:signUp", buildJsonObject {
             put("email", email)
-            put("passwordSalt", salt)
-            put("passwordHash", passwordHash)
-            put("sessionToken", refreshToken)
-            put("createdAt", nowMs)
-            put("updatedAt", nowMs)
+            put("password", password)
+            put("returnSecureToken", true)
+        })
+        if (!ok) {
+            val (status, code, msg) = mapFirebaseAuthError(extractFirebaseErrorMessage(fbData), "Registration failed.")
+            return FirebaseHttpResult(status, authError(msg, code))
         }
-        rtdbPut("accounts/$emailKey", accountObj)
-        rtdbPut("sessions/$refreshToken", buildJsonObject {
-            put("userId", userId)
+        val userId = fbData["localId"]?.jsonPrimitive?.contentOrNull.orEmpty()
+        val idToken = fbData["idToken"]?.jsonPrimitive?.contentOrNull.orEmpty()
+        val refreshToken = fbData["refreshToken"]?.jsonPrimitive?.contentOrNull.orEmpty()
+        val expiresIn = fbData["expiresIn"]?.jsonPrimitive?.contentOrNull?.toLongOrNull() ?: 3600L
+        val nowMs = currentServerNowMs()
+
+        rtdbPut("uid_map/${sanitizeSegment(userId)}", buildJsonObject {
+            put("ownerId", userId)
             put("email", email)
             put("createdAt", nowMs)
         })
@@ -320,7 +553,7 @@ internal object FirebaseRtdbBackend {
         })
 
         setActiveSessionHint(userId, email)
-        FirebaseHttpResult(200, buildSessionResponse(userId, email, refreshToken, nowMs).toString())
+        FirebaseHttpResult(200, buildSessionResponse(userId, email, refreshToken, nowMs, idToken, expiresIn).toString())
     }
 
     private suspend fun handleToken(
@@ -335,41 +568,96 @@ internal object FirebaseRtdbBackend {
                 FirebaseHttpResult(400, authError("Email and password are required.", "invalid_grant"))
             } else {
                 val emailKey = sha256Hex(email)
-                val account = rtdbGet("accounts/$emailKey") as? JsonObject
-                if (account == null) {
-                    FirebaseHttpResult(400, authError("Invalid login credentials", "invalid_grant"))
-                } else {
-                    val salt = account["passwordSalt"]?.jsonPrimitive?.contentOrNull.orEmpty()
-                    val expectedHash = account["passwordHash"]?.jsonPrimitive?.contentOrNull.orEmpty()
-                    if (sha256Hex("$salt:$password") != expectedHash) {
-                        FirebaseHttpResult(400, authError("Invalid login credentials", "invalid_grant"))
-                    } else {
-                        val userId = account["userId"]?.jsonPrimitive?.contentOrNull.orEmpty()
-                        val nowMs = currentServerNowMs()
-                        val refreshToken = generateRandomHex(24)
-                        rtdbPut("sessions/$refreshToken", buildJsonObject {
-                            put("userId", userId)
-                            put("email", email)
-                            put("createdAt", nowMs)
-                        })
-                        setActiveSessionHint(userId, email)
-                        FirebaseHttpResult(200, buildSessionResponse(userId, email, refreshToken, nowMs).toString())
+                var (ok, fbData) = firebaseAuthCall("accounts:signInWithPassword", buildJsonObject {
+                    put("email", email)
+                    put("password", password)
+                    put("returnSecureToken", true)
+                })
+                if (!ok) {
+                    val errCode = extractFirebaseErrorMessage(fbData)
+                    if (errCode.contains("INVALID_LOGIN_CREDENTIALS") || errCode.contains("EMAIL_NOT_FOUND") || errCode.contains("INVALID_PASSWORD")) {
+                        val legacy = rtdbGet("legacy_accounts/$emailKey") as? JsonObject
+                        if (legacy != null) {
+                            val salt = legacy["passwordSalt"]?.jsonPrimitive?.contentOrNull.orEmpty()
+                            val expectedHash = legacy["passwordHash"]?.jsonPrimitive?.contentOrNull.orEmpty()
+                            if (sha256Hex("$salt:$password") == expectedHash) {
+                                val (mOk, mData) = firebaseAuthCall("accounts:signUp", buildJsonObject {
+                                    put("email", email)
+                                    put("password", password)
+                                    put("returnSecureToken", true)
+                                })
+                                if (mOk) {
+                                    val newUid = mData["localId"]?.jsonPrimitive?.contentOrNull.orEmpty()
+                                    val legacyUserId = legacy["userId"]?.jsonPrimitive?.contentOrNull.orEmpty().ifBlank { newUid }
+                                    rtdbPut("uid_map/${sanitizeSegment(newUid)}", buildJsonObject {
+                                        put("ownerId", legacyUserId)
+                                        put("email", email)
+                                        put("migratedAt", currentServerNowMs())
+                                    })
+                                    runCatching { rtdbDelete("legacy_accounts/$emailKey") }
+                                    ok = true
+                                    fbData = mData
+                                }
+                            }
+                        }
                     }
+                }
+                if (!ok) {
+                    val (status, code, msg) = mapFirebaseAuthError(extractFirebaseErrorMessage(fbData), "Invalid login credentials")
+                    FirebaseHttpResult(status, authError(msg, code))
+                } else {
+                    val userId = fbData["localId"]?.jsonPrimitive?.contentOrNull.orEmpty()
+                    val idToken = fbData["idToken"]?.jsonPrimitive?.contentOrNull.orEmpty()
+                    val refreshToken = fbData["refreshToken"]?.jsonPrimitive?.contentOrNull.orEmpty()
+                    val expiresIn = fbData["expiresIn"]?.jsonPrimitive?.contentOrNull?.toLongOrNull() ?: 3600L
+                    val existingMap = runCatching { rtdbGet("uid_map/${sanitizeSegment(userId)}") as? JsonObject }.getOrNull()
+                    if (existingMap == null) {
+                        val legacy = runCatching { rtdbGet("legacy_accounts/$emailKey") as? JsonObject }.getOrNull()
+                        val ownerId = legacy?.get("userId")?.jsonPrimitive?.contentOrNull.orEmpty().ifBlank { userId }
+                        runCatching {
+                            rtdbPut("uid_map/${sanitizeSegment(userId)}", buildJsonObject {
+                                put("ownerId", ownerId)
+                                put("email", email)
+                                put("linkedAt", currentServerNowMs())
+                            })
+                        }
+                    }
+                    setActiveSessionHint(userId, email)
+                    FirebaseHttpResult(200, buildSessionResponse(userId, email, refreshToken, currentServerNowMs(), idToken, expiresIn).toString())
                 }
             }
         }
         "refresh_token" -> {
             val token = body["refresh_token"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
-            val session = if (token.isNotBlank()) rtdbGet("sessions/${sanitizeSegment(token)}") as? JsonObject else null
-            val userId = session?.get("userId")?.jsonPrimitive?.contentOrNull ?: caller?.userId
-            val email = session?.get("email")?.jsonPrimitive?.contentOrNull ?: caller?.email.orEmpty()
-            if (userId.isNullOrBlank()) {
-                FirebaseHttpResult(401, authError("Invalid refresh token", "invalid_grant"))
+            var handled: FirebaseHttpResult? = null
+            if (token.isNotBlank()) {
+                val (ok, fbRef) = firebaseTokenRefresh(token)
+                val fbUid = fbRef["user_id"]?.jsonPrimitive?.contentOrNull.orEmpty()
+                if (ok && fbUid.isNotBlank()) {
+                    val idToken = fbRef["id_token"]?.jsonPrimitive?.contentOrNull.orEmpty()
+                    val nextRefresh = fbRef["refresh_token"]?.jsonPrimitive?.contentOrNull.orEmpty().ifBlank { token }
+                    val expiresIn = fbRef["expires_in"]?.jsonPrimitive?.contentOrNull?.toLongOrNull() ?: 3600L
+                    val mapped = runCatching { rtdbGet("uid_map/${sanitizeSegment(fbUid)}") as? JsonObject }.getOrNull()
+                    val email = caller?.email?.takeIf { it.isNotBlank() }
+                        ?: mapped?.get("email")?.jsonPrimitive?.contentOrNull.orEmpty()
+                    setActiveSessionHint(fbUid, email)
+                    handled = FirebaseHttpResult(200, buildSessionResponse(fbUid, email, nextRefresh, currentServerNowMs(), idToken, expiresIn).toString())
+                }
+            }
+            if (handled != null) {
+                handled
             } else {
-                val nowMs = currentServerNowMs()
-                val nextToken = token.ifBlank { generateRandomHex(24) }
-                setActiveSessionHint(userId, email)
-                FirebaseHttpResult(200, buildSessionResponse(userId, email, nextToken, nowMs).toString())
+                val session = if (token.isNotBlank()) rtdbGet("legacy_sessions/${sanitizeSegment(token)}") as? JsonObject else null
+                val userId = session?.get("userId")?.jsonPrimitive?.contentOrNull ?: caller?.userId
+                val email = session?.get("email")?.jsonPrimitive?.contentOrNull ?: caller?.email.orEmpty()
+                if (userId.isNullOrBlank()) {
+                    FirebaseHttpResult(401, authError("Invalid refresh token", "invalid_grant"))
+                } else {
+                    val nowMs = currentServerNowMs()
+                    val nextToken = token.ifBlank { generateRandomHex(24) }
+                    setActiveSessionHint(userId, email)
+                    FirebaseHttpResult(200, buildSessionResponse(userId, email, nextToken, nowMs).toString())
+                }
             }
         }
         else -> FirebaseHttpResult(400, authError("Unsupported grant_type: $grantType", "unsupported_grant_type"))
@@ -377,6 +665,7 @@ internal object FirebaseRtdbBackend {
 
     private suspend fun handleGetOrUpdateUser(
         method: String,
+        headers: Map<String, String>,
         body: JsonObject,
         caller: CallerSession?,
     ): FirebaseHttpResult {
@@ -385,15 +674,18 @@ internal object FirebaseRtdbBackend {
         }
         if (method.equals("PUT", ignoreCase = true)) {
             val newPassword = body["password"]?.jsonPrimitive?.contentOrNull
-            if (!newPassword.isNullOrBlank() && caller.email.isNotBlank()) {
-                val emailKey = sha256Hex(caller.email.lowercase())
-                val salt = generateRandomHex(16)
-                val hash = sha256Hex("$salt:$newPassword")
-                rtdbPatch("accounts/$emailKey", buildJsonObject {
-                    put("passwordSalt", salt)
-                    put("passwordHash", hash)
-                    put("updatedAt", currentServerNowMs())
+            if (!newPassword.isNullOrBlank()) {
+                val authHeader = headers.entries.firstOrNull { it.key.equals("authorization", ignoreCase = true) }?.value.orEmpty()
+                val bearerToken = authHeader.removePrefix("Bearer ").removePrefix("bearer ").trim()
+                val (ok, fbData) = firebaseAuthCall("accounts:update", buildJsonObject {
+                    put("idToken", bearerToken)
+                    put("password", newPassword)
+                    put("returnSecureToken", true)
                 })
+                if (!ok) {
+                    val (status, code, msg) = mapFirebaseAuthError(extractFirebaseErrorMessage(fbData), "Password update failed.")
+                    return FirebaseHttpResult(status, authError(msg, code))
+                }
             }
         }
         return FirebaseHttpResult(200, buildUserJson(caller.userId, caller.email).toString())
@@ -402,16 +694,19 @@ internal object FirebaseRtdbBackend {
     private suspend fun handleDeleteAccount(caller: CallerSession?): FirebaseHttpResult {
         val userId = caller?.userId?.takeIf { it.isNotBlank() }
             ?: return FirebaseHttpResult(401, authError("Unauthorized", "unauthorized"))
-        if (caller.email.isNotBlank()) {
-            val emailKey = sha256Hex(caller.email.lowercase())
-            val account = runCatching { rtdbGet("accounts/$emailKey") as? JsonObject }.getOrNull()
-            val sessionToken = account?.get("sessionToken")?.jsonPrimitive?.contentOrNull
-            if (!sessionToken.isNullOrBlank()) {
-                runCatching { rtdbDelete("sessions/${sanitizeSegment(sessionToken)}") }
-            }
-            rtdbDelete("accounts/$emailKey")
+        val ownerSeg = sanitizeSegment(resolveEffectiveOwnerId(userId))
+        val activeToken = caller.idToken
+        if (!activeToken.isNullOrBlank()) {
+            runCatching { firebaseAuthCall("accounts:delete", buildJsonObject { put("idToken", activeToken) }) }
         }
-        rtdbDelete("users/${sanitizeSegment(userId)}")
+        if (caller.email.isNotBlank()) {
+            runCatching { rtdbDelete("legacy_accounts/${sha256Hex(caller.email.lowercase())}") }
+        }
+        runCatching { rtdbDelete("uid_map/${sanitizeSegment(userId)}") }
+        runCatching { rtdbDelete("users/$ownerSeg") }
+        if (ownerSeg != sanitizeSegment(userId)) {
+            runCatching { rtdbDelete("users/${sanitizeSegment(userId)}") }
+        }
         setActiveSessionHint(null, null)
         return FirebaseHttpResult(200, buildJsonObject { put("ok", true) }.toString())
     }
@@ -445,13 +740,23 @@ internal object FirebaseRtdbBackend {
         }
         val userId = session["userId"]?.jsonPrimitive?.contentOrNull.orEmpty()
         val email = session["email"]?.jsonPrimitive?.contentOrNull.orEmpty()
-        val refreshToken = session["sessionToken"]?.jsonPrimitive?.contentOrNull ?: generateRandomHex(24)
+        var refreshToken = session["sessionToken"]?.jsonPrimitive?.contentOrNull ?: generateRandomHex(24)
+        var accessToken = session["idToken"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+        var expiresIn = 3600L
+        if (refreshToken.isNotBlank()) {
+            val (ok, fbRef) = runCatching { firebaseTokenRefresh(refreshToken) }.getOrElse { false to JsonObject(emptyMap()) }
+            if (ok) {
+                fbRef["id_token"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }?.let { accessToken = it }
+                fbRef["refresh_token"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }?.let { refreshToken = it }
+                fbRef["expires_in"]?.jsonPrimitive?.contentOrNull?.toLongOrNull()?.let { expiresIn = it }
+            }
+        }
         rtdbPatch("tv_logins/${sanitizeSegment(deviceCode)}", buildJsonObject { put("status", "consumed") })
         session["user_code"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }?.let { userCode ->
             runCatching { rtdbPatch("tv_login_user_codes/${sanitizeSegment(userCode.uppercase())}", buildJsonObject { put("status", "consumed") }) }
         }
         setActiveSessionHint(userId, email)
-        return FirebaseHttpResult(200, buildSessionResponse(userId, email, refreshToken, currentServerNowMs()).toString())
+        return FirebaseHttpResult(200, buildSessionResponse(userId, email, refreshToken, currentServerNowMs(), accessToken, expiresIn).toString())
     }
 
     private suspend fun handleRpc(
@@ -700,9 +1005,13 @@ internal object FirebaseRtdbBackend {
     }
 
     private suspend fun resolveEffectiveOwnerId(userId: String): String {
-        val owner = rtdbGet("users/${sanitizeSegment(userId)}/effective_owner")
+        val seg = sanitizeSegment(userId)
+        val owner = rtdbGet("users/$seg/effective_owner")
             ?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
-        return owner ?: userId
+        if (owner != null) return owner
+        val mapped = runCatching { rtdbGet("uid_map/$seg") as? JsonObject }.getOrNull()
+        val mappedOwner = mapped?.get("ownerId")?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+        return mappedOwner ?: userId
     }
 
     private suspend fun handleGetSyncOverview(ownerSeg: String): FirebaseHttpResult {
@@ -907,10 +1216,24 @@ internal object FirebaseRtdbBackend {
         if (existing != null && existing["pin_enabled"]?.jsonPrimitive?.booleanOrNull == true) {
             if (checkPassword) {
                 val pwd = params["p_account_password"]?.jsonPrimitive?.contentOrNull.orEmpty()
-                val acc = if (email.isNotBlank()) rtdbGet("accounts/${sha256Hex(email.lowercase())}") as? JsonObject else null
-                val salt = acc?.get("passwordSalt")?.jsonPrimitive?.contentOrNull.orEmpty()
-                val hash = acc?.get("passwordHash")?.jsonPrimitive?.contentOrNull.orEmpty()
-                if (acc == null || sha256Hex("$salt:$pwd") != hash) {
+                val cleanEmail = email.trim().lowercase()
+                var verified = false
+                if (cleanEmail.isNotBlank() && pwd.isNotBlank()) {
+                    val (ok, _) = firebaseAuthCall("accounts:signInWithPassword", buildJsonObject {
+                        put("email", cleanEmail)
+                        put("password", pwd)
+                        put("returnSecureToken", false)
+                    })
+                    if (ok) {
+                        verified = true
+                    } else {
+                        val legacy = rtdbGet("legacy_accounts/${sha256Hex(cleanEmail)}") as? JsonObject
+                        val salt = legacy?.get("passwordSalt")?.jsonPrimitive?.contentOrNull.orEmpty()
+                        val hash = legacy?.get("passwordHash")?.jsonPrimitive?.contentOrNull.orEmpty()
+                        verified = legacy != null && sha256Hex("$salt:$pwd") == hash
+                    }
+                }
+                if (!verified) {
                     return FirebaseHttpResult(400, jsonError("Incorrect account password"))
                 }
             } else {
@@ -1550,7 +1873,7 @@ internal object FirebaseRtdbBackend {
 
     private fun partyErrorSnapshot(errorCode: String): JsonObject = buildJsonObject { put("error", errorCode) }
 
-    private data class CallerSession(val userId: String, val email: String)
+    private data class CallerSession(val userId: String, val email: String, val idToken: String? = null)
 
     private fun resolveCallerSession(headers: Map<String, String>): CallerSession? {
         val authHeader = headers.entries.firstOrNull { it.key.equals("authorization", ignoreCase = true) }?.value.orEmpty()
@@ -1561,7 +1884,7 @@ internal object FirebaseRtdbBackend {
             val claims = claimsText?.let { runCatching { json.parseToJsonElement(it) as? JsonObject }.getOrNull() }
             val sub = claims?.get("sub")?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
             val email = claims?.get("email")?.jsonPrimitive?.contentOrNull.orEmpty()
-            if (sub != null) return CallerSession(userId = sub, email = email)
+            if (sub != null) return CallerSession(userId = sub, email = email, idToken = token)
         }
         val uid = activeSessionUserId
         if (!uid.isNullOrBlank()) return CallerSession(userId = uid, email = activeSessionEmail.orEmpty())
@@ -1588,10 +1911,17 @@ internal object FirebaseRtdbBackend {
         }
     }
 
-    private fun buildSessionResponse(userId: String, email: String, refreshToken: String, nowMs: Long): JsonObject {
+    private fun buildSessionResponse(
+        userId: String,
+        email: String,
+        refreshToken: String,
+        nowMs: Long,
+        accessToken: String? = null,
+        expiresInSeconds: Long = 3600L,
+    ): JsonObject {
         val iat = (nowMs / 1000L).coerceAtLeast(1L)
-        val expiresIn = 31536000L
-        val jwt = buildSupabaseJwt(userId, email, iat, iat + expiresIn)
+        val expiresIn = expiresInSeconds.coerceAtLeast(60L)
+        val jwt = accessToken?.takeIf { it.isNotBlank() } ?: buildSupabaseJwt(userId, email, iat, iat + expiresIn)
         return buildJsonObject {
             put("access_token", jwt)
             put("token_type", "bearer")

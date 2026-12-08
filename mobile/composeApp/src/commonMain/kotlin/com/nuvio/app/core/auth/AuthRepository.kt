@@ -7,8 +7,16 @@ import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.exception.AuthRestException
 import io.github.jan.supabase.auth.providers.builtin.Email
 import io.github.jan.supabase.auth.status.SessionStatus
+import io.github.jan.supabase.auth.user.UserInfo
+import io.github.jan.supabase.auth.user.UserSession
 import io.github.jan.supabase.exceptions.RestException
 import io.github.jan.supabase.functions.functions
+import io.ktor.client.statement.bodyAsText
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 import kotlinx.coroutines.CancellationException
@@ -179,6 +187,53 @@ object AuthRepository {
         log.e(e) { "Email sign-up failed" }
         _error.value = e.safeAuthErrorDescription()
             ?: getString(Res.string.auth_sign_up_failed)
+    }
+
+    private val googleExchangeJson = Json { ignoreUnknownKeys = true }
+
+    @Serializable
+    private data class GoogleSignInExchangeResponse(
+        @SerialName("access_token") val accessToken: String,
+        @SerialName("refresh_token") val refreshToken: String,
+        @SerialName("token_type") val tokenType: String? = null,
+        @SerialName("expires_in") val expiresIn: Long = 3600L,
+        val user: UserInfo? = null,
+    )
+
+    suspend fun signInWithGoogleIdToken(googleIdToken: String): Result<Unit> = runCatching {
+        _error.value = null
+        explicitAuthScreenRequested = false
+        AuthStorage.clearAnonymousUserId()
+        val payload = buildJsonObject {
+            put("id_token", googleIdToken)
+            put("provider", "google")
+        }
+        val response = SupabaseProvider.client.functions.invoke("google-signin", payload)
+        val result = googleExchangeJson.decodeFromString<GoogleSignInExchangeResponse>(response.bodyAsText())
+        val user = result.user ?: SupabaseProvider.client.auth.retrieveUser(result.accessToken)
+        SupabaseProvider.client.auth.importSession(
+            UserSession(
+                accessToken = result.accessToken,
+                refreshToken = result.refreshToken,
+                expiresIn = result.expiresIn.coerceAtLeast(60L),
+                tokenType = result.tokenType?.takeIf { it.isNotBlank() } ?: "bearer",
+                user = user,
+            ),
+        )
+        if (user.id.isNotBlank()) {
+            com.nuvio.app.core.firebase.FirebaseRtdbBackend.setActiveSessionHint(user.id, user.email)
+            _state.value = AuthState.Authenticated(
+                userId = user.id,
+                email = user.email,
+                isAnonymous = false,
+            )
+        }
+        Unit
+    }.onFailure { e ->
+        log.e(e) { "Google sign-in failed" }
+        _error.value = e.safeAuthErrorDescription()
+            ?: e.message?.takeIf { it.isNotBlank() }
+            ?: getString(Res.string.auth_sign_in_failed)
     }
 
     suspend fun signInWithEmail(email: String, password: String): Result<Unit> = runCatching {

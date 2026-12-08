@@ -780,7 +780,7 @@ private fun AuthForm(
             onToggleAuthMode = onToggleAuthMode,
         )
 
-        if (!isSignUp && deviceLinkEnabled) {
+        if (deviceLinkEnabled) {
             Spacer(modifier = Modifier.height(metrics.dividerTop))
 
             AuthDivider(scale = scale)

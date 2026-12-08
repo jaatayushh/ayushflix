@@ -22,64 +22,143 @@ test("sha256Hex matches Node crypto SHA-256 across ASCII and UTF-8", () => {
   }
 });
 
-test("FirebaseBackend handles email signup, signin, TV pairing, and Watch Party lifecycle", async () => {
+test("FirebaseBackend handles Firebase Auth, legacy migration, Firestore Watch Party, and QR login", async () => {
   const originalFetch = globalThis.fetch;
-  const db = {};
+  const kvDocs = new Map();
+  const fbUsers = new Map(); // email -> { uid, email, password, refreshToken, idToken }
+  let fbSeq = 1;
 
-  const rtdbGet = (path) => {
-    const clean = path.replace(/^ayushflix_v3\/?/, "").replace(/\.json$/, "");
-    if (!clean) return db;
-    const parts = clean.split("/");
-    let cur = db;
-    for (const part of parts) {
-      if (cur == null || typeof cur !== "object") return null;
-      cur = cur[part];
-    }
-    return cur ?? null;
+  const makeJwt = (uid, email) => {
+    const hdr = Buffer.from(JSON.stringify({ alg: "RS256", typ: "JWT" })).toString("base64url");
+    const pay = Buffer.from(JSON.stringify({ sub: uid, user_id: uid, email })).toString("base64url");
+    return `${hdr}.${pay}.sig`;
   };
-  const rtdbSet = (path, val, merge = false) => {
-    const clean = path.replace(/^ayushflix_v3\/?/, "").replace(/\.json$/, "");
-    const parts = clean.split("/");
-    let cur = db;
-    for (let i = 0; i < parts.length - 1; i += 1) {
-      if (!cur[parts[i]] || typeof cur[parts[i]] !== "object") cur[parts[i]] = {};
-      cur = cur[parts[i]];
-    }
-    const last = parts[parts.length - 1];
-    if (merge && cur[last] && typeof cur[last] === "object" && val && typeof val === "object") {
-      Object.assign(cur[last], val);
-    } else {
-      cur[last] = val;
-    }
-    return cur[last];
+
+  const putKv = (pathStr, val) => {
+    const clean = String(pathStr || "").replace(/^\/+|\/+$/g, "");
+    const parts = clean.split("/").filter(Boolean);
+    const docId = parts.join("~");
+    kvDocs.set(docId, {
+      name: `projects/movieauth-46600/databases/(default)/documents/ayushflix_kv/${docId}`,
+      fields: {
+        path: { stringValue: clean },
+        root: { stringValue: parts[0] || "" },
+        scope: { stringValue: parts.length >= 2 ? `${parts[0]}/${parts[1]}` : clean },
+        valueJson: { stringValue: JSON.stringify(val) }
+      }
+    });
+    return JSON.parse(JSON.stringify(val));
   };
-  const rtdbDel = (path) => {
-    const clean = path.replace(/^ayushflix_v3\/?/, "").replace(/\.json$/, "");
-    const parts = clean.split("/");
-    let cur = db;
-    for (let i = 0; i < parts.length - 1; i += 1) {
-      cur = cur?.[parts[i]];
-      if (!cur) return;
-    }
-    delete cur[parts[parts.length - 1]];
+
+  const getKvVal = (pathStr) => {
+    const doc = kvDocs.get(String(pathStr).replace(/\//g, "~"));
+    return doc ? JSON.parse(doc.fields.valueJson.stringValue) : null;
   };
 
   globalThis.fetch = async (url, init = {}) => {
     const u = new URL(String(url));
-    const p = u.pathname.replace(/^\//, "");
     const method = (init.method || "GET").toUpperCase();
-    const body = init.body ? JSON.parse(init.body) : null;
-    let out = null;
-    if (method === "GET") out = rtdbGet(p);
-    else if (method === "PUT") out = rtdbSet(p, body, false);
-    else if (method === "PATCH") out = rtdbSet(p, body, true);
-    else if (method === "DELETE") rtdbDel(p);
-    return {
-      ok: true,
-      status: 200,
-      text: async () => JSON.stringify(out),
-      json: async () => out
-    };
+    const rawBody = typeof init.body === "string" ? init.body : "";
+
+    if (u.hostname === "identitytoolkit.googleapis.com") {
+      const reqBody = rawBody ? JSON.parse(rawBody) : {};
+      const email = String(reqBody.email || "").trim().toLowerCase();
+      if (u.pathname.endsWith(":signUp")) {
+        if (fbUsers.has(email)) {
+          return { ok: false, status: 400, text: async () => JSON.stringify({ error: { message: "EMAIL_EXISTS" } }) };
+        }
+        const uid = `fb-uid-${fbSeq++}`;
+        const refreshToken = `fb-rt-${uid}`;
+        const idToken = makeJwt(uid, email);
+        fbUsers.set(email, { uid, email, password: reqBody.password, refreshToken, idToken });
+        return {
+          ok: true,
+          status: 200,
+          text: async () => JSON.stringify({ localId: uid, email, idToken, refreshToken, expiresIn: "3600" })
+        };
+      }
+      if (u.pathname.endsWith(":signInWithPassword")) {
+        const user = fbUsers.get(email);
+        if (!user || user.password !== reqBody.password) {
+          return {
+            ok: false,
+            status: 400,
+            text: async () => JSON.stringify({ error: { message: "INVALID_LOGIN_CREDENTIALS" } })
+          };
+        }
+        return {
+          ok: true,
+          status: 200,
+          text: async () => JSON.stringify({
+            localId: user.uid,
+            email: user.email,
+            idToken: user.idToken,
+            refreshToken: user.refreshToken,
+            expiresIn: "3600"
+          })
+        };
+      }
+    }
+
+    if (u.hostname === "securetoken.googleapis.com") {
+      const params = new URLSearchParams(rawBody);
+      const rt = params.get("refresh_token");
+      const matched = Array.from(fbUsers.values()).find((x) => x.refreshToken === rt);
+      if (!matched) {
+        return { ok: false, status: 400, text: async () => JSON.stringify({ error: { message: "INVALID_REFRESH_TOKEN" } }) };
+      }
+      return {
+        ok: true,
+        status: 200,
+        text: async () => JSON.stringify({
+          user_id: matched.uid,
+          id_token: matched.idToken,
+          refresh_token: matched.refreshToken,
+          expires_in: "3600"
+        })
+      };
+    }
+
+    if (u.hostname === "firestore.googleapis.com") {
+      if (u.pathname.endsWith(":runQuery") && method === "POST") {
+        const q = JSON.parse(rawBody || "{}");
+        const f = q?.structuredQuery?.where?.fieldFilter;
+        const fName = f?.field?.fieldPath;
+        const fVal = f?.value?.stringValue;
+        const matched = Array.from(kvDocs.values())
+          .filter((doc) => doc.fields?.[fName]?.stringValue === fVal)
+          .map((document) => ({ document }));
+        return {
+          ok: true,
+          status: 200,
+          text: async () => JSON.stringify(matched),
+          json: async () => matched
+        };
+      }
+      const marker = "/documents/ayushflix_kv/";
+      const idx = u.pathname.indexOf(marker);
+      const docId = idx >= 0 ? decodeURIComponent(u.pathname.slice(idx + marker.length)) : "";
+      if (method === "GET") {
+        const doc = kvDocs.get(docId);
+        if (!doc) return { ok: false, status: 404, text: async () => JSON.stringify({ error: { status: "NOT_FOUND" } }) };
+        return { ok: true, status: 200, text: async () => JSON.stringify(doc), json: async () => doc };
+      }
+      if (method === "PATCH") {
+        const payload = JSON.parse(rawBody || "{}");
+        const doc = {
+          name: `projects/movieauth-46600/databases/(default)/documents/ayushflix_kv/${docId}`,
+          fields: payload.fields || {}
+        };
+        kvDocs.set(docId, doc);
+        return { ok: true, status: 200, text: async () => JSON.stringify(doc), json: async () => doc };
+      }
+      if (method === "DELETE") {
+        kvDocs.delete(docId);
+        return { ok: true, status: 200, text: async () => "{}" };
+      }
+    }
+
+    return { ok: false, status: 404, text: async () => "{}" };
   };
 
   try {
@@ -201,10 +280,38 @@ test("FirebaseBackend handles email signup, signin, TV pairing, and Watch Party 
     assert.equal(chan.isSubscribed, true);
     sock.removeChannel(chan);
 
+    // Legacy RTDB account auto-migrates on first password login & keeps existing ownerId
+    const legacyEmail = "legacy@ayushflix.app";
+    const legacySalt = "abc12345";
+    putKv(`legacy_accounts/${sha256Hex(legacyEmail)}`, {
+      userId: "legacy-owner-uuid-99",
+      email: legacyEmail,
+      passwordSalt: legacySalt,
+      passwordHash: sha256Hex(`${legacySalt}:oldpass99`)
+    });
+    const legacyLogin = await FirebaseBackend.handleHttpRequest(
+      `${FIREBASE_RTDB_BASE_URL}/auth/v1/token?grant_type=password`,
+      {
+        method: "POST",
+        body: JSON.stringify({ email: legacyEmail, password: "oldpass99" })
+      }
+    );
+    assert.equal(legacyLogin.status, 200);
+    const legacySession = await legacyLogin.json();
+    assert.equal(fbUsers.has(legacyEmail), true);
+    assert.equal(getKvVal(`legacy_accounts/${sha256Hex(legacyEmail)}`), null);
+    const ownerRes = await FirebaseBackend.handleHttpRequest(
+      `${FIREBASE_RTDB_BASE_URL}/rest/v1/rpc/get_sync_owner`,
+      {
+        method: "POST",
+        headers: { Authorization: `Bearer ${legacySession.access_token}` },
+        body: "{}"
+      }
+    );
+    assert.equal(await ownerRes.text(), "legacy-owner-uuid-99");
+
     // Supporter suppression blocks popup once donor email is flagged
-    db.supporters = {
-      [sha256Hex("donor@ayushflix.app")]: { hidePopup: true }
-    };
+    putKv(`supporters/${sha256Hex("donor@ayushflix.app")}`, { hidePopup: true });
     assert.equal(await FirebaseBackend.isSupporterSuppressed(["donor@ayushflix.app"]), true);
     assert.equal(await FirebaseBackend.isSupporterSuppressed(["other@ayushflix.app"]), false);
 
@@ -219,7 +326,7 @@ test("FirebaseBackend handles email signup, signin, TV pairing, and Watch Party 
     assert.equal(triggered, false);
     assert.equal(shown, false);
 
-    // WebTV QR Login flow works signed out in Firebase mode without anonymous signup crash
+    // WebTV QR Login flow works signed out in Firebase mode
     const hadDocument = Object.prototype.hasOwnProperty.call(globalThis, "document");
     const prevDocument = globalThis.document;
     globalThis.document = {};
@@ -233,14 +340,20 @@ test("FirebaseBackend handles email signup, signin, TV pairing, and Watch Party 
       const pollPending = await QrLoginService.poll(qrStart.code, qrStart.deviceNonce);
       assert.equal(pollPending?.status, "pending");
 
-      // Simulate web approval (/link?code=...)
-      const approveToken = "approvedtoken1234567890abcdef";
-      db.sessions[approveToken] = { userId: session.user.id, email: session.user.email, createdAt: Date.now() };
-      db.tv_logins[qrStart.code].status = "approved";
-      db.tv_logins[qrStart.code].userId = session.user.id;
-      db.tv_logins[qrStart.code].email = session.user.email;
-      db.tv_logins[qrStart.code].sessionToken = approveToken;
-      db.tv_login_user_codes[qrStart.displayCode].status = "approved";
+      // Simulate web approval via Firebase Auth refresh token + Firestore
+      const fbRec = fbUsers.get("user@ayushflix.app");
+      putKv(`tv_logins/${qrStart.code}`, {
+        ...getKvVal(`tv_logins/${qrStart.code}`),
+        status: "approved",
+        userId: session.user.id,
+        email: session.user.email,
+        sessionToken: fbRec.refreshToken,
+        idToken: fbRec.idToken
+      });
+      putKv(`tv_login_user_codes/${qrStart.displayCode}`, {
+        ...getKvVal(`tv_login_user_codes/${qrStart.displayCode}`),
+        status: "approved"
+      });
 
       const pollApproved = await QrLoginService.poll(qrStart.code, qrStart.deviceNonce);
       assert.equal(pollApproved?.status, "approved");
@@ -248,8 +361,8 @@ test("FirebaseBackend handles email signup, signin, TV pairing, and Watch Party 
       const exchanged = await QrLoginService.exchange(qrStart.code, qrStart.deviceNonce);
       assert.ok(exchanged && exchanged.access_token, QrLoginService.getLastError() || "qr exchange");
       assert.equal(exchanged.user.email, session.user.email);
-      assert.equal(db.tv_logins[qrStart.code].status, "consumed");
-      assert.equal(db.tv_login_user_codes[qrStart.displayCode].status, "consumed");
+      assert.equal(getKvVal(`tv_logins/${qrStart.code}`).status, "consumed");
+      assert.equal(getKvVal(`tv_login_user_codes/${qrStart.displayCode}`).status, "consumed");
     } finally {
       if (hadDocument) {
         globalThis.document = prevDocument;

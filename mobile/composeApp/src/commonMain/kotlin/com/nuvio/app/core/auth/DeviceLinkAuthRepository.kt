@@ -50,8 +50,8 @@ enum class DeviceLinkAuthFailure {
 }
 
 object DeviceLinkAuthRepository {
-    private const val maxConsecutivePollFailures = 3
-    private const val maxPollAttempts = 120
+    private const val maxConsecutivePollFailures = 30
+    private const val maxPollAttempts = 150
     private const val officialLinkUrl = "https://jaatayushh.github.io/ayushflix/link"
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val log = Logger.withTag("DeviceLinkAuthRepository")

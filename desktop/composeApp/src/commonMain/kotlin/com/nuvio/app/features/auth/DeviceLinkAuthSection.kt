@@ -13,6 +13,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,20 +53,43 @@ internal fun DeviceLinkAuthSection(
 ) {
     val uriHandler = LocalUriHandler.current
     var openFailed by remember(state) { mutableStateOf(false) }
+    var autoOpenGoogle by remember { mutableStateOf(false) }
 
     when (state) {
         DeviceLinkAuthState.Idle -> {
-            AuthSecondaryButton(
-                text = stringResource(Res.string.compose_auth_link_sign_in),
-                enabled = enabled,
-                height = height,
-                scale = scale,
-                onClick = onStart,
-            )
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                AuthSecondaryButton(
+                    text = "Continue with Google",
+                    enabled = enabled,
+                    height = height,
+                    scale = scale,
+                    onClick = {
+                        autoOpenGoogle = true
+                        onStart()
+                    },
+                )
+
+                Spacer(modifier = Modifier.height(10.dp * scale))
+
+                AuthSecondaryButton(
+                    text = stringResource(Res.string.compose_auth_link_sign_in),
+                    enabled = enabled,
+                    height = height,
+                    scale = scale,
+                    onClick = {
+                        autoOpenGoogle = false
+                        onStart()
+                    },
+                )
+            }
         }
         DeviceLinkAuthState.Starting -> {
             AuthSecondaryButton(
-                text = stringResource(Res.string.compose_auth_link_creating_code),
+                text = if (autoOpenGoogle) "Opening Google Sign-In…"
+                else stringResource(Res.string.compose_auth_link_creating_code),
                 enabled = false,
                 height = height,
                 scale = scale,
@@ -73,6 +97,15 @@ internal fun DeviceLinkAuthSection(
             )
         }
         is DeviceLinkAuthState.Waiting -> {
+            LaunchedEffect(state.code) {
+                if (autoOpenGoogle) {
+                    autoOpenGoogle = false
+                    val sep = if ('?' in state.verificationUrl) "&" else "?"
+                    openFailed = runCatching {
+                        uriHandler.openUri("${state.verificationUrl}${sep}provider=google")
+                    }.isFailure
+                }
+            }
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -160,6 +193,7 @@ internal fun DeviceLinkAuthSection(
             }
         }
         is DeviceLinkAuthState.Failed -> {
+            autoOpenGoogle = false
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally,

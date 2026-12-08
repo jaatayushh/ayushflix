@@ -2,6 +2,12 @@ import { getSyncClientId } from "../sync/syncClientIdentity.js";
 
 export const FIREBASE_RTDB_BASE_URL = "https://movieauth-46600-default-rtdb.firebaseio.com";
 export const FIREBASE_NAMESPACE = "ayushflix_v3";
+export const FIREBASE_PROJECT_ID = "movieauth-46600";
+export const FIREBASE_WEB_API_KEY = "AIzaSyC3_PQOTM1nKWBSwGeUclofBKIVYfx2E6A";
+export const FIRESTORE_KV_BASE = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/databases/(default)/documents/ayushflix_kv`;
+export const FIRESTORE_DOCS_BASE = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/databases/(default)/documents`;
+export const IDENTITY_TOOLKIT_BASE = "https://identitytoolkit.googleapis.com/v1";
+export const SECURE_TOKEN_BASE = "https://securetoken.googleapis.com/v1";
 export const KOFI_URL = "https://ko-fi.com/jaatayushh";
 export const RELEASE_URL = "https://github.com/jaatayushh/ayushflix/releases/latest";
 export const DEVICE_LINK_URL = "https://jaatayushh.github.io/ayushflix/link";
@@ -226,72 +232,251 @@ function watchedKey(contentId, season, episode) {
   return sha256Hex(`${contentId ?? ""}:${season ?? ""}:${episode ?? ""}`);
 }
 
-function rtdbUrl(path) {
-  const clean = String(path || "").replace(/^\/+|\/+$/g, "");
-  return `${FIREBASE_RTDB_BASE_URL}/${clean ? `${FIREBASE_NAMESPACE}/${clean}` : FIREBASE_NAMESPACE}.json`;
+const LEAF_ONLY_ROOTS = new Set([
+  "tv_logins",
+  "tv_login_user_codes",
+  "sync_codes",
+  "supporters",
+  "watch_party_codes",
+  "legacy_accounts",
+  "legacy_sessions",
+  "uid_map"
+]);
+
+function cleanKvPath(path) {
+  return String(path || "").replace(/^\/+|\/+$/g, "");
 }
 
-async function rtdbGet(path) {
-  const res = await fetch(rtdbUrl(path), {
+function kvDocId(path) {
+  return cleanKvPath(path).replace(/\//g, "~");
+}
+
+function kvFields(path, data) {
+  const clean = cleanKvPath(path);
+  const parts = clean.split("/").filter(Boolean);
+  const root = parts[0] || "";
+  const scope = parts.length >= 2 ? `${parts[0]}/${parts[1]}` : clean;
+  return {
+    path: { stringValue: clean },
+    root: { stringValue: root },
+    scope: { stringValue: scope },
+    valueJson: { stringValue: JSON.stringify(data) },
+    updatedAt: { integerValue: String(Date.now()) }
+  };
+}
+
+async function firestoreGetDoc(path) {
+  const clean = cleanKvPath(path);
+  if (!clean) return null;
+  const res = await fetch(`${FIRESTORE_KV_BASE}/${encodeURIComponent(kvDocId(clean))}?key=${FIREBASE_WEB_API_KEY}`, {
     method: "GET",
     headers: { Accept: "application/json" }
   });
+  if (res.status === 404) return null;
   if (!res.ok) {
-    throw new Error(`Firebase RTDB GET ${path} failed (${res.status})`);
+    throw new Error(`Firestore GET ${clean} failed (${res.status})`);
   }
-  const text = (await res.text()).trim();
-  if (!text || text === "null") return null;
+  const doc = await res.json().catch(() => null);
+  const raw = doc?.fields?.valueJson?.stringValue;
+  if (raw == null || raw === "") return null;
   try {
-    return JSON.parse(text);
+    return JSON.parse(raw);
   } catch (_) {
     return null;
   }
 }
 
-async function rtdbPut(path, data) {
-  const res = await fetch(rtdbUrl(path), {
-    method: "PUT",
-    headers: { Accept: "application/json", "Content-Type": "application/json" },
-    body: JSON.stringify(data)
-  });
-  if (!res.ok) {
-    throw new Error(`Firebase RTDB PUT ${path} failed (${res.status})`);
-  }
-  const text = (await res.text()).trim();
-  if (!text || text === "null") return null;
-  try {
-    return JSON.parse(text);
-  } catch (_) {
-    return null;
-  }
-}
-
-async function rtdbPatch(path, data) {
-  const res = await fetch(rtdbUrl(path), {
+async function firestoreWriteDoc(path, data) {
+  const clean = cleanKvPath(path);
+  const res = await fetch(`${FIRESTORE_KV_BASE}/${encodeURIComponent(kvDocId(clean))}?key=${FIREBASE_WEB_API_KEY}`, {
     method: "PATCH",
     headers: { Accept: "application/json", "Content-Type": "application/json" },
-    body: JSON.stringify(data)
+    body: JSON.stringify({ fields: kvFields(clean, data) })
   });
   if (!res.ok) {
-    throw new Error(`Firebase RTDB PATCH ${path} failed (${res.status})`);
+    throw new Error(`Firestore PUT ${clean} failed (${res.status})`);
   }
-  const text = (await res.text()).trim();
-  if (!text || text === "null") return null;
-  try {
-    return JSON.parse(text);
-  } catch (_) {
-    return null;
-  }
+  return data;
 }
 
-async function rtdbDelete(path) {
-  const res = await fetch(rtdbUrl(path), {
+async function firestoreDeleteDoc(path) {
+  const clean = cleanKvPath(path);
+  if (!clean) return;
+  const res = await fetch(`${FIRESTORE_KV_BASE}/${encodeURIComponent(kvDocId(clean))}?key=${FIREBASE_WEB_API_KEY}`, {
     method: "DELETE",
     headers: { Accept: "application/json" }
   });
   if (!res.ok && res.status !== 404) {
-    throw new Error(`Firebase RTDB DELETE ${path} failed (${res.status})`);
+    throw new Error(`Firestore DELETE ${clean} failed (${res.status})`);
   }
+}
+
+async function firestoreQueryField(fieldName, fieldValue) {
+  const res = await fetch(`${FIRESTORE_DOCS_BASE}:runQuery?key=${FIREBASE_WEB_API_KEY}`, {
+    method: "POST",
+    headers: { Accept: "application/json", "Content-Type": "application/json" },
+    body: JSON.stringify({
+      structuredQuery: {
+        from: [{ collectionId: "ayushflix_kv" }],
+        where: {
+          fieldFilter: {
+            field: { fieldPath: fieldName },
+            op: "EQUAL",
+            value: { stringValue: String(fieldValue) }
+          }
+        }
+      }
+    })
+  });
+  if (!res.ok) {
+    throw new Error(`Firestore query ${fieldName}=${fieldValue} failed (${res.status})`);
+  }
+  const rows = await res.json().catch(() => []);
+  if (!Array.isArray(rows)) return [];
+  const docs = [];
+  for (const row of rows) {
+    const doc = row?.document;
+    const p = doc?.fields?.path?.stringValue;
+    const raw = doc?.fields?.valueJson?.stringValue;
+    if (!p || raw == null) continue;
+    try {
+      docs.push({ path: p, value: JSON.parse(raw) });
+    } catch (_) {}
+  }
+  return docs;
+}
+
+async function rtdbGet(path) {
+  const clean = cleanKvPath(path);
+  if (!clean) return null;
+  const parts = clean.split("/").filter(Boolean);
+  if (!(parts[0] === "watch_party" && parts.length === 2) && !(parts[0] === "users" && parts.length === 2)) {
+    const direct = await firestoreGetDoc(clean);
+    if (direct !== null) return direct;
+    if (parts.length >= 2 && LEAF_ONLY_ROOTS.has(parts[0])) return null;
+    if (parts[0] === "users" && parts.length >= 4 && parts[2] !== "profiles") return null;
+    if (parts[0] === "users" && parts.length >= 5) return null;
+  }
+
+  const field = parts.length === 1 ? "root" : "scope";
+  const val = parts.length === 1 ? parts[0] : `${parts[0]}/${parts[1]}`;
+  const rows = await firestoreQueryField(field, val);
+  const matching = rows
+    .filter((r) => r.path === clean || r.path.startsWith(`${clean}/`))
+    .sort((a, b) => a.path.split("/").length - b.path.split("/").length);
+  if (matching.length === 0) return null;
+
+  const exact = matching.find((r) => r.path === clean);
+  if (matching.length === 1 && exact) return exact.value;
+
+  const rootObj = {};
+  for (const item of matching) {
+    const rel = item.path === clean ? "" : item.path.slice(clean.length + 1);
+    if (!rel || rel === "__meta") {
+      if (item.value && typeof item.value === "object" && !Array.isArray(item.value)) {
+        Object.assign(rootObj, item.value);
+      }
+      continue;
+    }
+    const segs = rel.split("/").filter(Boolean);
+    let cursor = rootObj;
+    for (let i = 0; i < segs.length - 1; i += 1) {
+      const k = segs[i];
+      if (!cursor[k] || typeof cursor[k] !== "object" || Array.isArray(cursor[k])) {
+        cursor[k] = {};
+      }
+      cursor = cursor[k];
+    }
+    const leafKey = segs[segs.length - 1];
+    if (leafKey === "__meta" && item.value && typeof item.value === "object" && !Array.isArray(item.value)) {
+      Object.assign(cursor, item.value);
+    } else if (
+      cursor[leafKey] &&
+      typeof cursor[leafKey] === "object" &&
+      !Array.isArray(cursor[leafKey]) &&
+      item.value &&
+      typeof item.value === "object" &&
+      !Array.isArray(item.value)
+    ) {
+      cursor[leafKey] = { ...cursor[leafKey], ...item.value };
+    } else {
+      cursor[leafKey] = item.value;
+    }
+  }
+  return rootObj;
+}
+
+async function rtdbPut(path, data) {
+  const clean = cleanKvPath(path);
+  const parts = clean.split("/").filter(Boolean);
+  if (parts[0] === "watch_party" && parts.length === 2 && data && typeof data === "object" && !Array.isArray(data)) {
+    const meta = {};
+    const ops = [];
+    for (const [k, v] of Object.entries(data)) {
+      if (k === "party") {
+        ops.push(firestoreWriteDoc(`${clean}/party`, v));
+      } else if (k === "members" && v && typeof v === "object") {
+        for (const [mid, m] of Object.entries(v)) {
+          ops.push(firestoreWriteDoc(`${clean}/members/${mid}`, m));
+        }
+      } else if (k === "messages" && v && typeof v === "object") {
+        for (const [msgid, m] of Object.entries(v)) {
+          ops.push(firestoreWriteDoc(`${clean}/messages/${msgid}`, m));
+        }
+      } else {
+        meta[k] = v;
+      }
+    }
+    if (Object.keys(meta).length > 0) ops.push(firestoreWriteDoc(`${clean}/__meta`, meta));
+    await Promise.all(ops);
+    return data;
+  }
+  return await firestoreWriteDoc(clean, data);
+}
+
+async function rtdbPatch(path, data) {
+  const clean = cleanKvPath(path);
+  const parts = clean.split("/").filter(Boolean);
+  if (parts[0] === "watch_party" && parts.length === 2 && data && typeof data === "object" && !Array.isArray(data)) {
+    const existingMeta = (await firestoreGetDoc(`${clean}/__meta`)) || {};
+    const metaPatch = {};
+    const ops = [];
+    for (const [k, v] of Object.entries(data)) {
+      if (k === "party" && v && typeof v === "object") {
+        ops.push(rtdbPatch(`${clean}/party`, v));
+      } else {
+        metaPatch[k] = v;
+      }
+    }
+    if (Object.keys(metaPatch).length > 0) {
+      ops.push(firestoreWriteDoc(`${clean}/__meta`, { ...existingMeta, ...metaPatch }));
+    }
+    await Promise.all(ops);
+    return data;
+  }
+  const existing = await firestoreGetDoc(clean);
+  const merged =
+    existing && typeof existing === "object" && !Array.isArray(existing) && data && typeof data === "object" && !Array.isArray(data)
+      ? { ...existing, ...data }
+      : data;
+  return await firestoreWriteDoc(clean, merged);
+}
+
+async function rtdbDelete(path) {
+  const clean = cleanKvPath(path);
+  if (!clean) return;
+  const parts = clean.split("/").filter(Boolean);
+  await firestoreDeleteDoc(clean);
+  const mightHaveChildren =
+    parts.length === 1 ||
+    (parts[0] === "users" && parts.length === 2) ||
+    (parts[0] === "watch_party" && (parts.length === 2 || (parts.length === 4 && parts[2] === "members")));
+  if (!mightHaveChildren) return;
+  const field = parts.length === 1 ? "root" : "scope";
+  const val = parts.length === 1 ? parts[0] : `${parts[0]}/${parts[1]}`;
+  const rows = await firestoreQueryField(field, val).catch(() => []);
+  const toDelete = rows.filter((r) => r.path === clean || r.path.startsWith(`${clean}/`));
+  await Promise.all(toDelete.map((r) => firestoreDeleteDoc(r.path).catch(() => {})));
 }
 
 function makeResponse(status, bodyObjOrText, headersMap = {}) {
@@ -373,17 +558,69 @@ function buildSupabaseJwt(userId, email, iat, exp) {
   return `${header}.${payload}.${base64UrlEncodeBytes(utf8ToBytes(sig))}`;
 }
 
-function buildSessionResponse(userId, email, refreshToken, nowMs = Date.now()) {
+function buildSessionResponse(userId, email, refreshToken, nowMs = Date.now(), accessToken = null, expiresInSeconds = 3600) {
   const iat = Math.max(1, Math.floor(nowMs / 1000));
-  const expiresIn = 31536000;
+  const expiresIn = Number(expiresInSeconds) > 0 ? Number(expiresInSeconds) : 3600;
   return {
-    access_token: buildSupabaseJwt(userId, email, iat, iat + expiresIn),
+    access_token: accessToken || buildSupabaseJwt(userId, email, iat, iat + expiresIn),
     token_type: "bearer",
     expires_in: expiresIn,
     expires_at: iat + expiresIn,
     refresh_token: refreshToken,
     user: buildUserJson(userId, email)
   };
+}
+
+async function firebaseAuthCall(endpoint, bodyObj) {
+  const res = await fetch(`${IDENTITY_TOOLKIT_BASE}/${endpoint}?key=${FIREBASE_WEB_API_KEY}`, {
+    method: "POST",
+    headers: { Accept: "application/json", "Content-Type": "application/json" },
+    body: JSON.stringify(bodyObj)
+  });
+  const text = await res.text();
+  let data = {};
+  try {
+    data = text ? JSON.parse(text) : {};
+  } catch (_) {}
+  return { ok: res.ok, status: res.status, data };
+}
+
+async function firebaseTokenRefresh(refreshToken) {
+  const body = `grant_type=refresh_token&refresh_token=${encodeURIComponent(String(refreshToken || ""))}`;
+  const res = await fetch(`${SECURE_TOKEN_BASE}/token?key=${FIREBASE_WEB_API_KEY}`, {
+    method: "POST",
+    headers: { Accept: "application/json", "Content-Type": "application/x-www-form-urlencoded" },
+    body
+  });
+  const text = await res.text();
+  let data = {};
+  try {
+    data = text ? JSON.parse(text) : {};
+  } catch (_) {}
+  return { ok: res.ok, status: res.status, data };
+}
+
+function mapFirebaseAuthError(fbMessage, fallbackMsg) {
+  const msg = String(fbMessage || "").trim();
+  if (msg.includes("EMAIL_EXISTS")) {
+    return { status: 422, code: "user_already_exists", message: "User already registered with this email." };
+  }
+  if (msg.includes("WEAK_PASSWORD")) {
+    return { status: 400, code: "weak_password", message: "Password is too short (minimum 6 characters)." };
+  }
+  if (msg.includes("INVALID_EMAIL")) {
+    return { status: 400, code: "validation_failed", message: "Invalid email address." };
+  }
+  if (msg.includes("INVALID_LOGIN_CREDENTIALS") || msg.includes("INVALID_PASSWORD") || msg.includes("EMAIL_NOT_FOUND")) {
+    return { status: 400, code: "invalid_grant", message: "Invalid login credentials" };
+  }
+  if (msg.includes("USER_DISABLED")) {
+    return { status: 403, code: "user_banned", message: "This account has been disabled." };
+  }
+  if (msg.includes("TOO_MANY_ATTEMPTS")) {
+    return { status: 429, code: "over_request_rate_limit", message: "Too many attempts. Please wait a moment." };
+  }
+  return { status: 400, code: "invalid_grant", message: fallbackMsg || msg || "Authentication failed." };
 }
 
 function defaultProfileJson(userId, isoNow) {
@@ -476,8 +713,14 @@ function buildPartySnapshot(room, memberId, nowMs) {
 }
 
 async function resolveEffectiveOwnerId(userId) {
-  const owner = await rtdbGet(`users/${sanitizeSegment(userId)}/effective_owner`);
-  return typeof owner === "string" && owner.trim() ? owner.trim() : userId;
+  const seg = sanitizeSegment(userId);
+  const owner = await rtdbGet(`users/${seg}/effective_owner`);
+  if (typeof owner === "string" && owner.trim()) return owner.trim();
+  const mapped = await rtdbGet(`uid_map/${seg}`).catch(() => null);
+  if (mapped && typeof mapped.ownerId === "string" && mapped.ownerId.trim()) {
+    return mapped.ownerId.trim();
+  }
+  return userId;
 }
 
 function findPartyMemberEntry(membersMap, devId, callerUserId, allowCompanionDevice = false) {
@@ -1040,8 +1283,22 @@ async function handleRpc(fn, params, caller) {
           if (existing?.pin_enabled) {
             if (fn === "clear_profile_pin_with_account_password") {
               const pwd = String(params.p_account_password || "");
-              const acc = email ? await rtdbGet(`accounts/${sha256Hex(email.toLowerCase())}`) : null;
-              if (!acc || sha256Hex(`${acc.passwordSalt}:${pwd}`) !== acc.passwordHash) {
+              const cleanEmail = String(email || "").trim().toLowerCase();
+              let verified = false;
+              if (cleanEmail && pwd) {
+                const fbCheck = await firebaseAuthCall("accounts:signInWithPassword", {
+                  email: cleanEmail,
+                  password: pwd,
+                  returnSecureToken: false
+                });
+                if (fbCheck.ok) {
+                  verified = true;
+                } else {
+                  const legacy = await rtdbGet(`legacy_accounts/${sha256Hex(cleanEmail)}`);
+                  verified = Boolean(legacy && sha256Hex(`${legacy.passwordSalt}:${pwd}`) === legacy.passwordHash);
+                }
+              }
+              if (!verified) {
                 return makeResponse(400, jsonError("Invalid login credentials"));
               }
             } else {
@@ -1460,33 +1717,33 @@ export const FirebaseBackend = {
           );
         }
         const emailKey = sha256Hex(email);
-        const existing = await rtdbGet(`accounts/${emailKey}`);
-        if (existing) {
+        const legacy = await rtdbGet(`legacy_accounts/${emailKey}`);
+        if (legacy) {
           return makeResponse(
             422,
             authError("User already registered with this email.", "user_already_exists")
           );
         }
-        const userId = generateUuidV4();
-        const salt = generateRandomHex(16);
-        const passwordHash = sha256Hex(`${salt}:${password}`);
-        const nowMs = Date.now();
-        const refreshToken = generateRandomHex(24);
-        await rtdbPut(`accounts/${emailKey}`, {
-          userId,
+        const fbRes = await firebaseAuthCall("accounts:signUp", {
           email,
-          passwordSalt: salt,
-          passwordHash,
-          sessionToken: refreshToken,
-          createdAt: nowMs,
-          updatedAt: nowMs
+          password,
+          returnSecureToken: true
         });
-        await rtdbPut(`sessions/${refreshToken}`, { userId, email, createdAt: nowMs });
+        if (!fbRes.ok) {
+          const mapped = mapFirebaseAuthError(fbRes.data?.error?.message, "Registration failed.");
+          return makeResponse(mapped.status, authError(mapped.message, mapped.code));
+        }
+        const userId = String(fbRes.data.localId || "");
+        const idToken = String(fbRes.data.idToken || "");
+        const refreshToken = String(fbRes.data.refreshToken || "");
+        const expiresIn = Number(fbRes.data.expiresIn || 3600);
+        const nowMs = Date.now();
+        await rtdbPut(`uid_map/${sanitizeSegment(userId)}`, { ownerId: userId, email, createdAt: nowMs });
         await rtdbPut(`users/${sanitizeSegment(userId)}/profiles/items`, [
           defaultProfileJson(userId, new Date(nowMs).toISOString())
         ]);
         this.setActiveSessionHint(userId, email);
-        return makeResponse(200, buildSessionResponse(userId, email, refreshToken, nowMs));
+        return makeResponse(200, buildSessionResponse(userId, email, refreshToken, nowMs, idToken, expiresIn));
       }
 
       if (path.endsWith("/auth/v1/token")) {
@@ -1497,21 +1754,73 @@ export const FirebaseBackend = {
           if (!email || !password) {
             return makeResponse(400, authError("Invalid login credentials", "invalid_grant"));
           }
-          const acc = await rtdbGet(`accounts/${sha256Hex(email)}`);
-          if (!acc || sha256Hex(`${acc.passwordSalt}:${password}`) !== acc.passwordHash) {
-            return makeResponse(400, authError("Invalid login credentials", "invalid_grant"));
+          const emailKey = sha256Hex(email);
+          let fbRes = await firebaseAuthCall("accounts:signInWithPassword", {
+            email,
+            password,
+            returnSecureToken: true
+          });
+          if (!fbRes.ok) {
+            const errCode = String(fbRes.data?.error?.message || "");
+            if (errCode.includes("INVALID_LOGIN_CREDENTIALS") || errCode.includes("EMAIL_NOT_FOUND") || errCode.includes("INVALID_PASSWORD")) {
+              const legacy = await rtdbGet(`legacy_accounts/${emailKey}`);
+              if (legacy && sha256Hex(`${legacy.passwordSalt}:${password}`) === legacy.passwordHash) {
+                const migrated = await firebaseAuthCall("accounts:signUp", {
+                  email,
+                  password,
+                  returnSecureToken: true
+                });
+                if (migrated.ok) {
+                  const newUid = String(migrated.data.localId || "");
+                  await rtdbPut(`uid_map/${sanitizeSegment(newUid)}`, {
+                    ownerId: String(legacy.userId || newUid),
+                    email,
+                    migratedAt: Date.now()
+                  });
+                  await rtdbDelete(`legacy_accounts/${emailKey}`).catch(() => {});
+                  fbRes = migrated;
+                }
+              }
+            }
           }
-          const nowMs = Date.now();
-          const refreshToken = generateRandomHex(24);
-          await rtdbPut(`sessions/${refreshToken}`, { userId: acc.userId, email, createdAt: nowMs });
-          this.setActiveSessionHint(acc.userId, email);
-          return makeResponse(200, buildSessionResponse(acc.userId, email, refreshToken, nowMs));
+          if (!fbRes.ok) {
+            const mapped = mapFirebaseAuthError(fbRes.data?.error?.message, "Invalid login credentials");
+            return makeResponse(mapped.status, authError(mapped.message, mapped.code));
+          }
+          const userId = String(fbRes.data.localId || "");
+          const idToken = String(fbRes.data.idToken || "");
+          const refreshToken = String(fbRes.data.refreshToken || "");
+          const expiresIn = Number(fbRes.data.expiresIn || 3600);
+          const existingMap = await rtdbGet(`uid_map/${sanitizeSegment(userId)}`).catch(() => null);
+          if (!existingMap) {
+            const legacy = await rtdbGet(`legacy_accounts/${emailKey}`).catch(() => null);
+            await rtdbPut(`uid_map/${sanitizeSegment(userId)}`, {
+              ownerId: String(legacy?.userId || userId),
+              email,
+              linkedAt: Date.now()
+            }).catch(() => {});
+          }
+          this.setActiveSessionHint(userId, email);
+          return makeResponse(200, buildSessionResponse(userId, email, refreshToken, Date.now(), idToken, expiresIn));
         }
         if (grantType === "refresh_token") {
           const token = String(bodyObj.refresh_token || "").trim();
-          const session = token ? await rtdbGet(`sessions/${sanitizeSegment(token)}`) : null;
-          const userId = session?.userId || caller?.userId;
-          const email = session?.email || caller?.email || "";
+          if (token) {
+            const fbRefresh = await firebaseTokenRefresh(token);
+            if (fbRefresh.ok && fbRefresh.data?.user_id) {
+              const userId = String(fbRefresh.data.user_id);
+              const idToken = String(fbRefresh.data.id_token || "");
+              const nextToken = String(fbRefresh.data.refresh_token || token);
+              const expiresIn = Number(fbRefresh.data.expires_in || 3600);
+              const mapped = await rtdbGet(`uid_map/${sanitizeSegment(userId)}`).catch(() => null);
+              const email = caller?.email || mapped?.email || "";
+              this.setActiveSessionHint(userId, email);
+              return makeResponse(200, buildSessionResponse(userId, email, nextToken, Date.now(), idToken, expiresIn));
+            }
+          }
+          const legacySession = token ? await rtdbGet(`legacy_sessions/${sanitizeSegment(token)}`) : null;
+          const userId = legacySession?.userId || caller?.userId;
+          const email = legacySession?.email || caller?.email || "";
           if (!userId) {
             return makeResponse(401, authError("Invalid refresh token", "invalid_grant"));
           }
@@ -1526,13 +1835,17 @@ export const FirebaseBackend = {
         if (!caller?.userId) {
           return makeResponse(401, authError("Invalid JWT", "bad_jwt"));
         }
-        if (method === "PUT" && bodyObj.password && caller.email) {
-          const salt = generateRandomHex(16);
-          await rtdbPatch(`accounts/${sha256Hex(caller.email.toLowerCase())}`, {
-            passwordSalt: salt,
-            passwordHash: sha256Hex(`${salt}:${bodyObj.password}`),
-            updatedAt: Date.now()
+        if (method === "PUT" && bodyObj.password) {
+          const authHeader = String(headers.authorization || "").replace(/^Bearer\s+/i, "").trim();
+          const upd = await firebaseAuthCall("accounts:update", {
+            idToken: authHeader,
+            password: String(bodyObj.password),
+            returnSecureToken: true
           });
+          if (!upd.ok) {
+            const mapped = mapFirebaseAuthError(upd.data?.error?.message, "Password update failed.");
+            return makeResponse(mapped.status, authError(mapped.message, mapped.code));
+          }
         }
         return makeResponse(200, buildUserJson(caller.userId, caller.email));
       }
@@ -1543,15 +1856,19 @@ export const FirebaseBackend = {
 
       if (path.endsWith("/functions/v1/delete-account")) {
         if (!caller?.userId) return makeResponse(401, authError("Unauthorized", "unauthorized"));
-        if (caller.email) {
-          const emailKey = sha256Hex(caller.email.toLowerCase());
-          const account = await rtdbGet(`accounts/${emailKey}`).catch(() => null);
-          if (account?.sessionToken) {
-            await rtdbDelete(`sessions/${sanitizeSegment(account.sessionToken)}`).catch(() => {});
-          }
-          await rtdbDelete(`accounts/${emailKey}`);
+        const ownerSeg = sanitizeSegment(await resolveEffectiveOwnerId(caller.userId));
+        const authHeader = String(headers.authorization || "").replace(/^Bearer\s+/i, "").trim();
+        if (authHeader) {
+          await firebaseAuthCall("accounts:delete", { idToken: authHeader }).catch(() => {});
         }
-        await rtdbDelete(`users/${sanitizeSegment(caller.userId)}`);
+        if (caller.email) {
+          await rtdbDelete(`legacy_accounts/${sha256Hex(caller.email.toLowerCase())}`).catch(() => {});
+        }
+        await rtdbDelete(`uid_map/${sanitizeSegment(caller.userId)}`).catch(() => {});
+        await rtdbDelete(`users/${ownerSeg}`).catch(() => {});
+        if (ownerSeg !== sanitizeSegment(caller.userId)) {
+          await rtdbDelete(`users/${sanitizeSegment(caller.userId)}`).catch(() => {});
+        }
         this.setActiveSessionHint(null, null);
         return makeResponse(200, { ok: true });
       }
@@ -1578,7 +1895,16 @@ export const FirebaseBackend = {
         if (session.status !== "approved") {
           return makeResponse(409, jsonError("TV login pending approval"));
         }
-        const refreshToken = session.sessionToken || generateRandomHex(24);
+        const refreshToken = String(session.sessionToken || generateRandomHex(24));
+        let accessToken = session.idToken || null;
+        let expiresIn = 3600;
+        let nextRefresh = refreshToken;
+        const refreshed = await firebaseTokenRefresh(refreshToken).catch(() => ({ ok: false }));
+        if (refreshed.ok && refreshed.data?.id_token) {
+          accessToken = String(refreshed.data.id_token);
+          nextRefresh = String(refreshed.data.refresh_token || refreshToken);
+          expiresIn = Number(refreshed.data.expires_in || 3600);
+        }
         await rtdbPatch(`tv_logins/${sanitizeSegment(deviceCode)}`, { status: "consumed" });
         if (session.user_code) {
           await rtdbPatch(`tv_login_user_codes/${sanitizeSegment(String(session.user_code).toUpperCase())}`, {
@@ -1588,7 +1914,7 @@ export const FirebaseBackend = {
         this.setActiveSessionHint(session.userId, session.email);
         return makeResponse(
           200,
-          buildSessionResponse(session.userId, session.email, refreshToken, Date.now())
+          buildSessionResponse(session.userId, session.email, nextRefresh, Date.now(), accessToken, expiresIn)
         );
       }
 

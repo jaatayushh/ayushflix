@@ -13,9 +13,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -26,8 +28,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.nuvio.app.core.auth.AuthRepository
 import com.nuvio.app.core.auth.DeviceLinkAuthFailure
 import com.nuvio.app.core.auth.DeviceLinkAuthState
+import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.compose_auth_link_cancel
 import nuvio.composeapp.generated.resources.compose_auth_link_code_expired
@@ -51,21 +55,88 @@ internal fun DeviceLinkAuthSection(
     onCancel: () -> Unit,
 ) {
     val uriHandler = LocalUriHandler.current
+    val scope = rememberCoroutineScope()
     var openFailed by remember(state) { mutableStateOf(false) }
+    var autoOpenGoogle by remember { mutableStateOf(false) }
+    var isNativeGoogleSigningIn by remember { mutableStateOf(false) }
+    var nativeGoogleError by remember { mutableStateOf<String?>(null) }
+
+    val launchNativeGoogleSignIn = rememberGoogleSignInLauncher(
+        onIdToken = { idToken ->
+            scope.launch {
+                val res = AuthRepository.signInWithGoogleIdToken(idToken)
+                isNativeGoogleSigningIn = false
+                if (res.isFailure) {
+                    nativeGoogleError = res.exceptionOrNull()?.message ?: "Google sign-in failed."
+                }
+            }
+        },
+        onFallbackBrowser = {
+            isNativeGoogleSigningIn = false
+            nativeGoogleError = null
+            autoOpenGoogle = true
+            onStart()
+        },
+        onCancelled = {
+            isNativeGoogleSigningIn = false
+        },
+        onError = { msg ->
+            isNativeGoogleSigningIn = false
+            nativeGoogleError = msg
+        },
+    )
 
     when (state) {
         DeviceLinkAuthState.Idle -> {
-            AuthSecondaryButton(
-                text = stringResource(Res.string.compose_auth_link_sign_in),
-                enabled = enabled,
-                height = height,
-                scale = scale,
-                onClick = onStart,
-            )
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                AuthSecondaryButton(
+                    text = if (isNativeGoogleSigningIn) "Signing in with Google…" else "Continue with Google",
+                    enabled = enabled && !isNativeGoogleSigningIn,
+                    height = height,
+                    scale = scale,
+                    onClick = {
+                        nativeGoogleError = null
+                        isNativeGoogleSigningIn = true
+                        launchNativeGoogleSignIn()
+                    },
+                )
+
+                nativeGoogleError?.let { errText ->
+                    Spacer(modifier = Modifier.height(8.dp * scale))
+                    Text(
+                        text = errText,
+                        modifier = Modifier.fillMaxWidth(),
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            color = MaterialTheme.colorScheme.error,
+                            fontSize = (13f * scale).sp,
+                            lineHeight = (18f * scale).sp,
+                        ),
+                        textAlign = TextAlign.Center,
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(10.dp * scale))
+
+                AuthSecondaryButton(
+                    text = stringResource(Res.string.compose_auth_link_sign_in),
+                    enabled = enabled && !isNativeGoogleSigningIn,
+                    height = height,
+                    scale = scale,
+                    onClick = {
+                        nativeGoogleError = null
+                        autoOpenGoogle = false
+                        onStart()
+                    },
+                )
+            }
         }
         DeviceLinkAuthState.Starting -> {
             AuthSecondaryButton(
-                text = stringResource(Res.string.compose_auth_link_creating_code),
+                text = if (autoOpenGoogle) "Opening Google Sign-In…"
+                else stringResource(Res.string.compose_auth_link_creating_code),
                 enabled = false,
                 height = height,
                 scale = scale,
@@ -73,6 +144,15 @@ internal fun DeviceLinkAuthSection(
             )
         }
         is DeviceLinkAuthState.Waiting -> {
+            LaunchedEffect(state.code) {
+                if (autoOpenGoogle) {
+                    autoOpenGoogle = false
+                    val sep = if ('?' in state.verificationUrl) "&" else "?"
+                    openFailed = runCatching {
+                        uriHandler.openUri("${state.verificationUrl}${sep}provider=google")
+                    }.isFailure
+                }
+            }
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -160,6 +240,7 @@ internal fun DeviceLinkAuthSection(
             }
         }
         is DeviceLinkAuthState.Failed -> {
+            autoOpenGoogle = false
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally,
