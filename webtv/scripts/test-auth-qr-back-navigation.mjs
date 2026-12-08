@@ -162,3 +162,61 @@ test("Back on the QR sign-in screen opened from Settings returns to Settings", a
   );
   assert.equal(history.index, 0, "one history step back was requested");
 });
+
+test("AuthQrSignIn mount auto-starts QR on official server and keeps email default on custom server", async () => {
+  for (const isCustom of [false, true]) {
+    let startQrCalls = 0;
+    const mountInternals = {
+      Router: { stack: [] },
+      ScreenUtils: { show: () => {}, indexFocusables: () => {}, setInitialFocus: () => {} },
+      AuthManager: { isAuthenticated: false },
+      I18n: { t: (key) => key },
+      renderBrandWordmarkImage: () => "",
+      PluginManager: { listRepositories: () => [] },
+      ProfileManager: { getActiveProfileId: () => 1 },
+      ServerConfigurationStore: {
+        getActive: () => ({
+          isCustom,
+          backendUrl: "https://movieauth-46600-default-rtdb.firebaseio.com",
+          publishableKey: "key",
+          capabilities: { emailPasswordAuth: true, tvLogin: true, watchParty: true }
+        })
+      },
+      WatchProgressStore: { getAll: () => [] },
+      addonRepository: { getInstalledAddonUrls: () => [] },
+      savedLibraryRepository: { getAll: async () => [] },
+      supportsEmailPasswordAuth: (cfg) => Boolean(cfg?.capabilities?.emailPasswordAuth),
+      supportsTvLogin: (cfg) => Boolean(cfg?.capabilities?.tvLogin),
+      connectedAccountIdentity: () => ({ email: "", userId: "" }),
+      escapeHtml: (v) => String(v ?? "")
+    };
+    const mountMethods = loadFactory(
+      "js/ui/screens/account/authQrSignInScreenMethods-01-mount.js",
+      "createAuthQrSignInScreenMethods01",
+      mountInternals,
+      { document: { getElementById: () => ({ addEventListener: () => {}, querySelector: () => null, innerHTML: "" }) } }
+    )();
+    const screen = {
+      ...mountMethods,
+      getLeftDescription: () => "",
+      getCardSubtitle: () => "",
+      renderTermsAcknowledgement: () => "",
+      renderActions: () => "",
+      bindControls: () => {},
+      setStatus: () => {},
+      startQr: async () => {
+        startQrCalls += 1;
+      }
+    };
+    await screen.mount({ onboardingMode: true });
+    if (!isCustom) {
+      assert.equal(screen.useQrLogin, true, "official Ayushflix should default to QR login");
+      assert.equal(screen.useEmailLogin, false);
+      assert.equal(startQrCalls, 1, "QR generation should start automatically on launch");
+    } else {
+      assert.equal(screen.useQrLogin, false, "custom server should keep email login default");
+      assert.equal(screen.useEmailLogin, true);
+      assert.equal(startQrCalls, 0);
+    }
+  }
+});

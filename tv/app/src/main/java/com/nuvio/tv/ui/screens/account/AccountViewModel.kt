@@ -93,6 +93,12 @@ class AccountViewModel @Inject constructor(
     val usesEmailPasswordLogin: Boolean
         get() = serverConfiguration.capabilities.emailPasswordAuth
 
+    val supportsQrLogin: Boolean
+        get() = serverConfiguration.capabilities.tvLogin
+
+    val isCustomServer: Boolean
+        get() = serverConfiguration.isCustom
+
     init {
         observeAuthState()
         observeProfileNames()

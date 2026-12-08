@@ -97,7 +97,8 @@ fun AuthQrSignInScreen(
     val isSignedIn = fullAccount != null
     val isOnboardingMode = onContinue != null
     val useEmailLogin = viewModel.usesEmailPasswordLogin
-    var forceQrMode by rememberSaveable { mutableStateOf(false) }
+    val supportsQrLogin = viewModel.supportsQrLogin
+    var forceQrMode by rememberSaveable { mutableStateOf(supportsQrLogin && !viewModel.isCustomServer) }
     val showEmailLogin = useEmailLogin && !forceQrMode
     val useQrLogin = !showEmailLogin
     val isApproved = remember(uiState.qrLoginStatus) {
@@ -137,7 +138,7 @@ fun AuthQrSignInScreen(
         }
     }
 
-    LaunchedEffect(uiState.authState, isSignedIn, uiState.qrLoginCode, uiState.isLoading, uiState.error, exitRequested) {
+    LaunchedEffect(useQrLogin, uiState.authState, isSignedIn, uiState.qrLoginCode, uiState.isLoading, uiState.error, exitRequested) {
         if (
             useQrLogin &&
             !exitRequested &&
