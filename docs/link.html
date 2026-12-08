@@ -1,0 +1,718 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ayushflix — Approve Device Sign-In</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0b0d12;
+      --card: #131722;
+      --card-border: rgba(255, 255, 255, 0.09);
+      --field: rgba(255, 255, 255, 0.05);
+      --field-border: rgba(255, 255, 255, 0.14);
+      --text: #f5f7f8;
+      --muted: #98a2b3;
+      --accent: #e50914;
+      --accent-hover: #ff2531;
+      --success: #22c55e;
+      --warning: #f59e0b;
+      --error: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background:
+        radial-gradient(circle at 20% 0%, rgba(229, 9, 20, 0.18), transparent 45%),
+        radial-gradient(circle at 80% 100%, rgba(59, 130, 246, 0.12), transparent 45%),
+        var(--bg);
+      color: var(--text);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 20px 14px;
+    }
+    .shell {
+      width: 100%;
+      max-width: 440px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      margin-bottom: 4px;
+    }
+    .brand-badge {
+      background: var(--accent);
+      color: #fff;
+      font-weight: 800;
+      font-size: 13px;
+      letter-spacing: 0.14em;
+      padding: 6px 12px;
+      border-radius: 999px;
+      text-transform: uppercase;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 18px;
+      padding: 20px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+    }
+    h1 {
+      margin: 0 0 6px;
+      font-size: 20px;
+      font-weight: 700;
+      text-align: center;
+    }
+    .subtitle {
+      margin: 0;
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.45;
+      text-align: center;
+    }
+    .code-row {
+      display: flex;
+      gap: 8px;
+      margin-top: 14px;
+    }
+    input {
+      width: 100%;
+      background: var(--field);
+      border: 1px solid var(--field-border);
+      border-radius: 12px;
+      color: var(--text);
+      padding: 12px 14px;
+      font-size: 15px;
+      outline: none;
+    }
+    input:focus {
+      border-color: rgba(255, 255, 255, 0.42);
+    }
+    input.code-input {
+      font-weight: 700;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      text-align: center;
+      font-size: 18px;
+    }
+    button {
+      border: 0;
+      border-radius: 12px;
+      padding: 12px 16px;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s ease, opacity 0.15s ease;
+    }
+    button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+    .btn-primary {
+      background: var(--accent);
+      color: #fff;
+      width: 100%;
+    }
+    .btn-primary:hover:not(:disabled) { background: var(--accent-hover); }
+    .btn-secondary {
+      background: rgba(255, 255, 255, 0.09);
+      color: var(--text);
+      white-space: nowrap;
+    }
+    .btn-secondary:hover:not(:disabled) { background: rgba(255, 255, 255, 0.16); }
+    .btn-ghost {
+      background: transparent;
+      color: var(--muted);
+      padding: 8px 10px;
+      font-size: 13px;
+    }
+    .btn-ghost:hover:not(:disabled) { color: var(--text); }
+    .device-box {
+      margin-top: 14px;
+      padding: 14px;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .device-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-size: 14px;
+    }
+    .pill {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .pill-pending { background: rgba(245, 158, 11, 0.16); color: #fcd34d; }
+    .pill-approved { background: rgba(34, 197, 94, 0.16); color: #86efac; }
+    .pill-error { background: rgba(239, 68, 68, 0.16); color: #fca5a5; }
+    .tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .tab {
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--muted);
+      padding: 10px;
+      border-radius: 10px;
+      font-size: 14px;
+    }
+    .tab.active {
+      background: #f5f7f8;
+      color: #0b0d12;
+    }
+    .stack {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .status-banner {
+      margin-top: 12px;
+      padding: 12px 14px;
+      border-radius: 12px;
+      font-size: 14px;
+      line-height: 1.45;
+    }
+    .banner-error { background: rgba(239, 68, 68, 0.15); border: 1px solid rgba(239, 68, 68, 0.35); color: #fecaca; }
+    .banner-success { background: rgba(34, 197, 94, 0.15); border: 1px solid rgba(34, 197, 94, 0.35); color: #bbf7d0; }
+    .banner-info { background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.12); color: #e2e8f0; }
+    .hidden { display: none !important; }
+    .account-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .email-label {
+      font-size: 14px;
+      color: var(--text);
+      font-weight: 600;
+      word-break: break-all;
+    }
+    .muted-small { font-size: 12px; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <div class="brand">
+      <span class="brand-badge">Ayushflix</span>
+    </div>
+
+    <section class="card">
+      <h1>Approve Device Sign-In</h1>
+      <p class="subtitle">Verify the code shown on your TV or device screen, then confirm below.</p>
+
+      <div class="code-row">
+        <input id="code-input" class="code-input" type="text" maxlength="8" placeholder="ABC123" autocomplete="off" />
+        <button id="lookup-btn" class="btn-secondary" type="button">Check</button>
+      </div>
+
+      <div id="device-box" class="device-box hidden">
+        <div class="device-meta">
+          <span class="muted-small">Device</span>
+          <strong id="device-name">-</strong>
+        </div>
+        <div class="device-meta">
+          <span class="muted-small">Status</span>
+          <span id="device-status" class="pill pill-pending">Pending</span>
+        </div>
+        <div class="device-meta">
+          <span class="muted-small">Time left</span>
+          <span id="device-expiry" class="muted-small">--:--</span>
+        </div>
+      </div>
+
+      <div id="code-banner" class="status-banner hidden"></div>
+    </section>
+
+    <section id="auth-card" class="card">
+      <div id="signed-out-panel">
+        <div class="tabs">
+          <button id="tab-signin" class="tab active" type="button">Sign In</button>
+          <button id="tab-signup" class="tab" type="button">Create Account</button>
+        </div>
+        <form id="auth-form" class="stack">
+          <input id="email-input" type="email" placeholder="Email address" autocomplete="email" required />
+          <input id="password-input" type="password" placeholder="Password (min 6 characters)" autocomplete="current-password" required />
+          <button id="auth-submit-btn" class="btn-primary" type="submit">Sign In &amp; Approve Device</button>
+        </form>
+      </div>
+
+      <div id="signed-in-panel" class="hidden">
+        <div class="account-header">
+          <div>
+            <div class="muted-small">Signed in as</div>
+            <div id="signed-in-email" class="email-label"></div>
+          </div>
+          <button id="signout-btn" class="btn-ghost" type="button">Switch Account</button>
+        </div>
+        <button id="approve-btn" class="btn-primary" type="button">Approve Device Sign-In</button>
+      </div>
+
+      <div id="action-banner" class="status-banner hidden"></div>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      const BASE_URL = "https://movieauth-46600-default-rtdb.firebaseio.com/ayushflix_v3";
+      const SESSION_STORAGE_KEY = "ayushflix_qr_web_auth_v1";
+
+      const SHA256_K = [
+        0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+        0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+        0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+        0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+        0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+        0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+        0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+        0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2
+      ];
+
+      function utf8Bytes(str) {
+        if (typeof TextEncoder !== "undefined") {
+          return Array.from(new TextEncoder().encode(String(str || "")));
+        }
+        const raw = unescape(encodeURIComponent(String(str || "")));
+        const arr = [];
+        for (let i = 0; i < raw.length; i += 1) arr.push(raw.charCodeAt(i));
+        return arr;
+      }
+
+      function rotr(x, n) {
+        return (x >>> n) | (x << (32 - n));
+      }
+
+      function sha256Hex(str) {
+        const bytes = utf8Bytes(str);
+        const bitLen = bytes.length * 8;
+        bytes.push(0x80);
+        while ((bytes.length + 8) % 64 !== 0) bytes.push(0);
+        const hi = Math.floor(bitLen / 0x100000000);
+        const lo = bitLen >>> 0;
+        for (let i = 3; i >= 0; i -= 1) bytes.push((hi >>> (i * 8)) & 0xff);
+        for (let i = 3; i >= 0; i -= 1) bytes.push((lo >>> (i * 8)) & 0xff);
+
+        const h = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
+        const w = new Array(64);
+        for (let offset = 0; offset < bytes.length; offset += 64) {
+          for (let i = 0; i < 16; i += 1) {
+            const j = offset + i * 4;
+            w[i] = (bytes[j] << 24) | (bytes[j + 1] << 16) | (bytes[j + 2] << 8) | bytes[j + 3];
+          }
+          for (let i = 16; i < 64; i += 1) {
+            const s0 = rotr(w[i - 15], 7) ^ rotr(w[i - 15], 18) ^ (w[i - 15] >>> 3);
+            const s1 = rotr(w[i - 2], 17) ^ rotr(w[i - 2], 19) ^ (w[i - 2] >>> 10);
+            w[i] = (w[i - 16] + s0 + w[i - 7] + s1) | 0;
+          }
+          let [a, b, c, d, e, f, g, hh] = h;
+          for (let i = 0; i < 64; i += 1) {
+            const S1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
+            const ch = (e & f) ^ (~e & g);
+            const t1 = (hh + S1 + ch + SHA256_K[i] + w[i]) | 0;
+            const S0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22);
+            const maj = (a & b) ^ (a & c) ^ (b & c);
+            const t2 = (S0 + maj) | 0;
+            hh = g; g = f; f = e; e = (d + t1) | 0;
+            d = c; c = b; b = a; a = (t1 + t2) | 0;
+          }
+          h[0] = (h[0] + a) | 0; h[1] = (h[1] + b) | 0; h[2] = (h[2] + c) | 0; h[3] = (h[3] + d) | 0;
+          h[4] = (h[4] + e) | 0; h[5] = (h[5] + f) | 0; h[6] = (h[6] + g) | 0; h[7] = (h[7] + hh) | 0;
+        }
+        return h.map((v) => (v >>> 0).toString(16).padStart(8, "0")).join("");
+      }
+
+      function randomHex(byteCount) {
+        const arr = new Uint8Array(byteCount);
+        if (window.crypto && window.crypto.getRandomValues) {
+          window.crypto.getRandomValues(arr);
+        } else {
+          for (let i = 0; i < arr.length; i += 1) arr[i] = Math.floor(Math.random() * 256);
+        }
+        return Array.from(arr, (b) => b.toString(16).padStart(2, "0")).join("");
+      }
+
+      function uuidV4() {
+        const r = randomHex(16);
+        return `${r.slice(0, 8)}-${r.slice(8, 12)}-4${r.slice(13, 16)}-a${r.slice(17, 20)}-${r.slice(20, 32)}`;
+      }
+
+      function sanitizeSeg(raw) {
+        return String(raw || "").trim().replace(/[^A-Za-z0-9_-]/g, "_") || "default";
+      }
+
+      function normalizeCode(raw) {
+        return String(raw || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+      }
+
+      async function rtdb(path, method = "GET", body = null) {
+        const clean = String(path || "").replace(/^\/+/, "");
+        const res = await fetch(`${BASE_URL}/${clean}.json`, {
+          method,
+          headers: {
+            Accept: "application/json",
+            ...(body !== null ? { "Content-Type": "application/json" } : {})
+          },
+          ...(body !== null ? { body: JSON.stringify(body) } : {})
+        });
+        if (!res.ok) {
+          throw new Error(`Request failed (HTTP ${res.status})`);
+        }
+        const text = (await res.text()).trim();
+        if (!text || text === "null") return null;
+        return JSON.parse(text);
+      }
+
+      const codeInput = document.getElementById("code-input");
+      const lookupBtn = document.getElementById("lookup-btn");
+      const deviceBox = document.getElementById("device-box");
+      const deviceNameEl = document.getElementById("device-name");
+      const deviceStatusEl = document.getElementById("device-status");
+      const deviceExpiryEl = document.getElementById("device-expiry");
+      const codeBanner = document.getElementById("code-banner");
+
+      const signedOutPanel = document.getElementById("signed-out-panel");
+      const signedInPanel = document.getElementById("signed-in-panel");
+      const signedInEmailEl = document.getElementById("signed-in-email");
+      const tabSignIn = document.getElementById("tab-signin");
+      const tabSignUp = document.getElementById("tab-signup");
+      const authForm = document.getElementById("auth-form");
+      const emailInput = document.getElementById("email-input");
+      const passwordInput = document.getElementById("password-input");
+      const authSubmitBtn = document.getElementById("auth-submit-btn");
+      const approveBtn = document.getElementById("approve-btn");
+      const signOutBtn = document.getElementById("signout-btn");
+      const actionBanner = document.getElementById("action-banner");
+
+      let authMode = "signin";
+      let currentCode = "";
+      let currentRecord = null;
+      let expiryTimer = null;
+      let activeSession = loadSavedSession();
+
+      function loadSavedSession() {
+        try {
+          const parsed = JSON.parse(localStorage.getItem(SESSION_STORAGE_KEY) || "null");
+          if (parsed && parsed.userId && parsed.email) return parsed;
+        } catch (_) {}
+        return null;
+      }
+
+      function saveSession(session) {
+        activeSession = session;
+        try {
+          if (session) {
+            localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(session));
+          } else {
+            localStorage.removeItem(SESSION_STORAGE_KEY);
+          }
+        } catch (_) {}
+        renderAuthState();
+      }
+
+      function showBanner(el, kind, message) {
+        if (!message) {
+          el.className = "status-banner hidden";
+          el.textContent = "";
+          return;
+        }
+        el.className = `status-banner banner-${kind}`;
+        el.textContent = message;
+      }
+
+      function renderAuthState() {
+        if (activeSession) {
+          signedOutPanel.classList.add("hidden");
+          signedInPanel.classList.remove("hidden");
+          signedInEmailEl.textContent = activeSession.email;
+        } else {
+          signedInPanel.classList.add("hidden");
+          signedOutPanel.classList.remove("hidden");
+        }
+        updateSubmitLabels();
+      }
+
+      function updateSubmitLabels() {
+        authSubmitBtn.textContent =
+          authMode === "signin" ? "Sign In & Approve Device" : "Create Account & Approve Device";
+        tabSignIn.classList.toggle("active", authMode === "signin");
+        tabSignUp.classList.toggle("active", authMode === "signup");
+        passwordInput.autocomplete = authMode === "signin" ? "current-password" : "new-password";
+      }
+
+      function stopTimer() {
+        if (expiryTimer) {
+          clearInterval(expiryTimer);
+          expiryTimer = null;
+        }
+      }
+
+      function startTimer(expiresAtMs) {
+        stopTimer();
+        if (!expiresAtMs) {
+          deviceExpiryEl.textContent = "--:--";
+          return;
+        }
+        const tick = () => {
+          const remaining = Math.max(0, Math.floor((expiresAtMs - Date.now()) / 1000));
+          const mins = String(Math.floor(remaining / 60)).padStart(2, "0");
+          const secs = String(remaining % 60).padStart(2, "0");
+          deviceExpiryEl.textContent = `${mins}:${secs}`;
+          if (remaining <= 0) {
+            stopTimer();
+            deviceStatusEl.className = "pill pill-error";
+            deviceStatusEl.textContent = "Expired";
+            showBanner(codeBanner, "error", "This QR code has expired. Refresh QR on your TV/device and try again.");
+          }
+        };
+        tick();
+        expiryTimer = setInterval(tick, 1000);
+      }
+
+      async function lookupCode(raw) {
+        const code = normalizeCode(raw);
+        currentCode = code;
+        currentRecord = null;
+        stopTimer();
+        showBanner(codeBanner, "info", "");
+        if (code.length < 4) {
+          deviceBox.classList.add("hidden");
+          if (raw) showBanner(codeBanner, "error", "Enter the 6-character code displayed on your TV or device.");
+          return null;
+        }
+        codeInput.value = code;
+        lookupBtn.disabled = true;
+        try {
+          const record = await rtdb(`tv_login_user_codes/${sanitizeSeg(code)}`);
+          if (!record || !record.device_code) {
+            deviceBox.classList.add("hidden");
+            showBanner(codeBanner, "error", "Code not found or expired. Refresh the QR code on your TV and retry.");
+            return null;
+          }
+          const detail = await rtdb(`tv_logins/${sanitizeSeg(record.device_code)}`).catch(() => null);
+          const merged = { ...record, ...(detail || {}) };
+          currentRecord = merged;
+
+          deviceBox.classList.remove("hidden");
+          const label = [merged.device_name, merged.device_type && `(${merged.device_type})`]
+            .filter(Boolean)
+            .join(" ");
+          deviceNameEl.textContent = label || "Ayushflix Device";
+
+          const expired = Number(merged.expires_at_ms || 0) > 0 && Date.now() > Number(merged.expires_at_ms);
+          const status = expired ? "expired" : String(merged.status || "pending").toLowerCase();
+          if (status === "approved" || status === "consumed") {
+            deviceStatusEl.className = "pill pill-approved";
+            deviceStatusEl.textContent = status === "consumed" ? "Completed" : "Approved";
+            startTimer(0);
+            showBanner(codeBanner, "success", "This device sign-in has already been approved.");
+          } else if (status === "expired") {
+            deviceStatusEl.className = "pill pill-error";
+            deviceStatusEl.textContent = "Expired";
+            startTimer(0);
+            showBanner(codeBanner, "error", "This code has expired. Refresh QR on your device to get a new one.");
+          } else {
+            deviceStatusEl.className = "pill pill-pending";
+            deviceStatusEl.textContent = "Waiting for approval";
+            startTimer(Number(merged.expires_at_ms || 0));
+          }
+          return merged;
+        } catch (err) {
+          deviceBox.classList.add("hidden");
+          showBanner(codeBanner, "error", err?.message || "Could not verify code.");
+          return null;
+        } finally {
+          lookupBtn.disabled = false;
+        }
+      }
+
+      async function authenticateWithEmail(email, password) {
+        const cleanEmail = String(email || "").trim().toLowerCase();
+        if (!cleanEmail.includes("@") || !cleanEmail.includes(".")) {
+          throw new Error("Enter a valid email address.");
+        }
+        if (String(password || "").length < 6) {
+          throw new Error("Password must be at least 6 characters.");
+        }
+        const emailKey = sha256Hex(cleanEmail);
+        const existing = await rtdb(`accounts/${emailKey}`);
+
+        if (authMode === "signin") {
+          if (!existing || sha256Hex(`${existing.passwordSalt}:${password}`) !== existing.passwordHash) {
+            throw new Error("Invalid email or password.");
+          }
+          return { userId: existing.userId, email: cleanEmail };
+        }
+
+        if (existing) {
+          throw new Error("Account already exists for this email. Switch to Sign In.");
+        }
+        const userId = uuidV4();
+        const salt = randomHex(16);
+        const passwordHash = sha256Hex(`${salt}:${password}`);
+        const nowMs = Date.now();
+        const refreshToken = randomHex(24);
+        await rtdb(`accounts/${emailKey}`, "PUT", {
+          userId,
+          email: cleanEmail,
+          passwordSalt: salt,
+          passwordHash,
+          sessionToken: refreshToken,
+          createdAt: nowMs,
+          updatedAt: nowMs
+        });
+        await rtdb(`sessions/${refreshToken}`, "PUT", {
+          userId,
+          email: cleanEmail,
+          createdAt: nowMs
+        });
+        await rtdb(`users/${sanitizeSeg(userId)}/profiles/items`, "PUT", [
+          {
+            id: `${sanitizeSeg(userId)}_1`,
+            user_id: userId,
+            profile_index: 1,
+            name: "Default",
+            avatar_color_hex: "#1E88E5",
+            uses_primary_addons: false,
+            uses_primary_plugins: false,
+            pin_enabled: false,
+            created_at: new Date(nowMs).toISOString(),
+            updated_at: new Date(nowMs).toISOString()
+          }
+        ]);
+        return { userId, email: cleanEmail };
+      }
+
+      async function approveCurrentCode(session) {
+        const code = normalizeCode(codeInput.value || currentCode);
+        if (code.length < 4) {
+          throw new Error("Enter the code shown on your TV or device first.");
+        }
+        const latest = await lookupCode(code);
+        if (!latest || !latest.device_code) {
+          throw new Error("Code not found or expired.");
+        }
+        if (Number(latest.expires_at_ms || 0) > 0 && Date.now() > Number(latest.expires_at_ms)) {
+          throw new Error("This code has expired. Refresh QR on your TV and retry.");
+        }
+        const status = String(latest.status || "pending").toLowerCase();
+        if (status === "consumed") {
+          throw new Error("This code was already used.");
+        }
+        const nowMs = Date.now();
+        const token = randomHex(24);
+        await rtdb(`sessions/${sanitizeSeg(token)}`, "PUT", {
+          userId: session.userId,
+          email: session.email,
+          createdAt: nowMs
+        });
+        const patch = {
+          status: "approved",
+          userId: session.userId,
+          email: session.email,
+          sessionToken: token,
+          approved_at_ms: nowMs
+        };
+        await rtdb(`tv_logins/${sanitizeSeg(latest.device_code)}`, "PATCH", patch);
+        await rtdb(`tv_login_user_codes/${sanitizeSeg(code)}`, "PATCH", patch);
+        await lookupCode(code);
+        showBanner(
+          actionBanner,
+          "success",
+          "Approved! Your TV / device will sign into " + session.email + " within a few seconds."
+        );
+      }
+
+      tabSignIn.addEventListener("click", () => {
+        authMode = "signin";
+        showBanner(actionBanner, "info", "");
+        updateSubmitLabels();
+      });
+
+      tabSignUp.addEventListener("click", () => {
+        authMode = "signup";
+        showBanner(actionBanner, "info", "");
+        updateSubmitLabels();
+      });
+
+      lookupBtn.addEventListener("click", () => {
+        showBanner(actionBanner, "info", "");
+        void lookupCode(codeInput.value);
+      });
+
+      codeInput.addEventListener("keydown", (event) => {
+        if (event.key === "Enter") {
+          event.preventDefault();
+          void lookupCode(codeInput.value);
+        }
+      });
+
+      signOutBtn.addEventListener("click", () => {
+        showBanner(actionBanner, "info", "");
+        saveSession(null);
+      });
+
+      authForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        showBanner(actionBanner, "info", "");
+        authSubmitBtn.disabled = true;
+        try {
+          const session = await authenticateWithEmail(emailInput.value, passwordInput.value);
+          saveSession(session);
+          passwordInput.value = "";
+          if (normalizeCode(codeInput.value).length >= 4) {
+            await approveCurrentCode(session);
+          } else {
+            showBanner(actionBanner, "info", "Signed in! Now enter your TV code above and tap Approve.");
+          }
+        } catch (err) {
+          showBanner(actionBanner, "error", err?.message || "Authentication failed.");
+        } finally {
+          authSubmitBtn.disabled = false;
+        }
+      });
+
+      approveBtn.addEventListener("click", async () => {
+        if (!activeSession) return;
+        showBanner(actionBanner, "info", "");
+        approveBtn.disabled = true;
+        try {
+          await approveCurrentCode(activeSession);
+        } catch (err) {
+          showBanner(actionBanner, "error", err?.message || "Failed to approve device.");
+        } finally {
+          approveBtn.disabled = false;
+        }
+      });
+
+      renderAuthState();
+      const params = new URLSearchParams(window.location.search);
+      const initialCode = normalizeCode(params.get("code") || params.get("user_code") || "");
+      if (initialCode) {
+        codeInput.value = initialCode;
+        void lookupCode(initialCode);
+      }
+    })();
+  </script>
+</body>
+</html>

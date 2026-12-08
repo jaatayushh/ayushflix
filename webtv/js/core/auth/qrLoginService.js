@@ -6,6 +6,7 @@ import { AuthState } from "./authState.js";
 import { fetchSupabaseAuth } from "./supabaseAuthFetch.js";
 import { ServerConfigurationStore } from "../../data/local/serverConfigurationStore.js";
 import { supportsTvLogin } from "../../core/server/serverConfiguration.js";
+import { FirebaseBackend } from "../firebase/firebaseBackend.js";
 
 let lastError = null;
 
@@ -223,6 +224,17 @@ async function ensureQrSessionAuthenticated({
     assertSessionGeneration(activeGeneration);
   };
   assertSessionGeneration(activeGeneration);
+  const activeConfiguration = ServerConfigurationStore.getActive();
+  const activeBackendBase = String(activeConfiguration?.backendUrl || "").replace(/\/+$/, "");
+  if (
+    activeBackendBase &&
+    FirebaseBackend.isFirebaseBackendUrl(
+      `${activeBackendBase}/rest/v1/rpc/start_device_login_session`,
+      activeConfiguration
+    )
+  ) {
+    return activeGeneration;
+  }
   if (forceNewAnonymous) {
     const wasAnonymous = SessionStore.isAnonymousSession;
     if (!wasAnonymous && SessionStore.refreshToken) {

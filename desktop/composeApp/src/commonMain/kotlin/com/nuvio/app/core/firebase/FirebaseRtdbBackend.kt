@@ -35,6 +35,7 @@ internal object FirebaseRtdbBackend {
     const val NAMESPACE = "ayushflix_v3"
     const val KOFI_URL = "https://ko-fi.com/jaatayushh"
     const val RELEASE_URL = "https://github.com/jaatayushh/ayushflix/releases/latest"
+    const val DEVICE_LINK_URL = "https://jaatayushh.github.io/ayushflix/link"
     const val SHARE_MESSAGE =
         "Hey! I just discovered a new movie streaming app which is free and the best one I have ever seen, here's the link: https://github.com/jaatayushh/ayushflix/releases/latest"
 
@@ -217,19 +218,26 @@ internal object FirebaseRtdbBackend {
         if (expiresAt > 0L && currentServerNowMs() > expiresAt) {
             error("This TV code has expired.")
         }
+        val latest = rtdbGet("tv_logins/${sanitizeSegment(deviceCode)}") as? JsonObject ?: lookup
+        if (latest["status"]?.jsonPrimitive?.contentOrNull?.equals("consumed", ignoreCase = true) == true) {
+            error("This TV code has already been used.")
+        }
         val token = sessionToken ?: generateRandomHex(24)
+        val approvedAtMs = currentServerNowMs()
         rtdbPut("sessions/${sanitizeSegment(token)}", buildJsonObject {
             put("userId", userId)
             put("email", email.orEmpty())
-            put("createdAt", currentServerNowMs())
+            put("createdAt", approvedAtMs)
         })
-        rtdbPatch("tv_logins/${sanitizeSegment(deviceCode)}", buildJsonObject {
+        val approvalPatch = buildJsonObject {
             put("status", "approved")
             put("userId", userId)
             put("email", email.orEmpty())
             put("sessionToken", token)
-            put("approved_at_ms", currentServerNowMs())
-        })
+            put("approved_at_ms", approvedAtMs)
+        }
+        rtdbPatch("tv_logins/${sanitizeSegment(deviceCode)}", approvalPatch)
+        rtdbPatch("tv_login_user_codes/$normalized", approvalPatch)
         Unit
     }
 
@@ -411,8 +419,23 @@ internal object FirebaseRtdbBackend {
     private suspend fun handleTvLoginExchange(body: JsonObject): FirebaseHttpResult {
         val code = body["code"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
         val nonce = body["device_nonce"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
-        val session = rtdbGet("tv_logins/${sanitizeSegment(code)}") as? JsonObject
-            ?: return FirebaseHttpResult(404, jsonError("TV login session not found"))
+        var deviceCode = code
+        var session = rtdbGet("tv_logins/${sanitizeSegment(code)}") as? JsonObject
+        if (session == null && code.isNotBlank()) {
+            val lookup = rtdbGet("tv_login_user_codes/${sanitizeSegment(code.uppercase())}") as? JsonObject
+            val resolvedDeviceCode = lookup?.get("device_code")?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+            if (resolvedDeviceCode != null) {
+                deviceCode = resolvedDeviceCode
+                session = (rtdbGet("tv_logins/${sanitizeSegment(resolvedDeviceCode)}") as? JsonObject) ?: lookup
+            }
+        }
+        if (session == null) {
+            return FirebaseHttpResult(404, jsonError("TV login session not found"))
+        }
+        val expiresAt = session["expires_at_ms"]?.jsonPrimitive?.longOrNull ?: 0L
+        if (expiresAt > 0L && currentServerNowMs() > expiresAt) {
+            return FirebaseHttpResult(410, jsonError("TV login code expired"))
+        }
         val expectedNonce = session["device_nonce"]?.jsonPrimitive?.contentOrNull.orEmpty()
         if (expectedNonce.isNotBlank() && nonce.isNotBlank() && expectedNonce != nonce) {
             return FirebaseHttpResult(403, jsonError("Invalid device nonce"))
@@ -423,7 +446,10 @@ internal object FirebaseRtdbBackend {
         val userId = session["userId"]?.jsonPrimitive?.contentOrNull.orEmpty()
         val email = session["email"]?.jsonPrimitive?.contentOrNull.orEmpty()
         val refreshToken = session["sessionToken"]?.jsonPrimitive?.contentOrNull ?: generateRandomHex(24)
-        rtdbPatch("tv_logins/${sanitizeSegment(code)}", buildJsonObject { put("status", "consumed") })
+        rtdbPatch("tv_logins/${sanitizeSegment(deviceCode)}", buildJsonObject { put("status", "consumed") })
+        session["user_code"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }?.let { userCode ->
+            runCatching { rtdbPatch("tv_login_user_codes/${sanitizeSegment(userCode.uppercase())}", buildJsonObject { put("status", "consumed") }) }
+        }
         setActiveSessionHint(userId, email)
         return FirebaseHttpResult(200, buildSessionResponse(userId, email, refreshToken, currentServerNowMs()).toString())
     }
@@ -1087,7 +1113,8 @@ internal object FirebaseRtdbBackend {
         val userCode = generatePartyCode()
         val nowMs = currentServerNowMs()
         val expiresMs = nowMs + 10 * 60 * 1000L
-        val verifyUrl = "${redirectBase.trimEnd('/').ifBlank { RELEASE_URL }}?code=$userCode"
+        val verifyBase = redirectBase.trimEnd('/').ifBlank { DEVICE_LINK_URL }
+        val verifyUrl = "$verifyBase?code=$userCode"
         val record = buildJsonObject {
             put("device_code", deviceCode)
             put("user_code", userCode)
@@ -1106,7 +1133,7 @@ internal object FirebaseRtdbBackend {
             put("user_code", userCode)
             put("code", userCode)
             put("web_url", verifyUrl)
-            put("verification_uri", redirectBase.ifBlank { RELEASE_URL })
+            put("verification_uri", verifyBase)
             put("verification_uri_complete", verifyUrl)
             put("expires_at", currentIsoTimestamp(expiresMs))
             put("poll_interval_seconds", 3)
@@ -1119,13 +1146,15 @@ internal object FirebaseRtdbBackend {
         val code = params["p_code"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
         val record = rtdbGet("tv_logins/${sanitizeSegment(code)}") as? JsonObject
             ?: rtdbGet("tv_login_user_codes/${sanitizeSegment(code.uppercase())}") as? JsonObject
+        val expiresMs = record?.get("expires_at_ms")?.jsonPrimitive?.longOrNull ?: 0L
         val status = when {
             record == null -> "expired"
-            (record["expires_at_ms"]?.jsonPrimitive?.longOrNull ?: 0L) in 1 until currentServerNowMs() -> "expired"
+            expiresMs in 1 until currentServerNowMs() -> "expired"
             else -> record["status"]?.jsonPrimitive?.contentOrNull ?: "pending"
         }
         val row = buildJsonObject {
             put("status", status)
+            if (expiresMs > 0L) put("expires_at", currentIsoTimestamp(expiresMs))
             put("poll_interval_seconds", 3)
         }
         return FirebaseHttpResult(200, buildJsonArray { add(row) }.toString())

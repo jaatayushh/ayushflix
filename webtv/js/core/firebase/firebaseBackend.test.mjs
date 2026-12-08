@@ -9,9 +9,11 @@ globalThis.localStorage = {
   removeItem: (k) => storage.delete(String(k))
 };
 
-const { FirebaseBackend, SupportPopupController, sha256Hex, FIREBASE_RTDB_BASE_URL } = await import(
+const { FirebaseBackend, SupportPopupController, sha256Hex, FIREBASE_RTDB_BASE_URL, DEVICE_LINK_URL } = await import(
   "./firebaseBackend.js"
 );
+const { QrLoginService } = await import("../auth/qrLoginService.js");
+const { SessionStore } = await import("../storage/sessionStore.js");
 const { RealtimeSocket } = await import("../network/realtimeClient.js");
 
 test("sha256Hex matches Node crypto SHA-256 across ASCII and UTF-8", () => {
@@ -216,6 +218,45 @@ test("FirebaseBackend handles email signup, signin, TV pairing, and Watch Party 
     });
     assert.equal(triggered, false);
     assert.equal(shown, false);
+
+    // WebTV QR Login flow works signed out in Firebase mode without anonymous signup crash
+    const hadDocument = Object.prototype.hasOwnProperty.call(globalThis, "document");
+    const prevDocument = globalThis.document;
+    globalThis.document = {};
+    try {
+      SessionStore.clear();
+      const qrStart = await QrLoginService.start();
+      assert.ok(qrStart && qrStart.code && qrStart.displayCode, QrLoginService.getLastError() || "qr start");
+      assert.equal(qrStart.verificationUri, DEVICE_LINK_URL);
+      assert.equal(qrStart.loginUrl, `${DEVICE_LINK_URL}?code=${qrStart.displayCode}`);
+
+      const pollPending = await QrLoginService.poll(qrStart.code, qrStart.deviceNonce);
+      assert.equal(pollPending?.status, "pending");
+
+      // Simulate web approval (/link?code=...)
+      const approveToken = "approvedtoken1234567890abcdef";
+      db.sessions[approveToken] = { userId: session.user.id, email: session.user.email, createdAt: Date.now() };
+      db.tv_logins[qrStart.code].status = "approved";
+      db.tv_logins[qrStart.code].userId = session.user.id;
+      db.tv_logins[qrStart.code].email = session.user.email;
+      db.tv_logins[qrStart.code].sessionToken = approveToken;
+      db.tv_login_user_codes[qrStart.displayCode].status = "approved";
+
+      const pollApproved = await QrLoginService.poll(qrStart.code, qrStart.deviceNonce);
+      assert.equal(pollApproved?.status, "approved");
+
+      const exchanged = await QrLoginService.exchange(qrStart.code, qrStart.deviceNonce);
+      assert.ok(exchanged && exchanged.access_token, QrLoginService.getLastError() || "qr exchange");
+      assert.equal(exchanged.user.email, session.user.email);
+      assert.equal(db.tv_logins[qrStart.code].status, "consumed");
+      assert.equal(db.tv_login_user_codes[qrStart.displayCode].status, "consumed");
+    } finally {
+      if (hadDocument) {
+        globalThis.document = prevDocument;
+      } else {
+        delete globalThis.document;
+      }
+    }
   } finally {
     globalThis.fetch = originalFetch;
   }

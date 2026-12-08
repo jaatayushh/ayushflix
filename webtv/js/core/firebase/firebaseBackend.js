@@ -4,6 +4,7 @@ export const FIREBASE_RTDB_BASE_URL = "https://movieauth-46600-default-rtdb.fire
 export const FIREBASE_NAMESPACE = "ayushflix_v3";
 export const KOFI_URL = "https://ko-fi.com/jaatayushh";
 export const RELEASE_URL = "https://github.com/jaatayushh/ayushflix/releases/latest";
+export const DEVICE_LINK_URL = "https://jaatayushh.github.io/ayushflix/link";
 
 const LAUNCH_COUNT_KEY = "ayushflix_launch_count";
 const DONOR_SUPPRESSED_KEY = "ayushflix_donor_suppressed";
@@ -771,7 +772,7 @@ async function handleRpc(fn, params, caller) {
       const deviceCode = generateRandomHex(12);
       const userCode = generatePartyCode();
       const expiresMs = nowMs + 10 * 60 * 1000;
-      const redirectBase = String(params.p_redirect_base_url || "").replace(/\/+$/, "") || RELEASE_URL;
+      const redirectBase = String(params.p_redirect_base_url || "").replace(/\/+$/, "") || DEVICE_LINK_URL;
       const verifyUrl = `${redirectBase}?code=${userCode}`;
       const record = {
         device_code: deviceCode,
@@ -804,13 +805,20 @@ async function handleRpc(fn, params, caller) {
       const record =
         (await rtdbGet(`tv_logins/${sanitizeSegment(code)}`)) ||
         (await rtdbGet(`tv_login_user_codes/${sanitizeSegment(code.toUpperCase())}`));
+      const expiresMs = Number(record?.expires_at_ms || 0);
       let status = "pending";
-      if (!record || (Number(record.expires_at_ms || 0) > 0 && nowMs > Number(record.expires_at_ms))) {
+      if (!record || (expiresMs > 0 && nowMs > expiresMs)) {
         status = "expired";
       } else {
         status = String(record.status || "pending");
       }
-      return makeResponse(200, [{ status, poll_interval_seconds: 3 }]);
+      return makeResponse(200, [
+        {
+          status,
+          ...(expiresMs > 0 ? { expires_at: new Date(expiresMs).toISOString() } : {}),
+          poll_interval_seconds: 3
+        }
+      ]);
     }
 
     case "get_avatar_catalog":
@@ -1551,8 +1559,19 @@ export const FirebaseBackend = {
       if (path.endsWith("/functions/v1/tv-logins-exchange")) {
         const code = String(bodyObj.code || "").trim();
         const nonce = String(bodyObj.device_nonce || "").trim();
-        const session = await rtdbGet(`tv_logins/${sanitizeSegment(code)}`);
+        let deviceCode = code;
+        let session = await rtdbGet(`tv_logins/${sanitizeSegment(code)}`);
+        if (!session && code) {
+          const lookup = await rtdbGet(`tv_login_user_codes/${sanitizeSegment(code.toUpperCase())}`);
+          if (lookup?.device_code) {
+            deviceCode = lookup.device_code;
+            session = (await rtdbGet(`tv_logins/${sanitizeSegment(deviceCode)}`)) || lookup;
+          }
+        }
         if (!session) return makeResponse(404, jsonError("Invalid TV login session"));
+        if (Number(session.expires_at_ms || 0) > 0 && Date.now() > Number(session.expires_at_ms)) {
+          return makeResponse(410, jsonError("TV login code expired"));
+        }
         if (session.device_nonce && nonce && session.device_nonce !== nonce) {
           return makeResponse(403, jsonError("TV login nonce mismatch"));
         }
@@ -1560,7 +1579,12 @@ export const FirebaseBackend = {
           return makeResponse(409, jsonError("TV login pending approval"));
         }
         const refreshToken = session.sessionToken || generateRandomHex(24);
-        await rtdbPatch(`tv_logins/${sanitizeSegment(code)}`, { status: "consumed" });
+        await rtdbPatch(`tv_logins/${sanitizeSegment(deviceCode)}`, { status: "consumed" });
+        if (session.user_code) {
+          await rtdbPatch(`tv_login_user_codes/${sanitizeSegment(String(session.user_code).toUpperCase())}`, {
+            status: "consumed"
+          }).catch(() => {});
+        }
         this.setActiveSessionHint(session.userId, session.email);
         return makeResponse(
           200,

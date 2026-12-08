@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ayushflix — Link Device</title>
+  <script>
+    (function () {
+      var target = "./link/" + (window.location.search || "") + (window.location.hash || "");
+      window.location.replace(target);
+    })();
+  </script>
+  <style>
+    body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: #0e0f12; color: #f5f7f8; display: grid; place-items: center; min-height: 100vh; }
+    a { color: #ff4b55; }
+  </style>
+</head>
+<body>
+  <p>Redirecting to <a href="./link/">Ayushflix Device Sign-In</a>…</p>
+</body>
+</html>
