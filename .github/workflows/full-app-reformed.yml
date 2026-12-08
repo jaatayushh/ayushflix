@@ -96,6 +96,7 @@ jobs:
 
   mobile-ios:
     name: Mobile iOS IPA
+    if: ${{ github.event_name == 'workflow_dispatch' }}
     runs-on: macos-26
     timeout-minutes: 60
     env:
@@ -505,7 +506,6 @@ jobs:
     if: ${{ !cancelled() && needs.mobile-android.result == 'success' && needs.tv-android.result == 'success' && needs.webtv-packages.result == 'success' && needs.desktop-windows.result == 'success' && needs.desktop-macos.result == 'success' }}
     needs:
       - mobile-android
-      - mobile-ios
       - tv-android
       - webtv-packages
       - desktop-windows
