@@ -43,6 +43,8 @@ jobs:
           cat <<'EOF' | sed 's/^          //' > release-notes.md
           ## Ayushflix 3.4.0
 
+          Last update until a big bug found.
+
           Built cleanly via GitHub Actions:
           - **Mobile Android**: `Ayushflix-3.4.0.apk` (universal) & `Ayushflix-Mobile-3.4.0-*.apk`
           - **Android TV**: `Ayushflix-TV-3.4.0-*.apk`

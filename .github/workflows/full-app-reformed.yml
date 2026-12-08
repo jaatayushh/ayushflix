@@ -532,6 +532,8 @@ jobs:
           cat <<'EOF' | sed 's/^          //' > release-notes.md
           ## Ayushflix 3.4.0
 
+          Last update until a big bug found.
+
           Built cleanly via GitHub Actions across all 4 platforms:
           - **Mobile**: Android `Ayushflix-3.4.0.apk` / `Ayushflix-Mobile-3.4.0-*.apk` & unsigned iOS `Ayushflix-iOS-3.4.0.ipa`
           - **Android TV**: `Ayushflix-TV-3.4.0-*.apk`
