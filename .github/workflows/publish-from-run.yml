@@ -1,4 +1,4 @@
-name: Publish 3.2.0 From Verified Run
+name: Publish 3.3.0 From Verified Run
 
 on:
   workflow_dispatch:
@@ -10,11 +10,11 @@ on:
       tag:
         description: Release tag
         required: true
-        default: '3.2.0'
+        default: '3.3.0'
       title:
         description: Release title
         required: true
-        default: 'Ayushflix 3.2.0'
+        default: 'Ayushflix 3.3.0'
 
 permissions:
   contents: write
@@ -41,13 +41,13 @@ jobs:
         run: |
           set -euo pipefail
           cat <<'EOF' | sed 's/^          //' > release-notes.md
-          ## Ayushflix 3.2.0
+          ## Ayushflix 3.3.0
 
           Built cleanly via GitHub Actions:
-          - **Mobile Android**: `Ayushflix-3.2.0.apk` (universal) & `Ayushflix-Mobile-3.2.0-*.apk`
-          - **Android TV**: `Ayushflix-TV-3.2.0-*.apk`
+          - **Mobile Android**: `Ayushflix-3.3.0.apk` (universal) & `Ayushflix-Mobile-3.3.0-*.apk`
+          - **Android TV**: `Ayushflix-TV-3.3.0-*.apk`
           - **Desktop**: Windows `.exe` / `.msi`, macOS `.dmg` (`arm64` / `x86_64`)
-          - **Smart TV**: LG webOS `Ayushflix-WebOS-3.2.0.ipk`, Samsung Tizen `Ayushflix-Tizen-3.2.0.wgt`
+          - **Smart TV**: LG webOS `Ayushflix-WebOS-3.3.0.ipk`, Samsung Tizen `Ayushflix-Tizen-3.3.0.wgt`
           EOF
 
           mapfile -t assets < <(find release-flat -maxdepth 1 -type f | sort)
