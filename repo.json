@@ -2,7 +2,7 @@
   "name": "Ayushflix Repository",
   "id": "com.ayushflix.repo",
   "packageName": "com.ayushflix.repo",
-  "description": "Official repository for Ayushflix v3.3.0 update redirect.",
+  "description": "Official repository for Ayushflix v3.4.0 update redirect.",
   "manifestVersion": 1,
   "pluginLists": [
     "https://raw.githubusercontent.com/jaatayushh/ayushflix/main/plugins.json"

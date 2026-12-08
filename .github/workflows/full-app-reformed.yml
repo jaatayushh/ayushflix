@@ -1,4 +1,4 @@
-name: Full App Reformed (3.3.0)
+name: Full App Reformed (3.4.0)
 
 on:
   push:
@@ -61,7 +61,7 @@ jobs:
 
       - name: Build Mobile full release APKs
         working-directory: mobile
-        run: ./gradlew :androidApp:assembleFullRelease -Pnuvio.app.versionName=3.3.0 --no-daemon --stacktrace
+        run: ./gradlew :androidApp:assembleFullRelease -Pnuvio.app.versionName=3.4.0 --no-daemon --stacktrace
 
       - name: Stage Mobile APK artifacts
         run: |
@@ -76,12 +76,12 @@ jobs:
           for apk in "${apks[@]}"; do
             base="$(basename "${apk}")"
             case "${base}" in
-              *-universal-*) out="Ayushflix-3.3.0.apk" ;;
-              *-arm64-v8a-*) out="Ayushflix-Mobile-3.3.0-arm64-v8a.apk" ;;
-              *-armeabi-v7a-*) out="Ayushflix-Mobile-3.3.0-armeabi-v7a.apk" ;;
-              *-x86_64-*) out="Ayushflix-Mobile-3.3.0-x86_64.apk" ;;
-              *-x86-*) out="Ayushflix-Mobile-3.3.0-x86.apk" ;;
-              *) out="Ayushflix-Mobile-3.3.0-${base}" ;;
+              *-universal-*) out="Ayushflix-3.4.0.apk" ;;
+              *-arm64-v8a-*) out="Ayushflix-Mobile-3.4.0-arm64-v8a.apk" ;;
+              *-armeabi-v7a-*) out="Ayushflix-Mobile-3.4.0-armeabi-v7a.apk" ;;
+              *-x86_64-*) out="Ayushflix-Mobile-3.4.0-x86_64.apk" ;;
+              *-x86-*) out="Ayushflix-Mobile-3.4.0-x86.apk" ;;
+              *) out="Ayushflix-Mobile-3.4.0-${base}" ;;
             esac
             cp "${apk}" "dist-release/mobile/${out}"
           done
@@ -187,7 +187,7 @@ jobs:
             echo "Expected iOS IPA was not produced." >&2
             exit 1
           fi
-          cp "${found}" "dist-release/ios/Ayushflix-iOS-3.3.0.ipa"
+          cp "${found}" "dist-release/ios/Ayushflix-iOS-3.4.0.ipa"
           ls -lh dist-release/ios/
 
       - name: Upload iOS IPA
@@ -260,12 +260,12 @@ jobs:
           for apk in "${apks[@]}"; do
             base="$(basename "${apk}")"
             case "${base}" in
-              *-universal-*) out="Ayushflix-TV-3.3.0-universal.apk" ;;
-              *-arm64-v8a-*) out="Ayushflix-TV-3.3.0-arm64-v8a.apk" ;;
-              *-armeabi-v7a-*) out="Ayushflix-TV-3.3.0-armeabi-v7a.apk" ;;
-              *-x86_64-*) out="Ayushflix-TV-3.3.0-x86_64.apk" ;;
-              *-x86-*) out="Ayushflix-TV-3.3.0-x86.apk" ;;
-              *) out="Ayushflix-TV-3.3.0-${base}" ;;
+              *-universal-*) out="Ayushflix-TV-3.4.0-universal.apk" ;;
+              *-arm64-v8a-*) out="Ayushflix-TV-3.4.0-arm64-v8a.apk" ;;
+              *-armeabi-v7a-*) out="Ayushflix-TV-3.4.0-armeabi-v7a.apk" ;;
+              *-x86_64-*) out="Ayushflix-TV-3.4.0-x86_64.apk" ;;
+              *-x86-*) out="Ayushflix-TV-3.4.0-x86.apk" ;;
+              *) out="Ayushflix-TV-3.4.0-${base}" ;;
             esac
             cp "${apk}" "dist-release/tv/${out}"
           done
@@ -319,10 +319,10 @@ jobs:
             echo "Expected Tizen .wgt was not created" >&2
             exit 1
           fi
-          cp "${ipks[0]}" dist-release/webtv/Ayushflix-WebOS-3.3.0.ipk
-          cp "${wgts[0]}" dist-release/webtv/Ayushflix-Tizen-3.3.0.wgt
-          IPK_SHA256="$(sha256sum dist-release/webtv/Ayushflix-WebOS-3.3.0.ipk | awk '{print $1}')"
-          IPK_SIZE="$(wc -c < dist-release/webtv/Ayushflix-WebOS-3.3.0.ipk | tr -d ' ')"
+          cp "${ipks[0]}" dist-release/webtv/Ayushflix-WebOS-3.4.0.ipk
+          cp "${wgts[0]}" dist-release/webtv/Ayushflix-Tizen-3.4.0.wgt
+          IPK_SHA256="$(sha256sum dist-release/webtv/Ayushflix-WebOS-3.4.0.ipk | awk '{print $1}')"
+          IPK_SIZE="$(wc -c < dist-release/webtv/Ayushflix-WebOS-3.4.0.ipk | tr -d ' ')"
           IPK_SHA256="${IPK_SHA256}" IPK_SIZE="${IPK_SIZE}" node -e '
             const fs = require("fs");
             const data = JSON.parse(fs.readFileSync("webosbrew-meta/webosbrew/apps.json", "utf8"));
@@ -418,10 +418,10 @@ jobs:
           New-Item -ItemType Directory -Force dist-release\windows | Out-Null
           $msi = Get-ChildItem desktop\composeApp\build\compose\release-msis\*.msi | Select-Object -First 1
           if (-not $msi) { throw "Expected Windows MSI was not produced." }
-          Copy-Item $msi.FullName dist-release\windows\Ayushflix-Desktop-Windows-x64-3.3.0.msi
+          Copy-Item $msi.FullName dist-release\windows\Ayushflix-Desktop-Windows-x64-3.4.0.msi
           $exe = Get-ChildItem desktop\composeApp\build\compose\binaries\main-release\exe\*.exe -ErrorAction SilentlyContinue | Select-Object -First 1
           if ($exe) {
-            Copy-Item $exe.FullName dist-release\windows\Ayushflix-Desktop-Windows-x64-3.3.0.exe
+            Copy-Item $exe.FullName dist-release\windows\Ayushflix-Desktop-Windows-x64-3.4.0.exe
           }
           Get-Item dist-release\windows\* | Format-List Name, Length
 
@@ -491,7 +491,7 @@ jobs:
             echo "Expected macOS DMG was not produced." >&2
             exit 1
           fi
-          cp "${dmgs[0]}" "dist-release/macos/Ayushflix-Desktop-macOS-${{ matrix.arch }}-3.3.0.dmg"
+          cp "${dmgs[0]}" "dist-release/macos/Ayushflix-Desktop-macOS-${{ matrix.arch }}-3.4.0.dmg"
           ls -lh dist-release/macos/
 
       - name: Upload macOS DMG
@@ -502,7 +502,7 @@ jobs:
           if-no-files-found: error
 
   publish-release:
-    name: Publish 3.3.0 (Ayushflix 3.3.0)
+    name: Publish 3.4.0 (Ayushflix 3.4.0)
     if: ${{ !cancelled() && needs.mobile-android.result == 'success' && needs.tv-android.result == 'success' && needs.webtv-packages.result == 'success' && needs.desktop-windows.result == 'success' && needs.desktop-macos.result == 'success' }}
     needs:
       - mobile-android
@@ -530,24 +530,24 @@ jobs:
           cd ..
 
           cat <<'EOF' | sed 's/^          //' > release-notes.md
-          ## Ayushflix 3.3.0
+          ## Ayushflix 3.4.0
 
           Built cleanly via GitHub Actions across all 4 platforms:
-          - **Mobile**: Android `Ayushflix-3.3.0.apk` / `Ayushflix-Mobile-3.3.0-*.apk` & unsigned iOS `Ayushflix-iOS-3.3.0.ipa`
-          - **Android TV**: `Ayushflix-TV-3.3.0-*.apk`
+          - **Mobile**: Android `Ayushflix-3.4.0.apk` / `Ayushflix-Mobile-3.4.0-*.apk` & unsigned iOS `Ayushflix-iOS-3.4.0.ipa`
+          - **Android TV**: `Ayushflix-TV-3.4.0-*.apk`
           - **Desktop**: Windows `.exe` / `.msi`, macOS `.dmg` (`arm64` / `x86_64`)
-          - **Smart TV**: LG webOS `Ayushflix-WebOS-3.3.0.ipk`, Samsung Tizen `Ayushflix-Tizen-3.3.0.wgt`
+          - **Smart TV**: LG webOS `Ayushflix-WebOS-3.4.0.ipk`, Samsung Tizen `Ayushflix-Tizen-3.4.0.wgt`
           EOF
 
           mapfile -t assets < <(find release-assets -maxdepth 1 -type f | sort)
-          if gh release view "3.3.0" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
-            gh release edit "3.3.0" --repo "${GITHUB_REPOSITORY}" --title "Ayushflix 3.3.0" --latest --notes-file release-notes.md
-            gh release upload "3.3.0" "${assets[@]}" --repo "${GITHUB_REPOSITORY}" --clobber
+          if gh release view "3.4.0" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
+            gh release edit "3.4.0" --repo "${GITHUB_REPOSITORY}" --title "Ayushflix 3.4.0" --latest --notes-file release-notes.md
+            gh release upload "3.4.0" "${assets[@]}" --repo "${GITHUB_REPOSITORY}" --clobber
           else
-            gh release create "3.3.0" "${assets[@]}" \
+            gh release create "3.4.0" "${assets[@]}" \
               --repo "${GITHUB_REPOSITORY}" \
               --target "${GITHUB_SHA}" \
-              --title "Ayushflix 3.3.0" \
+              --title "Ayushflix 3.4.0" \
               --latest \
               --notes-file release-notes.md
           fi

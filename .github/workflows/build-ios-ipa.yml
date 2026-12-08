@@ -1,12 +1,12 @@
-name: Build Unsigned iOS IPA (3.3.0)
+name: Build Unsigned iOS IPA (3.4.0)
 
 on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: Release tag to upload Ayushflix-iOS-3.3.0.ipa into
+        description: Release tag to upload Ayushflix-iOS-3.4.0.ipa into
         required: true
-        default: '3.3.0'
+        default: '3.4.0'
 
 permissions:
   contents: write
@@ -106,7 +106,7 @@ jobs:
             echo "Expected iOS IPA was not produced." >&2
             exit 1
           fi
-          cp "${found}" "dist-release/ios/Ayushflix-iOS-3.3.0.ipa"
+          cp "${found}" "dist-release/ios/Ayushflix-iOS-3.4.0.ipa"
           ls -lh dist-release/ios/
 
       - name: Upload iOS IPA artifact
@@ -120,6 +120,6 @@ jobs:
         run: |
           set -euo pipefail
           tag="${{ inputs.release_tag }}"
-          gh release upload "${tag}" "dist-release/ios/Ayushflix-iOS-3.3.0.ipa" \
+          gh release upload "${tag}" "dist-release/ios/Ayushflix-iOS-3.4.0.ipa" \
             --repo "${GITHUB_REPOSITORY}" \
             --clobber
