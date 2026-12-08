@@ -126,23 +126,23 @@ export function createAuthQrSignInScreenMethods03() {
     },
     async handleContinueAction() {
       if (this.isLeaving) return;
+      if (!this.isSignedIn && (this.onboardingMode || !this.hasBackDestination)) {
+        AuthManager.clearAnonymousSession?.();
+        LocalStore.remove(GUEST_QR_BYPASS_KEY);
+        this.isLeaving = true;
+        this.updateActionButtons();
+        this.cleanup();
+        Platform.exitApp();
+        return;
+      }
       this.isLeaving = true;
       this.updateActionButtons();
-      const isGuestContinue = this.onboardingMode && !this.isSignedIn;
-      if (isGuestContinue) {
-        LocalStore.set("hasSeenAuthQrOnFirstLaunch", true);
-        // Leaving the auth gate is not a sign-out operation. Keep guest/local
-        // profile data intact; only discard the temporary anonymous auth session.
-        AuthManager.clearAnonymousSession?.();
-        LocalStore.set(GUEST_QR_BYPASS_KEY, true);
-      } else if (this.isSignedIn) {
+      if (this.isSignedIn) {
         LocalStore.set("hasSeenAuthQrOnFirstLaunch", true);
         LocalStore.remove(GUEST_QR_BYPASS_KEY);
       } else {
-        // Back from the regular signed-out account route must not silently mark
-        // the first-launch gate as completed; Android only does that for the
-        // explicit onboarding action (or after a real account is restored).
         AuthManager.clearAnonymousSession?.();
+        LocalStore.remove(GUEST_QR_BYPASS_KEY);
       }
       this.cleanup();
       if (!this.onboardingMode && this.hasBackDestination) {

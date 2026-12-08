@@ -130,7 +130,6 @@ void loadRemoteStylesheet(REMOTE_FONT_STYLESHEETS.text);
 
 const GUEST_QR_BYPASS_KEY = "skipAuthQrGate";
 const SIGNED_OUT_ALLOWED_ROUTES = new Set([
-  "trakt",
   "authQrSignIn",
   "authSignIn",
   "serverConnection"
@@ -1028,47 +1027,15 @@ async function bootstrapApp() {
       ProfileSyncService.clearCachedProfileLockStates();
       Router.routes?.home?.resetForSignOut?.();
       hasSelectedProfileThisSession = false;
-      const shouldBypassQr = Boolean(LocalStore.get(GUEST_QR_BYPASS_KEY, false));
+      LocalStore.remove(GUEST_QR_BYPASS_KEY);
       if (isSignedOutRouteAllowed()) {
         return;
       }
-      if (shouldBypassQr) {
-        // Honor "remember last profile" for guests too: skip the picker and go
-        // straight in with the last profile (guests have no PIN).
-        if (
-          ProfileManager.isRememberLastProfileEnabled() &&
-          ProfileManager.hasEverSelectedProfile()
-        ) {
-          enterWithLastProfile({ restoreWebOsRoute: true }).catch((error) => {
-            console.warn("Failed to enter with last profile", error);
-            ProfileManager.clearActiveProfile();
-            if (Router.getCurrent() !== "profileSelection") {
-              Router.navigate(
-                "profileSelection",
-                {},
-                { replaceHistory: true, skipStackPush: true }
-              );
-            }
-          });
-          return;
-        }
-        ProfileManager.clearActiveProfile();
-        if (Router.getCurrent() !== "profileSelection") {
-          Router.navigate(
-            "profileSelection",
-            {},
-            {
-              replaceHistory: true,
-              skipStackPush: true
-            }
-          );
-        }
-        return;
-      }
-      const hasSeenQr = LocalStore.get("hasSeenAuthQrOnFirstLaunch");
-      Router.navigate("authQrSignIn", {
-        onboardingMode: !hasSeenQr
-      });
+      Router.navigate(
+        "authQrSignIn",
+        { onboardingMode: true },
+        { replaceHistory: true, skipStackPush: true }
+      );
     }
 
     if (state === AuthState.AUTHENTICATED) {

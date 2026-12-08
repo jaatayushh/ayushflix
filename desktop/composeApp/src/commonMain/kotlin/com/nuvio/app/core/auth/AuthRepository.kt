@@ -9,8 +9,6 @@ import io.github.jan.supabase.auth.providers.builtin.Email
 import io.github.jan.supabase.auth.status.SessionStatus
 import io.github.jan.supabase.exceptions.RestException
 import io.github.jan.supabase.functions.functions
-import kotlin.uuid.ExperimentalUuidApi
-import kotlin.uuid.Uuid
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -43,20 +41,9 @@ object AuthRepository {
     private var validatedRemoteUserId: String? = null
     private val refreshMutex = Mutex()
     private var explicitAuthScreenRequested = false
-    private val guestPrefix = "guest:"
 
     val isExplicitAuthScreenRequested: Boolean
         get() = explicitAuthScreenRequested
-
-    private fun loadExplicitGuestUserId(): String? {
-        val raw = AuthStorage.loadAnonymousUserId() ?: return null
-        return if (raw.startsWith(guestPrefix)) {
-            raw.removePrefix(guestPrefix).takeIf { it.isNotBlank() }
-        } else {
-            AuthStorage.clearAnonymousUserId()
-            null
-        }
-    }
 
     fun initialize() {
         if (initialized) return
@@ -82,41 +69,19 @@ object AuthRepository {
                     }
                     is SessionStatus.NotAuthenticated -> {
                         com.nuvio.app.core.firebase.FirebaseRtdbBackend.setActiveSessionHint(null, null)
-                        val savedAnonId = loadExplicitGuestUserId()
-                        if (!explicitAuthScreenRequested && savedAnonId != null) {
-                            _state.value = AuthState.Authenticated(
-                                userId = savedAnonId,
-                                email = null,
-                                isAnonymous = true,
-                            )
-                        } else {
-                            _state.value = AuthState.Unauthenticated
-                        }
+                        AuthStorage.clearAnonymousUserId()
+                        _state.value = AuthState.Unauthenticated
                     }
                     is SessionStatus.Initializing -> {
-                        val savedAnonId = loadExplicitGuestUserId()
-                        if (savedAnonId != null && !explicitAuthScreenRequested) {
-                            _state.value = AuthState.Authenticated(
-                                userId = savedAnonId,
-                                email = null,
-                                isAnonymous = true,
-                            )
-                        } else if (_state.value !is AuthState.Authenticated) {
+                        AuthStorage.clearAnonymousUserId()
+                        if (_state.value !is AuthState.Authenticated || _state.value.isAnonymous) {
                             _state.value = AuthState.Loading
                         }
                     }
                     is SessionStatus.RefreshFailure -> {
                         com.nuvio.app.core.firebase.FirebaseRtdbBackend.setActiveSessionHint(null, null)
-                        val savedAnonId = loadExplicitGuestUserId()
-                        if (savedAnonId != null && !explicitAuthScreenRequested) {
-                            _state.value = AuthState.Authenticated(
-                                userId = savedAnonId,
-                                email = null,
-                                isAnonymous = true,
-                            )
-                        } else {
-                            _state.value = AuthState.Unauthenticated
-                        }
+                        AuthStorage.clearAnonymousUserId()
+                        _state.value = AuthState.Unauthenticated
                     }
                 }
             }
@@ -150,18 +115,8 @@ object AuthRepository {
         }
     }
 
-    @OptIn(ExperimentalUuidApi::class)
     fun signInAnonymously() {
-        _error.value = null
-        explicitAuthScreenRequested = false
-        val userId = Uuid.random().toString()
-        AuthStorage.saveAnonymousUserId("$guestPrefix$userId")
-        com.nuvio.app.core.firebase.FirebaseRtdbBackend.setActiveSessionHint(null, null)
-        _state.value = AuthState.Authenticated(
-            userId = userId,
-            email = null,
-            isAnonymous = true,
-        )
+        openAccountAuthScreen()
     }
 
     suspend fun signUpWithEmail(email: String, password: String): Result<Unit> = runCatching {

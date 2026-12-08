@@ -493,7 +493,8 @@ open class MainActivity : ComponentActivity() {
             }
 
             var profileSwitchedManually by remember { mutableStateOf(false) }
-            val shouldAutoSelectProfile = rememberLastProfileEnabled &&
+            val shouldAutoSelectProfile = authState is AuthState.FullAccount &&
+                rememberLastProfileEnabled &&
                 hasEverSelectedProfile && !activeProfileHasPin &&
                 !hasSelectedProfileThisSession && !profileSwitchedManually
             if (shouldAutoSelectProfile && !splashTriggered) {
@@ -768,53 +769,44 @@ open class MainActivity : ComponentActivity() {
                     Box(modifier = Modifier.fillMaxSize()) {
 
                     var startupDestination = StartupDestination.Loading
-                    val surfaceContentReady = hasSeenAuthQrOnFirstLaunch != null &&
-                        authState !is AuthState.Loading
+                    val surfaceContentReady = authState !is AuthState.Loading
 
                     if (!surfaceContentReady) {
                         // Still loading auth state; nothing to show yet.
-                    } else if (
-                        hasSeenAuthQrOnFirstLaunch == false &&
-                        authState !is AuthState.FullAccount &&
-                        !onboardingCompletedThisSession
-                    ) {
+                    } else if (authState !is AuthState.FullAccount) {
                         startupDestination = StartupDestination.Setup
                         AuthQrSignInScreen(
                             onBackPress = { finish() },
                             onContinue = {
+                                if (authManager.authState.value !is AuthState.FullAccount) {
+                                    return@AuthQrSignInScreen
+                                }
                                 lifecycleScope.launch {
-                                    val shouldRunRemoteOnboardingSync =
-                                        authManager.authState.value is AuthState.FullAccount
-
-                                    if (shouldRunRemoteOnboardingSync) {
-                                        if (onboardingProfileSyncInProgress) return@launch
-                                        onboardingProfileSyncInProgress = true
-                                        val maxAttempts = 3
-                                        var synced = false
-                                        for (attempt in 0 until maxAttempts) {
-                                            val result = profileSyncService.pullFromRemote()
-                                            if (result.isSuccess) {
-                                                synced = true
-                                                break
-                                            }
-                                            if (attempt < maxAttempts - 1) {
-                                                delay(1_000)
-                                            }
+                                    if (onboardingProfileSyncInProgress) return@launch
+                                    onboardingProfileSyncInProgress = true
+                                    val maxAttempts = 3
+                                    var synced = false
+                                    for (attempt in 0 until maxAttempts) {
+                                        val result = profileSyncService.pullFromRemote()
+                                        if (result.isSuccess) {
+                                            synced = true
+                                            break
                                         }
-                                        if (!synced) {
-                                            android.util.Log.w(
-                                                "MainActivity",
-                                                "Onboarding profile sync failed after retries; continuing"
-                                            )
+                                        if (attempt < maxAttempts - 1) {
+                                            delay(1_000)
                                         }
+                                    }
+                                    if (!synced) {
+                                        android.util.Log.w(
+                                            "MainActivity",
+                                            "Onboarding profile sync failed after retries; continuing"
+                                        )
                                     }
                                     appOnboardingDataStore.setHasSeenAuthQrOnFirstLaunch(true)
                                     onboardingCompletedThisSession = true
                                     onboardingProfileSyncInProgress = false
                                 }
-                                if (authManager.authState.value is AuthState.FullAccount) {
-                                    startupSyncService.requestSyncNow()
-                                }
+                                startupSyncService.requestSyncNow()
                             }
                         )
                     } else {

@@ -298,41 +298,29 @@ internal fun AppGate(
     }
 
     LaunchedEffect(authState, networkStatusUiState.condition, profileState.profiles) {
-        val cachedProfiles = profileState.profiles
-        val hasCachedProfileAccess =
-            cachedProfiles.isNotEmpty() &&
-                authState !is AuthState.Authenticated &&
-                !AuthRepository.isExplicitAuthScreenRequested
-        val allowCachedProfileAccess =
-            hasCachedProfileAccess &&
-                (
-                    networkStatusUiState.condition != NetworkCondition.Online ||
-                        gateScreen != AppGateScreen.Auth.name
-                )
-
         when (authState) {
             is AuthState.Loading -> {
-                if (hasCachedProfileAccess) {
-                    enterProfileGate(cachedProfiles, syncOnEnter = false)
-                } else {
-                    gateScreen = AppGateScreen.Loading.name
-                }
+                gateScreen = AppGateScreen.Loading.name
             }
             is AuthState.Unauthenticated -> {
-                if (allowCachedProfileAccess) {
-                    enterProfileGate(cachedProfiles, syncOnEnter = false)
-                } else {
+                ProfileRepository.clearInMemory()
+                profileSelectionLoading = false
+                profileSelectionTransitionActive = false
+                gateScreen = AppGateScreen.Auth.name
+            }
+            is AuthState.Authenticated -> {
+                val authenticatedState = authState as AuthState.Authenticated
+                if (authenticatedState.isAnonymous) {
+                    AuthRepository.openAccountAuthScreen()
                     ProfileRepository.clearInMemory()
                     profileSelectionLoading = false
                     profileSelectionTransitionActive = false
                     gateScreen = AppGateScreen.Auth.name
-                }
-            }
-            is AuthState.Authenticated -> {
-                val authenticatedState = authState as AuthState.Authenticated
-                ProfileRepository.ensureLoaded(authenticatedState.userId)
-                if (gateScreen == AppGateScreen.Loading.name || gateScreen == AppGateScreen.Auth.name) {
-                    enterProfileGate(ProfileRepository.state.value.profiles, syncOnEnter = true)
+                } else {
+                    ProfileRepository.ensureLoaded(authenticatedState.userId)
+                    if (gateScreen == AppGateScreen.Loading.name || gateScreen == AppGateScreen.Auth.name) {
+                        enterProfileGate(ProfileRepository.state.value.profiles, syncOnEnter = true)
+                    }
                 }
             }
         }

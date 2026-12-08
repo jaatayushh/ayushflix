@@ -116,10 +116,10 @@ fun AuthQrSignInScreen(
     }
 
     fun continueFromAuthScreen() {
-        exitRequested = true
         if (onContinue != null && !isSignedIn) {
-            viewModel.signOut()
+            return
         }
+        exitRequested = true
         viewModel.clearQrLoginSession()
         if (onContinue != null) {
             onContinue()

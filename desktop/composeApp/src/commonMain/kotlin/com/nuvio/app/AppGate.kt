@@ -384,59 +384,28 @@ internal fun AppGate(
         }
     }
 
-    // Entering with the cached profiles runs outside the effect below. That effect restarts
-    // whenever the network condition settles (Unknown -> Checking -> Online) or the session is
-    // validated, and each restart used to cancel the profile switch and start it over, so the
-    // app only showed its content after the server had answered.
-    var cachedProfileEntry by remember { mutableStateOf<Job?>(null) }
-
-    fun enterWithCachedProfiles(cachedProfiles: List<NuvioProfile>) {
-        if (cachedProfileEntry?.isActive == true) return
-        cachedProfileEntry = scope.launch {
-            enterProfileGate(cachedProfiles, syncOnEnter = false)
-        }
-    }
-
     LaunchedEffect(authState, networkStatusUiState.condition, profileState.profiles) {
-        val cachedProfiles = profileState.profiles
-        val hasCachedProfileAccess =
-            cachedProfiles.isNotEmpty() &&
-                authState !is AuthState.Authenticated &&
-                !AuthRepository.isExplicitAuthScreenRequested
-        val allowCachedProfileAccess =
-            hasCachedProfileAccess &&
-                (
-                    networkStatusUiState.condition != NetworkCondition.Online ||
-                        gateScreen != AppGateScreen.Auth.name
-                )
-
         when (authState) {
             is AuthState.Loading -> {
-                if (hasCachedProfileAccess) {
-                    enterWithCachedProfiles(cachedProfiles)
-                } else {
-                    gateScreen = AppGateScreen.Loading.name
-                }
+                gateScreen = AppGateScreen.Loading.name
             }
             is AuthState.Unauthenticated -> {
-                if (allowCachedProfileAccess) {
-                    enterWithCachedProfiles(cachedProfiles)
-                } else {
-                    cachedProfileEntry?.cancel()
-                    ProfileRepository.clearInMemory()
-                    profileSelectionLoading = false
-                    gateScreen = AppGateScreen.Auth.name
-                }
+                ProfileRepository.clearInMemory()
+                profileSelectionLoading = false
+                gateScreen = AppGateScreen.Auth.name
             }
             is AuthState.Authenticated -> {
                 val authenticatedState = authState as AuthState.Authenticated
-                ProfileRepository.ensureLoaded(authenticatedState.userId)
-                // An entry with the cached profile that is still running selects the same
-                // profile; let it finish rather than switching to it again. The main content
-                // pulls the profile from the server once the session is authenticated.
-                cachedProfileEntry?.join()
-                if (gateScreen == AppGateScreen.Loading.name || gateScreen == AppGateScreen.Auth.name) {
-                    enterProfileGate(ProfileRepository.state.value.profiles, syncOnEnter = true)
+                if (authenticatedState.isAnonymous) {
+                    AuthRepository.openAccountAuthScreen()
+                    ProfileRepository.clearInMemory()
+                    profileSelectionLoading = false
+                    gateScreen = AppGateScreen.Auth.name
+                } else {
+                    ProfileRepository.ensureLoaded(authenticatedState.userId)
+                    if (gateScreen == AppGateScreen.Loading.name || gateScreen == AppGateScreen.Auth.name) {
+                        enterProfileGate(ProfileRepository.state.value.profiles, syncOnEnter = true)
+                    }
                 }
             }
         }
