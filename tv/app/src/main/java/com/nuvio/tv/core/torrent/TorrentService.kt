@@ -2,6 +2,7 @@ package com.nuvio.tv.core.torrent
 
 import android.app.ActivityManager
 import android.content.Context
+import android.os.Build
 import android.os.SystemClock
 import android.util.Log
 import com.nuvio.engine.NuvioEngine
@@ -314,6 +315,9 @@ class TorrentService @Inject constructor(
     }
 
     private suspend fun ensureEngine(): NuvioEngine {
+        check(Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            "Built-in torrent streaming requires Android 7.0 or newer"
+        }
         val settings = torrentSettings.settings.first()
         val configurationKey = EngineConfigurationKey(
             uploadEnabled = settings.enableUpload,
@@ -351,7 +355,7 @@ class TorrentService @Inject constructor(
     }
 
     private fun memoryStorageCapacityBytes(): Long {
-        val activityManager = context.getSystemService(ActivityManager::class.java)
+        val activityManager = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
         val memoryInfo = ActivityManager.MemoryInfo()
         activityManager?.getMemoryInfo(memoryInfo)
         return torrentMemoryStorageCapacityBytes(

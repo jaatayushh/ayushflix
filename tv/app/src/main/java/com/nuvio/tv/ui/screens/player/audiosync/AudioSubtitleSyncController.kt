@@ -27,6 +27,7 @@ import com.nuvio.tv.ui.screens.player.audiosync.asr.SpeechToText
 import com.nuvio.tv.ui.screens.player.audiosync.asr.SpeechSegmenter
 import com.nuvio.tv.ui.screens.player.audiosync.asr.SubtitleBridge
 import com.nuvio.tv.ui.screens.player.audiosync.asr.WordAnchorMatcher
+import java.util.Collections
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.runBlocking
 import java.util.concurrent.ExecutorService
@@ -180,10 +181,10 @@ internal class AudioSubtitleSyncController(
     @Volatile
     private var pool: SubtitleCandidatePool? = null
     private var poolSession: Session? = null
-    private val poolRequested = ConcurrentHashMap.newKeySet<String>()
+    private val poolRequested: MutableSet<String> = Collections.newSetFromMap(ConcurrentHashMap())
 
     /** Subtitles switched away from on this stream; picking one again is respected. */
-    private val switchedAway = ConcurrentHashMap.newKeySet<String>()
+    private val switchedAway: MutableSet<String> = Collections.newSetFromMap(ConcurrentHashMap())
 
     /** Mapping of the subtitle being switched to, adopted as soon as its session starts. */
     private class Handover(val key: String, val model: SubtitleSyncModel, val method: String, val notice: String)

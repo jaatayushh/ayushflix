@@ -165,7 +165,7 @@ object DolbyVisionBaseLayerPolicy {
         val isSamsung = manufacturer.equals("Samsung", ignoreCase = true)
         val isXiaomi = manufacturer.equals("Xiaomi", ignoreCase = true)
 
-        if (apiLevel < Build.VERSION_CODES.N) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) {
             return resolveFromCapabilities(
                 hdrCapsKnown = false,
                 displayDv = false,
@@ -185,7 +185,7 @@ object DolbyVisionBaseLayerPolicy {
 
         @Suppress("DEPRECATION")
         val hdrTypes: IntArray? = runCatching {
-            val dm = context.getSystemService(DisplayManager::class.java)
+            val dm = context.getSystemService(Context.DISPLAY_SERVICE) as? DisplayManager
             val display = dm?.getDisplay(Display.DEFAULT_DISPLAY)
             display?.hdrCapabilities?.supportedHdrTypes
         }.getOrNull()

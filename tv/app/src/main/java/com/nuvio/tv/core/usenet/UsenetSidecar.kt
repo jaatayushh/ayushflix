@@ -2,6 +2,7 @@ package com.nuvio.tv.core.usenet
 
 import android.content.Context
 import android.net.Uri
+import android.os.Build
 import android.os.SystemClock
 import android.util.Base64
 import android.util.Log
@@ -472,6 +473,9 @@ class UsenetSidecar private constructor(private val context: Context) {
         }
         trace?.mark("sidecar_starting")
         stopLocked()
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) {
+            throw UsenetPreparationException(context.getString(R.string.usenet_engine_missing), UsenetPreparationException.Scope.ENGINE)
+        }
         val binary = File(context.applicationInfo.nativeLibraryDir, "libnuvio_usenet.so")
         if (!binary.canExecute()) throw UsenetPreparationException(context.getString(R.string.usenet_engine_missing), UsenetPreparationException.Scope.ENGINE)
         val secret = ByteArray(32).also { SecureRandom().nextBytes(it) }

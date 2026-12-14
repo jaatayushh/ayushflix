@@ -1,6 +1,7 @@
 package com.nuvio.tv.core.server
 
 import android.content.Context
+import android.os.Build
 import android.text.TextUtils
 import android.view.View
 import java.util.Locale
@@ -17,8 +18,11 @@ internal object WebPageDirection {
             .getString("locale_tag", null)
         return if (!tag.isNullOrEmpty()) {
             Locale.forLanguageTag(tag)
-        } else {
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
             context.resources.configuration.locales[0]
+        } else {
+            @Suppress("DEPRECATION")
+            context.resources.configuration.locale
         }
     }
 

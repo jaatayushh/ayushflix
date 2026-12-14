@@ -271,7 +271,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                 playerSettings.mpvHi10pGnextSoftwareFallbackEnabled
             mpvHardwareDecodeModeSetting = playerSettings.mpvHardwareDecodeMode
             var effectiveInternalPlayerEngine = overrideInternalPlayerEngine ?: playerSettings.internalPlayerEngine
-            if (clearKeysNeedExoPlayer) effectiveInternalPlayerEngine = InternalPlayerEngine.EXOPLAYER
+            if (clearKeysNeedExoPlayer || !isMpvRuntimeSupported()) effectiveInternalPlayerEngine = InternalPlayerEngine.EXOPLAYER
             if (effectiveInternalPlayerEngine == InternalPlayerEngine.AUTO) {
                 effectiveInternalPlayerEngine = resolveAutoInternalPlayerEngine()
             }
@@ -2060,7 +2060,11 @@ internal fun PlayerRuntimeController.initializePlayer(
     }
 }
 
+internal fun isMpvRuntimeSupported(): Boolean =
+    com.nuvio.tv.BuildConfig.FLAVOR != "legacy" && !(Build.VERSION.SDK_INT in 1 until Build.VERSION_CODES.N)
+
 internal suspend fun PlayerRuntimeController.resolveAutoInternalPlayerEngine(): InternalPlayerEngine {
+    if (!isMpvRuntimeSupported()) return InternalPlayerEngine.EXOPLAYER
     val streamMetadataText = buildString {
         currentFilename?.let { appendLine(it) }
         streamName?.let { appendLine(it) }

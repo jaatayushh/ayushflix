@@ -72,7 +72,7 @@ class SiloProvider internal constructor(
     private val plays = ConcurrentHashMap<String, SiloPlayState>()
     private val installations = ConcurrentHashMap<String, String>()
     private val capabilityCache = ConcurrentHashMap<String, Pair<Long, PlaybackCapabilitiesWire>>()
-    private val legacyQuality: MutableSet<String> = ConcurrentHashMap.newKeySet()
+    private val legacyQuality: MutableSet<String> = Collections.newSetFromMap(ConcurrentHashMap())
     private val traversals = Collections.synchronizedMap(
         object : LinkedHashMap<String, Traversal>(16, 0.75f, true) {
             override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Traversal>?): Boolean = size > MAX_TRAVERSALS

@@ -11,6 +11,7 @@ import com.nuvio.tv.ui.util.keepLtr
 
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.os.Build
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -99,18 +100,35 @@ private enum class NetworkTestState { Idle, TestingLatency, TestingDownload, Don
 private fun getConnectionType(context: android.content.Context): NetworkConnectionKind {
     val cm = context.getSystemService<ConnectivityManager>() ?: return NetworkConnectionKind.Offline
     return runCatching {
-        val active = cm.activeNetwork
-        val activeCaps = active?.let { cm.getNetworkCapabilities(it) }
-        if (active == null || activeCaps == null) {
-            NetworkConnectionKind.Offline
-        } else {
-            networkConnectionKind(activeCaps.toTransportSet()) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
+            @Suppress("DEPRECATION")
+            val info = cm.activeNetworkInfo
+            if (info == null || !info.isConnected) {
+                NetworkConnectionKind.Offline
+            } else {
                 @Suppress("DEPRECATION")
-                cm.allNetworks
-                    .filter { it != active }
-                    .mapNotNull { cm.getNetworkCapabilities(it) }
-                    .filter { it.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) }
-                    .map { it.toTransportSet() }
+                when (info.type) {
+                    ConnectivityManager.TYPE_ETHERNET -> NetworkConnectionKind.Ethernet
+                    ConnectivityManager.TYPE_WIFI,
+                    ConnectivityManager.TYPE_MOBILE,
+                    ConnectivityManager.TYPE_WIMAX -> NetworkConnectionKind.Wifi
+                    else -> NetworkConnectionKind.Wifi
+                }
+            }
+        } else {
+            val active = cm.activeNetwork
+            val activeCaps = active?.let { cm.getNetworkCapabilities(it) }
+            if (active == null || activeCaps == null) {
+                NetworkConnectionKind.Offline
+            } else {
+                networkConnectionKind(activeCaps.toTransportSet()) {
+                    @Suppress("DEPRECATION")
+                    cm.allNetworks
+                        .filter { it != active }
+                        .mapNotNull { cm.getNetworkCapabilities(it) }
+                        .filter { it.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) }
+                        .map { it.toTransportSet() }
+                }
             }
         }
     }.getOrDefault(NetworkConnectionKind.Offline)

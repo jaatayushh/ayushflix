@@ -1,5 +1,6 @@
 package com.nuvio.tv.core.player
 
+import android.os.Build
 import okhttp3.ResponseBody
 import okio.Buffer
 import okio.ByteString.Companion.decodeHex
@@ -62,7 +63,12 @@ internal object SubtitleDownloadBody {
         var expandedBytes = 0
         val chunk = ByteArray(DEFAULT_BUFFER_SIZE)
         // Legacy ZIP names may use a local code page. Only ASCII extensions and episode tags matter here.
-        ZipInputStream(archive.inputStream(), Charsets.ISO_8859_1).use { zip ->
+        val zipStream = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            ZipInputStream(archive.inputStream(), Charsets.ISO_8859_1)
+        } else {
+            ZipInputStream(archive.inputStream())
+        }
+        zipStream.use { zip ->
             while (true) {
                 val entry = zip.nextEntry ?: break
                 if (++entries > MAX_ARCHIVE_ENTRIES) tooLarge("Too many entries in subtitle ZIP")

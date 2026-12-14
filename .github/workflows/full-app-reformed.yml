@@ -243,9 +243,9 @@ jobs:
           SIMKL_APP_NAME=ayushflix
           EOF
 
-      - name: Build Android TV full release APKs
+      - name: Build Android TV full and legacy release APKs
         working-directory: tv
-        run: ./gradlew :app:assembleFullRelease --no-daemon --stacktrace
+        run: ./gradlew :app:assembleFullRelease :app:assembleLegacyRelease --no-daemon --stacktrace
 
       - name: Stage Android TV APK artifacts
         run: |
@@ -253,8 +253,13 @@ jobs:
           mkdir -p dist-release/tv
           shopt -s nullglob
           apks=(tv/app/build/outputs/apk/full/release/*.apk)
+          legacy_arm_apks=(tv/app/build/outputs/apk/legacy/release/*-armeabi-v7a-*.apk)
           if (( ${#apks[@]} == 0 )); then
             echo "No TV APKs found" >&2
+            exit 1
+          fi
+          if (( ${#legacy_arm_apks[@]} == 0 )); then
+            echo "No legacy armeabi-v7a TV APK found" >&2
             exit 1
           fi
           for apk in "${apks[@]}"; do
@@ -269,6 +274,7 @@ jobs:
             esac
             cp "${apk}" "dist-release/tv/${out}"
           done
+          cp "${legacy_arm_apks[0]}" "dist-release/tv/Ayushflix-TV-3.4.0-legacy-armeabi-v7a.apk"
           ls -lh dist-release/tv/
 
       - name: Upload Android TV APKs
@@ -536,7 +542,7 @@ jobs:
 
           Built cleanly via GitHub Actions across all 4 platforms:
           - **Mobile**: Android `Ayushflix-3.4.0.apk` / `Ayushflix-Mobile-3.4.0-*.apk` & unsigned iOS `Ayushflix-iOS-3.4.0.ipa`
-          - **Android TV**: `Ayushflix-TV-3.4.0-*.apk`
+          - **Android TV**: `Ayushflix-TV-3.4.0-*.apk` (including `Ayushflix-TV-3.4.0-legacy-armeabi-v7a.apk` for Android 5.1.1 / Fire OS 5 API 22 devices)
           - **Desktop**: Windows `.exe` / `.msi`, macOS `.dmg` (`arm64` / `x86_64`)
           - **Smart TV**: LG webOS `Ayushflix-WebOS-3.4.0.ipk`, Samsung Tizen `Ayushflix-Tizen-3.4.0.wgt`
           EOF

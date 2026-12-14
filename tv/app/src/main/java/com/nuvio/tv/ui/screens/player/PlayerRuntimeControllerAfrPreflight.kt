@@ -113,7 +113,7 @@ internal suspend fun PlayerRuntimeController.runAfrPreflightIfEnabled(
             )
             if (isStale()) return
 
-            if (result != null) {
+            if (result != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                 val switchedDisplayMode = initialDisplayModeId != null &&
                     initialDisplayModeId != result.appliedMode.modeId
                 mpvDelayStartAfterAfrSwitch = switchedDisplayMode
@@ -247,7 +247,7 @@ internal suspend fun PlayerRuntimeController.runAfrPreflightIfEnabled(
         )
         if (isStale()) return
 
-        if (result != null) {
+        if (result != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             val switchedDisplayMode = initialDisplayModeId != null &&
                 initialDisplayModeId != result.appliedMode.modeId
             mpvDelayStartAfterAfrSwitch = switchedDisplayMode

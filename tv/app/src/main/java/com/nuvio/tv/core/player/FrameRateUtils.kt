@@ -7,6 +7,7 @@ import android.net.Uri
 import android.os.Build
 import android.util.Log
 import android.view.Display
+import androidx.annotation.RequiresApi
 import androidx.media3.common.MimeTypes
 import io.github.anilbeesetti.nextlib.mediainfo.MediaInfo
 import io.github.anilbeesetti.nextlib.mediainfo.MediaInfoBuilder
@@ -161,6 +162,7 @@ object FrameRateUtils {
         val refreshRate: Float
     )
 
+    @RequiresApi(Build.VERSION_CODES.M)
     private fun Display.Mode.toSpec() = DisplayModeSpec(modeId, physicalWidth, physicalHeight, refreshRate)
 
     private fun matchesTargetRefresh(refreshRate: Float, target: Float): Boolean {
@@ -204,6 +206,7 @@ object FrameRateUtils {
         return weight
     }
 
+    @RequiresApi(Build.VERSION_CODES.M)
     private fun recordOriginalMode(display: Display) {
         if (originalModeId == null) {
             originalModeId = display.mode.modeId

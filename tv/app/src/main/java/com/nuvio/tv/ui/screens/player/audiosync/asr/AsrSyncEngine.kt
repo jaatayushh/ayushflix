@@ -89,7 +89,7 @@ internal class AsrSyncEngine(
     private var playheadFrame = 0
 
     /** Nearest upcoming speech first: that is what will be on screen soonest. */
-    private val queue = PriorityQueue<Segment>(compareBy { segmentPriority(it) })
+    private val queue = PriorityQueue<Segment>(11, compareBy { segmentPriority(it) })
     private var queuedSamples = 0L
     private var expectingUntilNanos = 0L
     private val covered = ArrayList<IntRange>()

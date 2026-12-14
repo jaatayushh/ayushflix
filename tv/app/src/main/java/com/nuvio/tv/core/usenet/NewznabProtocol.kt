@@ -649,7 +649,19 @@ object NewznabProtocol {
     /** Whether [value] has a Latin letter, the script indexers search and name releases in. */
     fun hasLatinLetter(value: String) = value.any { it.isLatinLetter() }
 
-    private fun Char.isLatinLetter() = isLetter() && Character.UnicodeScript.of(code) == Character.UnicodeScript.LATIN
+    private fun Char.isLatinLetter(): Boolean {
+        if (!isLetter()) return false
+        return when (Character.UnicodeBlock.of(code)) {
+            Character.UnicodeBlock.BASIC_LATIN,
+            Character.UnicodeBlock.LATIN_1_SUPPLEMENT,
+            Character.UnicodeBlock.LATIN_EXTENDED_A,
+            Character.UnicodeBlock.LATIN_EXTENDED_B,
+            Character.UnicodeBlock.LATIN_EXTENDED_ADDITIONAL,
+            Character.UnicodeBlock.LATIN_EXTENDED_C,
+            Character.UnicodeBlock.LATIN_EXTENDED_D -> true
+            else -> false
+        }
+    }
 
     private fun Char.isCombiningMark() = category.let { it == CharCategory.NON_SPACING_MARK || it == CharCategory.COMBINING_SPACING_MARK || it == CharCategory.ENCLOSING_MARK }
 

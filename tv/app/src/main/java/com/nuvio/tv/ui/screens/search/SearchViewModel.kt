@@ -87,7 +87,7 @@ class SearchViewModel @Inject constructor(
      * wholesale by each search run. Cancelled alongside it in [cancelSearchRun].
      */
     private val activeLoadMoreJobs: MutableSet<Job> =
-        java.util.concurrent.ConcurrentHashMap.newKeySet()
+        java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap())
     private var searchRunJob: Job? = null
     private var activeSearchQuery: String? = null
     private var searchGeneration = 0L
@@ -206,7 +206,7 @@ class SearchViewModel @Inject constructor(
         viewModelScope.launch { loadDiscoverCatalogs() }
     }
 
-    private val metaPrefetchedIds: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+    private val metaPrefetchedIds: MutableSet<String> = java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap())
     private var metaPrefetchJob: Job? = null
 
     /**

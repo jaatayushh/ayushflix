@@ -179,7 +179,7 @@ class FolderDetailViewModel @Inject constructor(
     private val prefetchedExternalMetaIds = java.util.Collections.synchronizedSet(mutableSetOf<String>())
 
     // MDBList batch prefetch for folder detail (follow-layout modern hero)
-    private val mdbBatchNegativeIds: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+    private val mdbBatchNegativeIds: MutableSet<String> = java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap())
     private var mdbBatchJob: Job? = null
     @Volatile private var mdbBatchHasFired = false
     @Volatile private var mdbLastFocusedRowKey: String? = null

@@ -4,6 +4,7 @@ import android.app.Activity
 import android.os.Build
 import android.util.Log
 import android.view.Display
+import androidx.annotation.RequiresApi
 import kotlin.math.roundToInt
 
 /**
@@ -56,7 +57,7 @@ object DisplayCapabilities {
     }
 
     fun logSummary(snapshot: Snapshot) {
-        if (!snapshot.apiSupported) {
+        if (!snapshot.apiSupported || Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
             Log.i(TAG, "api=${Build.VERSION.SDK_INT} apiSupported=false (no display introspection)")
             return
         }
@@ -89,6 +90,7 @@ object DisplayCapabilities {
      * Refresh rates are deduped at millihertz precision to avoid float-noise
      * false positives like 59.94f != 59.940002f.
      */
+    @RequiresApi(Build.VERSION_CODES.M)
     internal fun deriveSupport(modes: List<Display.Mode>, currentModeId: Int): Pair<Boolean, Boolean> {
         if (modes.isEmpty()) return false to false
         val current = modes.firstOrNull { it.modeId == currentModeId } ?: modes.first()

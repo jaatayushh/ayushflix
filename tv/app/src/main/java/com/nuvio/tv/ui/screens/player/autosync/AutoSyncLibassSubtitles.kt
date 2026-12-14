@@ -39,7 +39,7 @@ internal object AutoSyncLibassSubtitles {
         if (parser !is AssFullSubtitleParser) return parser
         val trackId = format.id ?: return parser
         synchronized(trackIdsByHandler) {
-            trackIdsByHandler.getOrPut(assHandler) { ConcurrentHashMap.newKeySet() }.add(trackId)
+            trackIdsByHandler.getOrPut(assHandler) { Collections.newSetFromMap(ConcurrentHashMap()) }.add(trackId)
         }
         return RetimedAssSubtitleParser(parser) { retimedBody(assHandler, trackId) }
     }

@@ -458,7 +458,11 @@ internal class AudioSyncDecoder(
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) isHardwareAccelerated else null
 
     private fun MediaCodecInfo.maxInstances(mime: String): Int =
-        runCatching { getCapabilitiesForType(mime).maxSupportedInstances }.getOrDefault(0)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            runCatching { getCapabilitiesForType(mime).maxSupportedInstances }.getOrDefault(0)
+        } else {
+            0
+        }
 
     private fun Format?.isSameStream(other: Format): Boolean =
         this != null && sampleMimeType == other.sampleMimeType && sampleRate == other.sampleRate &&

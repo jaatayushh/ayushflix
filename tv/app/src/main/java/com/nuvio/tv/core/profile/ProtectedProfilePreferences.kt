@@ -1,13 +1,10 @@
 package com.nuvio.tv.core.profile
 
 import android.content.Context
-import android.security.keystore.KeyGenParameterSpec
-import android.security.keystore.KeyProperties
 import android.util.Base64
+import com.nuvio.tv.core.security.CompatAesKeyProvider
 import java.io.IOException
-import java.security.KeyStore
 import javax.crypto.Cipher
-import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
@@ -16,6 +13,7 @@ class ProtectedProfilePreferences(
     name: String,
     private val keyAlias: String
 ) {
+    private val appContext = context.applicationContext
     private val preferences = context.getSharedPreferences(name, Context.MODE_PRIVATE)
     private val lock = Any()
 
@@ -54,19 +52,8 @@ class ProtectedProfilePreferences(
         if (!preferences.edit().clear().commit()) throw IOException("Unable to clear protected credentials")
     }
 
-    private fun secretKey(): SecretKey {
-        val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-        (keyStore.getKey(keyAlias, null) as? SecretKey)?.let { return it }
-        return KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore").run {
-            init(
-                KeyGenParameterSpec.Builder(keyAlias, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
-                    .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
-                    .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
-                    .build()
-            )
-            generateKey()
-        }
-    }
+    private fun secretKey(): SecretKey =
+        CompatAesKeyProvider.getOrCreateAesGcmKey(appContext, keyAlias)
 
     private fun encode(value: ByteArray): String = Base64.encodeToString(value, Base64.NO_WRAP)
     private fun decode(value: String): ByteArray = Base64.decode(value, Base64.NO_WRAP)

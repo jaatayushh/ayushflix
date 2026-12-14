@@ -1,6 +1,7 @@
 package com.nuvio.tv.updater
 
 import android.os.Build
+import com.nuvio.tv.BuildConfig
 import com.nuvio.tv.data.remote.dto.GitHubAssetDto
 
 internal object AbiSelector {
@@ -15,13 +16,19 @@ internal object AbiSelector {
     fun chooseBestApkAsset(assets: List<GitHubAssetDto>): GitHubAssetDto? {
         val allApkAssets = assets.filter { it.name.endsWith(".apk", ignoreCase = true) }
         if (allApkAssets.isEmpty()) return null
-        val apkAssets = allApkAssets
+        val tvAssets = allApkAssets
             .filter { it.name.contains("-TV-", ignoreCase = true) }
             .ifEmpty {
                 allApkAssets
                     .filterNot { it.name.contains("-Mobile-", ignoreCase = true) }
                     .ifEmpty { allApkAssets }
             }
+        val isLegacyDevice = BuildConfig.FLAVOR == "legacy" || (Build.VERSION.SDK_INT in 1 until Build.VERSION_CODES.N)
+        val apkAssets = if (isLegacyDevice) {
+            tvAssets.filter { it.name.contains("-legacy", ignoreCase = true) }.ifEmpty { tvAssets }
+        } else {
+            tvAssets.filterNot { it.name.contains("-legacy", ignoreCase = true) }.ifEmpty { tvAssets }
+        }
         if (apkAssets.size == 1) return apkAssets.first()
 
         val supported = Build.SUPPORTED_ABIS?.toList().orEmpty()

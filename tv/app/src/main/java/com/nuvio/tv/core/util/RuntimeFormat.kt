@@ -3,6 +3,7 @@ package com.nuvio.tv.core.util
 import android.icu.text.MeasureFormat
 import android.icu.util.Measure
 import android.icu.util.MeasureUnit
+import android.os.Build
 import java.util.Locale
 
 /**
@@ -17,10 +18,19 @@ fun formatRuntimeMinutes(totalMinutes: Int, locale: Locale = Locale.getDefault()
     if (totalMinutes <= 0) return null
     val hours = totalMinutes / 60
     val minutes = totalMinutes % 60
-    val parts = buildList {
-        if (hours > 0) add(Measure(hours, MeasureUnit.HOUR))
-        if (minutes > 0) add(Measure(minutes, MeasureUnit.MINUTE))
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+        val parts = buildList {
+            if (hours > 0) add(Measure(hours, MeasureUnit.HOUR))
+            if (minutes > 0) add(Measure(minutes, MeasureUnit.MINUTE))
+        }
+        return MeasureFormat.getInstance(locale, MeasureFormat.FormatWidth.NARROW)
+            .formatMeasures(*parts.toTypedArray())
     }
-    return MeasureFormat.getInstance(locale, MeasureFormat.FormatWidth.NARROW)
-        .formatMeasures(*parts.toTypedArray())
+    return buildString {
+        if (hours > 0) append("${hours}h")
+        if (minutes > 0) {
+            if (isNotEmpty()) append(' ')
+            append("${minutes}m")
+        }
+    }
 }

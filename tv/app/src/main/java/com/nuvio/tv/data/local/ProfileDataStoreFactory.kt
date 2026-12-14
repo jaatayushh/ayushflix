@@ -18,6 +18,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.Collections
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -59,7 +60,7 @@ class ProfileDataStoreFactory @Inject constructor(
     @ApplicationContext private val context: Context
 ) {
     private val cache = ConcurrentHashMap<String, ScopedDataStore>()
-    private val deletedProfileIds = ConcurrentHashMap.newKeySet<Int>()
+    private val deletedProfileIds: MutableSet<Int> = Collections.newSetFromMap(ConcurrentHashMap())
     private val lock = Any()
     private val retainedStandaloneDataStoreNames = setOf(
         "app_onboarding",
@@ -74,7 +75,7 @@ class ProfileDataStoreFactory @Inject constructor(
     )
 
     /** Set of DataStore file names that were reset due to corruption during this session. */
-    val corruptedFileNames: MutableSet<String> = ConcurrentHashMap.newKeySet()
+    val corruptedFileNames: MutableSet<String> = Collections.newSetFromMap(ConcurrentHashMap())
 
     fun get(profileId: Int, featureName: String): DataStore<Preferences> {
         val fileName = if (profileId == 1) featureName else "${featureName}_p$profileId"

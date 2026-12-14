@@ -274,7 +274,7 @@ class HomeViewModel @Inject constructor(
     internal val modernCarouselRowBuildCache = ModernCarouselRowBuildCache()
     internal val prefetchedExternalMetaIds: MutableSet<String> = Collections.newSetFromMap(createLruMap(MAX_PREFETCH_CACHE_SIZE))
     internal val backgroundMetaPrefetchedIds: MutableSet<String> = Collections.newSetFromMap(createLruMap(MAX_PREFETCH_CACHE_SIZE))
-    internal val externalMetaPrefetchInFlightIds: MutableSet<String> = ConcurrentHashMap.newKeySet()
+    internal val externalMetaPrefetchInFlightIds: MutableSet<String> = Collections.newSetFromMap(ConcurrentHashMap())
     internal var externalMetaPrefetchJob: Job? = null
     internal var pendingExternalMetaPrefetchItemId: String? = null
     internal val prefetchedTmdbIds: MutableSet<String> = Collections.newSetFromMap(createLruMap(MAX_PREFETCH_CACHE_SIZE))
@@ -282,7 +282,7 @@ class HomeViewModel @Inject constructor(
     /** Items an enrichment merge was applied for. */
     internal val enrichmentMergedIds: MutableSet<String> = Collections.newSetFromMap(createLruMap(MAX_PREFETCH_CACHE_SIZE))
 
-    internal val mdbBatchNegativeIds: MutableSet<String> = ConcurrentHashMap.newKeySet()
+    internal val mdbBatchNegativeIds: MutableSet<String> = Collections.newSetFromMap(ConcurrentHashMap())
     internal var mdbBatchRowFocusJob: Job? = null
     @Volatile internal var mdbBatchHasFired: Boolean = false
     internal val cwMetaCache: MutableMap<String, CwMetaSummary?> = createLruMap(MAX_CW_CACHE_SIZE)
@@ -301,10 +301,10 @@ class HomeViewModel @Inject constructor(
     internal val cwNextUpResolutionCache = Collections.synchronizedMap(mutableMapOf<String, NextUpResolution?>())
     internal val cwNextUpNegativeCacheTimestamps = ConcurrentHashMap<String, Long>()
     internal val discoveredOlderNextUpItems = Collections.synchronizedList(mutableListOf<ContinueWatchingItem.NextUp>())
-    internal val cwLastProcessedNextUpContentIds: MutableSet<String> = ConcurrentHashMap.newKeySet()
-    internal val cwProcessedOlderSeedContentIds: MutableSet<String> = ConcurrentHashMap.newKeySet()
+    internal val cwLastProcessedNextUpContentIds: MutableSet<String> = Collections.newSetFromMap(ConcurrentHashMap())
+    internal val cwProcessedOlderSeedContentIds: MutableSet<String> = Collections.newSetFromMap(ConcurrentHashMap())
     /** Running rewatch cards whose close write is still in flight. */
-    internal val cwPendingRewatchCloseContentIds: MutableSet<String> = ConcurrentHashMap.newKeySet()
+    internal val cwPendingRewatchCloseContentIds: MutableSet<String> = Collections.newSetFromMap(ConcurrentHashMap())
 
     /**
      * Runs advanced locally by a Continue Watching mark, kept over the account read until the read
@@ -314,7 +314,7 @@ class HomeViewModel @Inject constructor(
     internal val cwOptimisticRewatchRuns = MutableStateFlow<Map<String, RewatchRunPosition>>(emptyMap())
     internal val cwEnrichedNextUpOverlay = ConcurrentHashMap<String, NextUpInfo>()
     /** Next-up overlay entries restored from the disk snapshot and not enriched yet in this session. */
-    internal val cwDiskSeededNextUpOverlayIds: MutableSet<String> = ConcurrentHashMap.newKeySet()
+    internal val cwDiskSeededNextUpOverlayIds: MutableSet<String> = Collections.newSetFromMap(ConcurrentHashMap())
     /** Next-up seed keys an earlier launch found without a next episode, with their recheck time. */
     internal val cwNoNextUpSeeds = ConcurrentHashMap<String, Long>()
     /** Profile whose [cwNoNextUpSeeds] are loaded; null loads them again from disk. */
@@ -354,7 +354,7 @@ class HomeViewModel @Inject constructor(
 
     // Lazy catalog loading
     internal val eagerCatalogLoadCount: Int = 4
-    internal val lazyLoadRequestedKeys: MutableSet<String> = ConcurrentHashMap.newKeySet()
+    internal val lazyLoadRequestedKeys: MutableSet<String> = Collections.newSetFromMap(ConcurrentHashMap())
     internal val pendingLazyCatalogs = linkedMapOf<String, Pair<Addon, CatalogDescriptor>>()
     /** All placeholder descriptors for homeRow construction. */
     internal data class PlaceholderDescriptor(

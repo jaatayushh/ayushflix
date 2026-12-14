@@ -1,5 +1,6 @@
 package com.nuvio.tv.core.usenet
 
+import android.os.Build
 import com.nuvio.tv.R
 import java.io.Closeable
 import java.io.IOException
@@ -8,7 +9,9 @@ import java.net.InetSocketAddress
 import java.net.Socket
 import javax.inject.Inject
 import javax.inject.Singleton
+import javax.net.ssl.HttpsURLConnection
 import javax.net.ssl.SSLException
+import javax.net.ssl.SSLHandshakeException
 import javax.net.ssl.SSLSocket
 import javax.net.ssl.SSLSocketFactory
 import kotlinx.coroutines.Dispatchers
@@ -214,8 +217,16 @@ class NntpProviderTester internal constructor(private val resolve: (String) -> A
     private fun secure(socket: Socket, host: String): Socket {
         val ssl = (SSLSocketFactory.getDefault() as SSLSocketFactory)
             .createSocket(socket, host, socket.port, true) as SSLSocket
-        ssl.sslParameters = ssl.sslParameters.apply { endpointIdentificationAlgorithm = "HTTPS" }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            ssl.sslParameters = ssl.sslParameters.apply { endpointIdentificationAlgorithm = "HTTPS" }
+        }
         ssl.startHandshake()
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N &&
+            !HttpsURLConnection.getDefaultHostnameVerifier().verify(host, ssl.session)
+        ) {
+            runCatching { ssl.close() }
+            throw SSLHandshakeException("Hostname verification failed for $host")
+        }
         return ssl
     }
 

@@ -195,6 +195,16 @@ android {
             buildConfigField("boolean", "FEATURE_EXTERNAL_PLAYBACK_KEEP_ALIVE_ENABLED", "true")
             buildConfigField("boolean", "FEATURE_CUSTOM_SERVER_CONNECTIONS_ENABLED", "true")
         }
+        create("legacy") {
+            dimension = "distribution"
+            minSdk = 22
+            buildConfigField("boolean", "FEATURE_PLUGINS_ENABLED", "true")
+            buildConfigField("boolean", "FEATURE_IN_APP_UPDATES_ENABLED", "true")
+            buildConfigField("boolean", "FEATURE_IN_APP_TRAILERS_ENABLED", "true")
+            buildConfigField("boolean", "FEATURE_EXTERNAL_TRAILERS_ENABLED", "true")
+            buildConfigField("boolean", "FEATURE_EXTERNAL_PLAYBACK_KEEP_ALIVE_ENABLED", "true")
+            buildConfigField("boolean", "FEATURE_CUSTOM_SERVER_CONNECTIONS_ENABLED", "true")
+        }
         create("playstore") {
             dimension = "distribution"
             applicationId = "com.nuvio.app"
@@ -341,6 +351,12 @@ android {
             jniLibs.srcDir(layout.buildDirectory.dir("generated/usenet/jniLibs"))
             assets.srcDir(rootProject.file("native/usenet/licenses"))
         }
+        getByName("legacy") {
+            java.srcDirs("src/full/java")
+            res.srcDirs("src/full/res")
+            assets.srcDirs("src/full/assets")
+            manifest.srcFile("src/legacy/AndroidManifest.xml")
+        }
     }
 
     packaging {
@@ -350,16 +366,7 @@ android {
             // Audio Sync uses the JNI API; these unused native APIs duplicate runtime code.
             excludes += listOf("lib/*/libsherpa-onnx-c-api.so", "lib/*/libsherpa-onnx-cxx-api.so")
             // Keep one consistent native set across dependencies.
-            pickFirsts += listOf(
-                "lib/*/libc++_shared.so",
-                "lib/*/libavcodec.so",
-                "lib/*/libavdevice.so",
-                "lib/*/libavfilter.so",
-                "lib/*/libavformat.so",
-                "lib/*/libavutil.so",
-                "lib/*/libswscale.so",
-                "lib/*/libswresample.so"
-            )
+            pickFirsts += listOf("lib/*/libc++_shared.so")
         }
     }
 
@@ -373,8 +380,40 @@ androidComponents {
         val isPlaystore = variant.productFlavors.any { it.second == "playstore" }
         variant.applicationId.set(if (isPlaystore) "com.nuvio.appdebug" else "com.nuviodebug.com")
     }
-    // Only the full flavor ships the in-app updater.
+    // Exclude API 23/24/27+ native binaries from the legacy (API 22) APK so Android 5.1.1 bionic
+    // never attempts to load incompatible .so files and APK size stays minimal for 1 GB TV sticks.
+    onVariants(selector().withFlavor("distribution" to "legacy")) { variant ->
+        variant.packaging.jniLibs.excludes.addAll(
+            listOf(
+                "lib/*/libnuvio_engine.so",
+                "lib/*/libnuvio_usenet.so",
+                "lib/*/libquickjs.so",
+                "lib/*/libmpv.so",
+                "lib/*/libplayer.so",
+                "lib/*/libavcodec.so",
+                "lib/*/libavdevice.so",
+                "lib/*/libavfilter.so",
+                "lib/*/libavformat.so",
+                "lib/*/libavutil.so",
+                "lib/*/libswresample.so",
+                "lib/*/libswscale.so",
+                "lib/*/libonnxruntime.so",
+                "lib/*/libsherpa-onnx-jni.so"
+            )
+        )
+    }
     onVariants(selector().withFlavor("distribution" to "full")) { variant ->
+        variant.packaging.jniLibs.pickFirsts.addAll(
+            listOf(
+                "lib/*/libavcodec.so",
+                "lib/*/libavdevice.so",
+                "lib/*/libavfilter.so",
+                "lib/*/libavformat.so",
+                "lib/*/libavutil.so",
+                "lib/*/libswscale.so",
+                "lib/*/libswresample.so"
+            )
+        )
         // AGP makes no ART profile for debuggable variants, and ART ignores .dm files for them anyway.
         if (variant.debuggable) return@onVariants
         val variantName = variant.name.replaceFirstChar { it.uppercase() }
@@ -386,6 +425,19 @@ androidComponents {
             })
         }
         variant.sources.assets?.addGeneratedSourceDirectory(embedTask, EmbedUpdateDexMetadataTask::outputDirectory)
+    }
+    onVariants(selector().withFlavor("distribution" to "playstore")) { variant ->
+        variant.packaging.jniLibs.pickFirsts.addAll(
+            listOf(
+                "lib/*/libavcodec.so",
+                "lib/*/libavdevice.so",
+                "lib/*/libavfilter.so",
+                "lib/*/libavformat.so",
+                "lib/*/libavutil.so",
+                "lib/*/libswscale.so",
+                "lib/*/libswresample.so"
+            )
+        )
     }
 }
 
@@ -573,7 +625,9 @@ dependencies {
         "libs/lib-decoder-av1-release.aar",
         "libs/lib-decoder-mpegh-release.aar"
     ))
-    add("fullImplementation", files("libs/lib-decoder-iamf-release.aar"))
+    for (flavorImplementation in listOf("fullImplementation", "legacyImplementation")) {
+        add(flavorImplementation, files("libs/lib-decoder-iamf-release.aar"))
+    }
     implementation(files("libs/lib-nuvio-engine-android-0.1.7.aar"))
     if (useLocalFfmpegDecoder) {
         implementation(project(":ffmpeg-decoder-downmix"))
@@ -593,24 +647,28 @@ dependencies {
 
     implementation(libs.gson)
 
-    add("fullImplementation", files("libs/quickjs-kt-android-1.0.5-nuvio.aar"))
-    add("fullImplementation", libs.jsoup)
-    add("fullImplementation", "com.fasterxml.jackson.core:jackson-databind:2.17.0")
-    add("fullImplementation", "com.fasterxml.jackson.module:jackson-module-kotlin:2.17.0")
-    add("fullImplementation", libs.nicehttp)
-    add("fullImplementation", libs.conscrypt.android)
-    add("fullImplementation", "com.github.recloudstream.cloudstream:library:${libs.versions.cloudstream.get()}") {
-        exclude(group = "org.mozilla", module = "rhino")
-        exclude(group = "com.github.AmarullisVFX", module = "newpipeextractor")
-        exclude(group = "com.github.AmaryllisVFX", module = "newpipeextractor")
-        exclude(group = "com.github.AmaryllisVFX.newpipeextractor")
-        exclude(group = "info.debatty", module = "java-string-similarity")
+    for (flavorImplementation in listOf("fullImplementation", "legacyImplementation")) {
+        add(flavorImplementation, files("libs/quickjs-kt-android-1.0.5-nuvio.aar"))
+        add(flavorImplementation, libs.jsoup)
+        add(flavorImplementation, "com.fasterxml.jackson.core:jackson-databind:2.17.0")
+        add(flavorImplementation, "com.fasterxml.jackson.module:jackson-module-kotlin:2.17.0")
+        add(flavorImplementation, libs.nicehttp)
+        add(flavorImplementation, libs.conscrypt.android)
+        add(flavorImplementation, "com.github.recloudstream.cloudstream:library:${libs.versions.cloudstream.get()}") {
+            exclude(group = "org.mozilla", module = "rhino")
+            exclude(group = "com.github.AmarullisVFX", module = "newpipeextractor")
+            exclude(group = "com.github.AmaryllisVFX", module = "newpipeextractor")
+            exclude(group = "com.github.AmaryllisVFX.newpipeextractor")
+            exclude(group = "info.debatty", module = "java-string-similarity")
+        }
     }
 
     // Markdown rendering
     implementation(libs.markdown.renderer.m3)
 
-    add("fullImplementation", libs.crypto.js)
+    for (flavorImplementation in listOf("fullImplementation", "legacyImplementation")) {
+        add(flavorImplementation, libs.crypto.js)
+    }
     // QR code + local server for addon management
     implementation(libs.nanohttpd)
     implementation(libs.zxing.core)
@@ -632,7 +690,9 @@ dependencies {
     implementation("androidx.metrics:metrics-performance:1.0.0-rc01")  // JankStats
     debugImplementation("androidx.compose.runtime:runtime-tracing")
 
-    add("fullImplementation", "org.webjars.npm:crypto-js:4.2.0")
+    for (flavorImplementation in listOf("fullImplementation", "legacyImplementation")) {
+        add(flavorImplementation, "org.webjars.npm:crypto-js:4.2.0")
+    }
 
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)

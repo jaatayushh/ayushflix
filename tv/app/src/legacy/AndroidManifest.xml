@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- Verified library manifests declaring minSdk > 22 whose incompatible native libs or APIs are excluded/guarded at runtime. -->
+    <uses-sdk tools:overrideLibrary="androidx.activity,androidx.activity.compose,androidx.activity.ktx,androidx.compose.animation,androidx.compose.animation.core,androidx.compose.foundation,androidx.compose.foundation.layout,androidx.compose.material.ripple,androidx.compose.runtime,androidx.compose.runtime.annotation,androidx.compose.runtime.retain,androidx.compose.runtime.saveable,androidx.compose.runtime.tracing,androidx.compose.ui,androidx.compose.ui.geometry,androidx.compose.ui.graphics,androidx.compose.ui.test.manifest,androidx.compose.ui.text,androidx.compose.ui.tooling,androidx.compose.ui.tooling.data,androidx.compose.ui.tooling.preview,androidx.compose.ui.unit,androidx.compose.ui.util,androidx.media3.decoder.ffmpeg,androidx.metrics.performance,androidx.navigationevent,androidx.navigationevent.compose,androidx.tracing.perfetto,androidx.tv.material,androidx.window,androidx.window.core,com.dokar.quickjs,com.lagradost.api,com.nuvio.engine,dev.chrisbanes.haze,io.github.anilbeesetti.nextlib.mediainfo,is.xyz.mpv" />
+
+    <!-- Lets the in-app updater install its own updates without a confirmation screen on Android 12+. -->
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
+
+    <application>
+        <service
+            android:name=".updater.UpdateJobService"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
+        <receiver
+            android:name=".updater.UpdateInstallResultReceiver"
+            android:exported="false" />
+
+        <receiver
+            android:name=".updater.UpdateRelaunchReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>

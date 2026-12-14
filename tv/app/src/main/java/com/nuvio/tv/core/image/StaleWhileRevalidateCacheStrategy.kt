@@ -39,7 +39,7 @@ class StaleWhileRevalidateCacheStrategy(
         private const val TAG = "NuvioSWR"
         private const val REVALIDATION_COOLDOWN_MS = 10L * 60 * 1000 // 10 min
         private const val REVALIDATION_MAX_REQUESTS = 8
-        private val revalidatingUrls = ConcurrentHashMap.newKeySet<String>()
+        private val revalidatingUrls: MutableSet<String> = java.util.Collections.newSetFromMap(ConcurrentHashMap())
         private val revalidatedAt = ConcurrentHashMap<String, Long>()
     }
 

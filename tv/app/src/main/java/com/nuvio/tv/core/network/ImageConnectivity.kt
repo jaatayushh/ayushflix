@@ -3,6 +3,8 @@ package com.nuvio.tv.core.network
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.os.Build
+import androidx.core.content.ContextCompat
 import coil3.annotation.ExperimentalCoilApi
 import coil3.network.CacheStrategy
 import coil3.network.ConnectivityChecker
@@ -28,7 +30,7 @@ internal fun imageNetworkIsOnline(
 
 @OptIn(ExperimentalCoilApi::class)
 internal fun imageConnectivityChecker(context: Context): ConnectivityChecker {
-    val manager = context.getSystemService(ConnectivityManager::class.java)
+    val manager = ContextCompat.getSystemService(context, ConnectivityManager::class.java)
         ?: return ConnectivityChecker.ONLINE
     return ConnectivityChecker {
         runCatching { manager.imageNetworkIsOnline() }.getOrDefault(true)
@@ -45,7 +47,11 @@ internal fun imageNetworkFetcherFactory(
     connectivityChecker = ::imageConnectivityChecker,
 )
 
+@Suppress("DEPRECATION")
 private fun ConnectivityManager.imageNetworkIsOnline(): Boolean {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
+        return activeNetworkInfo?.isConnectedOrConnecting ?: false
+    }
     val network = activeNetwork
     val capabilities = network?.let { getNetworkCapabilities(it) }
     return imageNetworkIsOnline(

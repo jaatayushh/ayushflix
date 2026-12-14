@@ -2,6 +2,8 @@ package com.nuvio.tv.ui.screens.player.audiosync.asr
 
 import android.content.Context
 import android.net.ConnectivityManager
+import android.os.Build
+import com.nuvio.tv.BuildConfig
 import com.nuvio.tv.ui.screens.player.audiosync.SpeechModelActions
 import com.nuvio.tv.ui.screens.player.audiosync.SpeechModelState
 import com.nuvio.tv.ui.screens.player.audiosync.SubtitleSyncStatus
@@ -84,9 +86,14 @@ internal object AsrModel {
         return onnxDirectory(context).takeIf { AsrModelFiles.isComplete(it, AsrModelFiles.legacy) } ?: ort
     }
 
+    fun isSupported(): Boolean =
+        BuildConfig.FLAVOR != "legacy" && !(Build.VERSION.SDK_INT in 1 until Build.VERSION_CODES.M)
+
     fun isReady(context: Context): Boolean =
-        AsrModelFiles.isComplete(ortDirectory(context), AsrModelFiles.optimized) ||
-            AsrModelFiles.isComplete(onnxDirectory(context), AsrModelFiles.legacy)
+        isSupported() && (
+            AsrModelFiles.isComplete(ortDirectory(context), AsrModelFiles.optimized) ||
+                AsrModelFiles.isComplete(onnxDirectory(context), AsrModelFiles.legacy)
+            )
 
     fun isUnmetered(context: Context): Boolean {
         val manager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return false
@@ -96,7 +103,7 @@ internal object AsrModel {
     private fun publish(context: Context, progress: Float = 0f, error: String? = null) {
         SubtitleSyncStatus.publishSpeechModel(
             SpeechModelState(
-                supported = true,
+                supported = isSupported(),
                 sizeMb = DOWNLOAD_MB,
                 downloaded = isReady(context),
                 downloading = downloading.get(),
@@ -112,6 +119,10 @@ internal object AsrModel {
      */
     @Synchronized
     fun download(context: Context): Boolean {
+        if (!isSupported()) {
+            publish(context)
+            return false
+        }
         if (isReady(context)) {
             publish(context)
             return true

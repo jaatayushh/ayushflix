@@ -221,7 +221,7 @@ class LibraryViewModel @Inject constructor(
         }
     }
 
-    private val metaPrefetchedIds: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+    private val metaPrefetchedIds: MutableSet<String> = java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap())
     private var metaPrefetchJob: Job? = null
 
     /**

@@ -885,8 +885,10 @@ internal fun HomeViewModel.loadContinueWatchingPipeline() {
                 // --- CW next-up injection ---
                 // Discover next-up items for older seeds and inject release alerts into CW.
                 // Hidden (dropped) shows are already filtered out by observeWatchedShowSeeds().
-                val conclusivelyProcessedOlderContentIds = ConcurrentHashMap.newKeySet<String>()
-                val resolvedOlderNextUpContentIds = ConcurrentHashMap.newKeySet<String>()
+                val conclusivelyProcessedOlderContentIds: MutableSet<String> =
+                    java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap())
+                val resolvedOlderNextUpContentIds: MutableSet<String> =
+                    java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap())
                 if (true) {
                     val recentSeedContentIds = recentNextUpSeeds
                         .filter { isSeriesTypeCW(it.contentType) && it.season != null && it.episode != null }

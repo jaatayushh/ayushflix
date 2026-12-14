@@ -11,15 +11,18 @@ import androidx.media3.datasource.TransferListener
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import java.io.InterruptedIOException
 import java.io.IOException
+import java.util.Collections
+import java.util.concurrent.CancellationException
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ConcurrentLinkedDeque
-import java.util.concurrent.CompletableFuture
+import java.util.concurrent.ExecutionException
 import java.util.concurrent.Executors
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.SynchronousQueue
 import java.util.concurrent.ThreadFactory
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 import com.nuvio.tv.data.local.PlayerSettings
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
@@ -164,11 +167,11 @@ internal class ParallelRangeDataSource(
         ) {
             @Volatile var resolvedUri: Uri? = null
             @Volatile var totalLength: Long = -1L
-            val futures = ConcurrentHashMap<Long, CompletableFuture<DownloadedChunk>>()
+            val futures = ConcurrentHashMap<Long, ChunkFuture<DownloadedChunk>>()
             val lastTouch = ConcurrentHashMap<Long, Long>()
             val abandoned = AtomicBoolean(false)
 
-            val escalatedChunks: MutableSet<Long> = ConcurrentHashMap.newKeySet()
+            val escalatedChunks: MutableSet<Long> = Collections.newSetFromMap(ConcurrentHashMap())
 
             val rateLimitDepthCap = AtomicInteger(Int.MAX_VALUE)
             @Volatile var lastRateLimitAtMs: Long = 0L
@@ -176,7 +179,7 @@ internal class ParallelRangeDataSource(
             @Volatile var lastDepthStepAtMs: Long = 0L
             @Volatile var depthStepIntervalMs: Long = RATE_LIMIT_DEPTH_STEP_BASE_MS
             val rateLimitEscalation = AtomicInteger(0)
-            val activeSources: MutableSet<DataSource> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+            val activeSources: MutableSet<DataSource> = Collections.newSetFromMap(ConcurrentHashMap())
 
             val inFlight = ConcurrentHashMap<Long, InFlightChunk>()
             @Volatile var lastUsedAtMs: Long = SystemClock.uptimeMillis()
@@ -993,7 +996,7 @@ internal class ParallelRangeDataSource(
     private fun escalateReaderBlockedChunk(
         activeSession: ChunkSession,
         chunkIndex: Long,
-        future: CompletableFuture<*>,
+        future: ChunkFuture<*>,
         waitedMs: Long,
         watermark: Int
     ) {
@@ -1039,7 +1042,7 @@ internal class ParallelRangeDataSource(
     private fun awaitServeFromInFlight(
         activeSession: ChunkSession,
         chunkIndex: Long,
-        future: CompletableFuture<*>,
+        future: ChunkFuture<*>,
         target: ByteArray,
         targetOffset: Int,
         maxLength: Int
@@ -1141,7 +1144,7 @@ internal class ParallelRangeDataSource(
 
         enforceSessionCap(activeSession, protectIndex = chunkIndex, poolCap = maxPoolSize)
         activeSession.futures.computeIfAbsent(chunkIndex) {
-            val future = CompletableFuture<DownloadedChunk>()
+            val future = ChunkFuture<DownloadedChunk>()
             activeSession.touch(chunkIndex)
             Log.d(TAG, "Scheduling chunk $chunkIndex")
             sharedExecutor.execute {
@@ -1170,7 +1173,7 @@ internal class ParallelRangeDataSource(
         }
     }
 
-    private fun downloadChunk(activeSession: ChunkSession, chunkIndex: Long, future: CompletableFuture<*>): DownloadedChunk {
+    private fun downloadChunk(activeSession: ChunkSession, chunkIndex: Long, future: ChunkFuture<*>): DownloadedChunk {
         var lastException: Exception? = null
         for (attempt in 0..1) {
 
@@ -1205,7 +1208,7 @@ internal class ParallelRangeDataSource(
         throw IOException("Failed to download chunk $chunkIndex after 2 attempts", lastException)
     }
 
-    private fun downloadChunkOnce(activeSession: ChunkSession, chunkIndex: Long, future: CompletableFuture<*>, allowStallRestart: Boolean = true): DownloadedChunk {
+    private fun downloadChunkOnce(activeSession: ChunkSession, chunkIndex: Long, future: ChunkFuture<*>, allowStallRestart: Boolean = true): DownloadedChunk {
         val sessionLength = activeSession.totalLength
         val start = chunkIndex * chunkSize
         val end = if (sessionLength > 0L) {
@@ -1242,7 +1245,7 @@ internal class ParallelRangeDataSource(
     private fun downloadChunkWithStallRestart(
         activeSession: ChunkSession,
         chunkIndex: Long,
-        future: CompletableFuture<*>,
+        future: ChunkFuture<*>,
         firstStall: StalledChunkException
     ): DownloadedChunk {
         var lastStall = firstStall
@@ -1298,7 +1301,7 @@ internal class ParallelRangeDataSource(
     private fun downloadChunkWithRateLimitBackoff(
         activeSession: ChunkSession,
         chunkIndex: Long,
-        future: CompletableFuture<*>,
+        future: ChunkFuture<*>,
         firstError: HttpDataSource.InvalidResponseCodeException
     ): DownloadedChunk {
         var rl: HttpDataSource.InvalidResponseCodeException = firstError
@@ -1346,7 +1349,7 @@ internal class ParallelRangeDataSource(
 
     private fun sleepInterruptibly(
         totalMs: Long,
-        future: CompletableFuture<*>,
+        future: ChunkFuture<*>,
         activeSession: ChunkSession
     ): Boolean {
         var slept = 0L
@@ -1367,7 +1370,7 @@ internal class ParallelRangeDataSource(
         activeSession: ChunkSession,
         chunkIndex: Long,
         ds: DataSource,
-        future: CompletableFuture<*>,
+        future: ChunkFuture<*>,
         expectedBytes: Long,
         allowStallRestart: Boolean = true
     ): DownloadedChunk {
@@ -1866,5 +1869,91 @@ internal object PrefetchWindowStore {
             }
             entry.bootstrapData
         }
+    }
+}
+
+/**
+ * Minimal API-1-compatible future replacing `java.util.concurrent.CompletableFuture` (API 24+)
+ * for `ParallelRangeDataSource`, matching its completion and cancellation semantics.
+ */
+private class ChunkFuture<T> {
+    private val lock = Object()
+
+    @Volatile
+    private var state = STATE_PENDING
+    private var result: T? = null
+    private var error: Throwable? = null
+
+    val isDone: Boolean
+        get() = state != STATE_PENDING
+
+    val isCancelled: Boolean
+        get() = state == STATE_CANCELLED
+
+    fun complete(value: T): Boolean = synchronized(lock) {
+        if (state != STATE_PENDING) return false
+        result = value
+        state = STATE_VALUE
+        lock.notifyAll()
+        true
+    }
+
+    fun completeExceptionally(throwable: Throwable): Boolean = synchronized(lock) {
+        if (state != STATE_PENDING) return false
+        error = throwable
+        state = STATE_ERROR
+        lock.notifyAll()
+        true
+    }
+
+    @Suppress("UNUSED_PARAMETER")
+    fun cancel(mayInterruptIfRunning: Boolean): Boolean = synchronized(lock) {
+        if (state == STATE_CANCELLED) return true
+        if (state != STATE_PENDING) return false
+        state = STATE_CANCELLED
+        lock.notifyAll()
+        true
+    }
+
+    fun get(): T = synchronized(lock) {
+        while (state == STATE_PENDING) {
+            lock.wait()
+        }
+        return unwrapLocked()
+    }
+
+    fun get(timeout: Long, unit: TimeUnit): T = synchronized(lock) {
+        if (state == STATE_PENDING) {
+            val timeoutNanos = unit.toNanos(timeout.coerceAtLeast(0L))
+            val deadline = System.nanoTime() + timeoutNanos
+            while (state == STATE_PENDING) {
+                val remainingNanos = deadline - System.nanoTime()
+                if (remainingNanos <= 0L) break
+                val millis = remainingNanos / 1_000_000L
+                val nanos = (remainingNanos % 1_000_000L).toInt()
+                lock.wait(millis, nanos)
+            }
+        }
+        if (state == STATE_PENDING) throw TimeoutException()
+        return unwrapLocked()
+    }
+
+    private fun unwrapLocked(): T {
+        return when (state) {
+            STATE_VALUE -> {
+                @Suppress("UNCHECKED_CAST")
+                result as T
+            }
+            STATE_CANCELLED -> throw CancellationException()
+            STATE_ERROR -> throw ExecutionException(error)
+            else -> throw IllegalStateException("Unexpected future state: $state")
+        }
+    }
+
+    private companion object {
+        const val STATE_PENDING = 0
+        const val STATE_VALUE = 1
+        const val STATE_ERROR = 2
+        const val STATE_CANCELLED = 3
     }
 }

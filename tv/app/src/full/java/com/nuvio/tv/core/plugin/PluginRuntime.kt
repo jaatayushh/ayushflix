@@ -1,5 +1,7 @@
 package com.nuvio.tv.core.plugin
 
+import android.os.Build
+import android.util.Base64
 import android.util.Log
 import com.dokar.quickjs.binding.define
 import com.dokar.quickjs.binding.function
@@ -30,7 +32,6 @@ import org.jsoup.select.Elements
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.net.URL
-import java.util.Base64
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
@@ -190,11 +191,11 @@ class PluginRuntime @Inject constructor() {
     }
 
     private fun base64Decode(input: String): ByteArray {
-        return Base64.getDecoder().decode(normalizeBase64(input))
+        return Base64.decode(normalizeBase64(input), Base64.DEFAULT)
     }
 
     private fun base64Encode(bytes: ByteArray): String {
-        return Base64.getEncoder().encodeToString(bytes)
+        return Base64.encodeToString(bytes, Base64.NO_WRAP)
     }
 
     private fun bytesToHex(bytes: ByteArray): String {
@@ -236,10 +237,14 @@ class PluginRuntime @Inject constructor() {
         scraperId: String,
         scraperSettings: Map<String, Any>
     ): List<LocalScraperResult> {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
+            Log.w(TAG, "JS plugin $scraperId requires Android 6.0+ (API 23)")
+            return emptyList()
+        }
         val documentCache = ConcurrentHashMap<String, Document>()
         val loadedDocIds = java.util.Collections.synchronizedList(mutableListOf<String>())
         val elementCache = ConcurrentHashMap<String, Element>()
-        val inFlightCalls = ConcurrentHashMap.newKeySet<Call>()
+        val inFlightCalls: MutableSet<Call> = java.util.Collections.newSetFromMap(ConcurrentHashMap())
 
         val job = coroutineContext[kotlinx.coroutines.Job]
         val cancellationRegistration = job?.invokeOnCompletion { cause ->
@@ -497,6 +502,9 @@ class PluginRuntime @Inject constructor() {
 
             return parseJsonResults(resultJson)
 
+        } catch (error: UnsatisfiedLinkError) {
+            Log.w(TAG, "QuickJS native runtime unavailable for $scraperId: ${error.message}")
+            return emptyList()
         } catch (e: Exception) {
             Log.e(TAG, "Plugin execution failed: ${e.message}", e)
             throw e
