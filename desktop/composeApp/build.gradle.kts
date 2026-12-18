@@ -1923,6 +1923,7 @@ if (isLinuxHost) {
     tasks.withType<AbstractJPackageTask>()
         .matching { it.name == "packageAppImage" || it.name == "packageReleaseAppImage" }
         .configureEach {
+            mustRunAfter("packageDeb", "packageReleaseDeb", "packageRpm", "packageReleaseRpm")
             notCompatibleWithConfigurationCache("Linux AppImage artifact publication uses script file operations.")
             doLast {
                 val packageTask = this as AbstractJPackageTask

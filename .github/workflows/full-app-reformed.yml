@@ -571,9 +571,15 @@ jobs:
           export APPIMAGE_WEBSITE_URL="https://github.com/${GITHUB_REPOSITORY}"
 
           ./gradlew \
-            :composeApp:packageReleaseAppImage \
             :composeApp:packageReleaseDeb \
             :composeApp:packageReleaseRpm \
+            -Pcompose.desktop.packaging.checkJdkVendor=false \
+            --no-configuration-cache \
+            --no-daemon \
+            --stacktrace
+
+          ./gradlew \
+            :composeApp:packageReleaseAppImage \
             -Pcompose.desktop.packaging.checkJdkVendor=false \
             --no-configuration-cache \
             --no-daemon \
