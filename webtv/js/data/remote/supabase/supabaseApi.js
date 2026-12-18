@@ -26,7 +26,7 @@ function buildHeaders(extra = {}, useSession = true) {
     apikey: publishableKey,
     ...extra
   };
-  if (!useSession && headers.Authorization == null) {
+  if (!useSession && headers.Authorization == null && publishableKey && !String(publishableKey).startsWith("sb_")) {
     headers.Authorization = `Bearer ${publishableKey}`;
   }
   return headers;

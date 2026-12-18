@@ -41,7 +41,9 @@ object SupabaseProvider {
             supabaseUrl = configuration.backendUrl,
             supabaseKey = configuration.publishableKey,
         ) {
-            if (!configuration.isCustom) {
+            if (!configuration.isCustom &&
+                configuration.backendUrl.contains("firebaseio.com", ignoreCase = true)
+            ) {
                 httpEngine = FirebaseSupabaseBridgeEngine()
             }
             httpConfig {

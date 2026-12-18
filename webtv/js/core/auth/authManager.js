@@ -861,12 +861,12 @@ class AuthManagerClass {
   async exchangeTvLoginSession(code, deviceNonce) {
     const generation = this.sessionGeneration;
     const serverSwitchGeneration = this.serverSwitchGeneration;
-    const res = await fetchSupabaseAuth("/functions/v1/tv-logins-exchange", {
+    let res = await fetchSupabaseAuth("/functions/v1/tv-logins-exchange", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
         apikey: publishableKey(),
-        Authorization: `Bearer ${SessionStore.accessToken || publishableKey()}`
+        ...(SessionStore.accessToken ? { Authorization: `Bearer ${SessionStore.accessToken}` } : {})
       },
       body: JSON.stringify({
         code,
@@ -874,6 +874,20 @@ class AuthManagerClass {
       }),
       signal: this.getSessionSignal()
     });
+    if (res.status === 404) {
+      res = await fetchSupabaseAuth("/rest/v1/rpc/exchange_tv_login_session", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          apikey: publishableKey()
+        },
+        body: JSON.stringify({
+          p_code: code,
+          p_device_nonce: deviceNonce
+        }),
+        signal: this.getSessionSignal()
+      });
+    }
 
     if (!res.ok) throw new Error(await parseResponseError(res));
 

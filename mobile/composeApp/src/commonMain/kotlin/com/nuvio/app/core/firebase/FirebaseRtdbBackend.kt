@@ -369,21 +369,59 @@ internal object FirebaseRtdbBackend {
         val candidates = identifiers
             .mapNotNull { it.trim().takeIf { value -> value.isNotEmpty() && !value.equals("guest", ignoreCase = true) } }
             .distinct()
-        for (identifier in candidates) {
-            val hash = sha256Hex(identifier.lowercase())
-            val result = runCatching { rtdbGet("supporters/$hash") }.getOrNull()
-            val suppressed = when {
-                result is JsonPrimitive -> result.booleanOrNull == true
-                result is JsonObject -> result["hidePopup"]?.jsonPrimitive?.booleanOrNull == true
-                else -> false
-            }
-            if (suppressed) return true
-        }
-        return false
+        if (candidates.isEmpty()) return false
+        val hashes = candidates.map { sha256Hex(it.lowercase()) }
+        val cfg = com.nuvio.app.core.network.ServerConfigurationRepository.active.value
+        val baseUrl = cfg.backendUrl.trim().trimEnd('/')
+        val body = buildJsonObject {
+            put("p_hashes", JsonArray(hashes.map { JsonPrimitive(it) }))
+        }.toString()
+        val res = runCatching {
+            httpRequestRaw(
+                method = "POST",
+                url = "$baseUrl/rest/v1/rpc/check_supporter_hashes",
+                headers = mapOf(
+                    "Accept" to "application/json",
+                    "Content-Type" to "application/json",
+                    "apikey" to cfg.publishableKey,
+                ),
+                body = body,
+            )
+        }.getOrNull()
+        return res != null && res.status in 200..299 && res.body.trim().equals("true", ignoreCase = true)
     }
 
-    suspend fun getAdminAnnouncementsJson(): JsonObject? =
-        runCatching { rtdbGet("admin_announcements") as? JsonObject }.getOrNull()
+    suspend fun getAdminAnnouncementsJson(): JsonObject? {
+        val cfg = com.nuvio.app.core.network.ServerConfigurationRepository.active.value
+        val baseUrl = cfg.backendUrl.trim().trimEnd('/')
+        val rpcRes = runCatching {
+            httpRequestRaw(
+                method = "POST",
+                url = "$baseUrl/rest/v1/rpc/get_admin_announcements",
+                headers = mapOf(
+                    "Accept" to "application/json",
+                    "Content-Type" to "application/json",
+                    "apikey" to cfg.publishableKey,
+                ),
+                body = "{}",
+            )
+        }.getOrNull()
+        if (rpcRes != null && rpcRes.status in 200..299) {
+            val parsed = runCatching { json.parseToJsonElement(rpcRes.body.trim()) as? JsonObject }.getOrNull()
+            if (parsed != null) return parsed
+        }
+        val vercelRes = runCatching {
+            httpRequestRaw(
+                method = "GET",
+                url = "https://ayushflix-admin-panel.vercel.app/api/announcements",
+                headers = mapOf("Accept" to "application/json"),
+            )
+        }.getOrNull()
+        if (vercelRes != null && vercelRes.status in 200..299) {
+            return runCatching { json.parseToJsonElement(vercelRes.body.trim()) as? JsonObject }.getOrNull()
+        }
+        return null
+    }
 
     suspend fun getWatchPartyRaw(partyId: String): JsonObject? =
         runCatching { rtdbGet("watch_party/${sanitizeSegment(partyId)}") as? JsonObject }.getOrNull()

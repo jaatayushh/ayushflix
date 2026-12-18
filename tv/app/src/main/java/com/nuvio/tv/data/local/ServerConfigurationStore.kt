@@ -60,8 +60,8 @@ class ServerConfigurationStore @Inject constructor(
             .commit()
 
     private fun officialConfiguration() = ServerConfiguration(
-        backendUrl = BuildConfig.SUPABASE_URL.trimEnd('/').ifBlank { com.nuvio.tv.core.firebase.TvFirebaseBackend.BASE_URL },
-        publishableKey = BuildConfig.SUPABASE_ANON_KEY.ifBlank { "ayushflix-firebase-rtdb" },
+        backendUrl = BuildConfig.SUPABASE_URL.trimEnd('/').ifBlank { "https://vxdhcweqpssaawohmsbd.supabase.co" },
+        publishableKey = BuildConfig.SUPABASE_ANON_KEY.ifBlank { "sb_publishable_ZCSRlBGG78IJFvfFCR4Lgg_c0q23hqE" },
         capabilities = ServerCapabilities(
             emailPasswordAuth = true,
             tvLogin = true,

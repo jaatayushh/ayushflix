@@ -125,7 +125,11 @@ object NetworkModule {
                 val matchesHost = configuredHosts.any { host ->
                     host.isNotBlank() && request.url.host.equals(host, ignoreCase = true)
                 }
-                if (!activeConfig.isCustom && isBackendPath && matchesHost) {
+                if (!activeConfig.isCustom &&
+                    activeConfig.backendUrl.contains("firebaseio.com", ignoreCase = true) &&
+                    isBackendPath &&
+                    matchesHost
+                ) {
                     return@addInterceptor com.nuvio.tv.core.firebase.TvFirebaseBackend.interceptOkHttpRequest(request)
                 }
                 chain.proceed(request)

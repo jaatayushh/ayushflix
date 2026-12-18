@@ -1,10 +1,11 @@
 package com.nuvio.tv.core.telemetry
 
 import android.util.Log
-import com.nuvio.tv.core.firebase.TvFirebaseBackend
+import com.nuvio.tv.core.auth.AuthManager
 import com.nuvio.tv.core.profile.ProfileManager
 import com.nuvio.tv.core.sync.SyncClientIdentity
 import com.nuvio.tv.core.util.cleanMediaTitle
+import com.nuvio.tv.domain.model.AuthState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -21,7 +22,8 @@ import javax.inject.Singleton
 @Singleton
 class AyushflixTelemetry @Inject constructor(
     private val profileManager: ProfileManager,
-    private val syncClientIdentity: SyncClientIdentity
+    private val syncClientIdentity: SyncClientIdentity,
+    private val authManager: AuthManager
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val client = OkHttpClient.Builder()
@@ -137,11 +139,10 @@ class AyushflixTelemetry @Inject constructor(
             if (devId.isNotBlank() && !payload.has("deviceId")) {
                 payload.put("deviceId", devId)
             }
-            TvFirebaseBackend.currentSessionUserId()?.let { uid ->
-                if (!payload.has("userId")) payload.put("userId", uid)
-            }
-            TvFirebaseBackend.currentSessionEmail()?.let { mail ->
-                if (!payload.has("email")) payload.put("email", mail)
+            val auth = authManager.authState.value as? AuthState.FullAccount
+            if (auth != null) {
+                if (!payload.has("userId") && auth.userId.isNotBlank()) payload.put("userId", auth.userId)
+                if (!payload.has("email") && auth.email.isNotBlank()) payload.put("email", auth.email)
             }
         }
         scope.launch {

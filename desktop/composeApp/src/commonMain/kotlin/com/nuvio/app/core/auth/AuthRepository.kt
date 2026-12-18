@@ -8,7 +8,8 @@ import io.github.jan.supabase.auth.exception.AuthRestException
 import io.github.jan.supabase.auth.providers.builtin.Email
 import io.github.jan.supabase.auth.status.SessionStatus
 import io.github.jan.supabase.exceptions.RestException
-import io.github.jan.supabase.functions.functions
+import io.github.jan.supabase.postgrest.postgrest
+import io.github.jan.supabase.postgrest.rpc
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -61,7 +62,6 @@ object AuthRepository {
                         explicitAuthScreenRequested = false
                         AuthStorage.saveFlag(KEY_HAD_ACCOUNT_SESSION, true)
                         AuthStorage.saveFlag(KEY_SIGNED_OUT_NOTICE, false)
-                        com.nuvio.app.core.firebase.FirebaseRtdbBackend.setActiveSessionHint(userId, user?.email)
                         _state.value = AuthState.Authenticated(
                             userId = userId,
                             email = user?.email,
@@ -69,7 +69,6 @@ object AuthRepository {
                         )
                     }
                     is SessionStatus.NotAuthenticated -> {
-                        com.nuvio.app.core.firebase.FirebaseRtdbBackend.setActiveSessionHint(null, null)
                         AuthStorage.clearAnonymousUserId()
                         _state.value = AuthState.Unauthenticated
                     }
@@ -80,7 +79,6 @@ object AuthRepository {
                         }
                     }
                     is SessionStatus.RefreshFailure -> {
-                        com.nuvio.app.core.firebase.FirebaseRtdbBackend.setActiveSessionHint(null, null)
                         AuthStorage.clearAnonymousUserId()
                         _state.value = AuthState.Unauthenticated
                     }
@@ -130,7 +128,6 @@ object AuthRepository {
         }
         val user = SupabaseProvider.client.auth.currentUserOrNull()
         if (user != null && user.id.isNotBlank()) {
-            com.nuvio.app.core.firebase.FirebaseRtdbBackend.setActiveSessionHint(user.id, user.email ?: email)
             _state.value = AuthState.Authenticated(
                 userId = user.id,
                 email = user.email ?: email,
@@ -154,7 +151,6 @@ object AuthRepository {
         }
         val user = SupabaseProvider.client.auth.currentUserOrNull()
         if (user != null && user.id.isNotBlank()) {
-            com.nuvio.app.core.firebase.FirebaseRtdbBackend.setActiveSessionHint(user.id, user.email ?: email)
             _state.value = AuthState.Authenticated(
                 userId = user.id,
                 email = user.email ?: email,
@@ -190,7 +186,6 @@ object AuthRepository {
         }
         val localCleanup = runCatching { LocalAccountDataCleaner.wipe() }
         explicitAuthScreenRequested = true
-        com.nuvio.app.core.firebase.FirebaseRtdbBackend.setActiveSessionHint(null, null)
         _state.value = AuthState.Unauthenticated
 
         val failure = anonymousRead.exceptionOrNull()
@@ -273,7 +268,6 @@ object AuthRepository {
         AuthStorage.saveFlag(KEY_HAD_ACCOUNT_SESSION, false)
         AuthStorage.saveFlag(KEY_SIGNED_OUT_NOTICE, true)
         _error.value = notice
-        com.nuvio.app.core.firebase.FirebaseRtdbBackend.setActiveSessionHint(null, null)
         _state.value = AuthState.Unauthenticated
         localCleanup.onFailure { error ->
             log.e(error) { "Local account cleanup failed after losing the session" }
@@ -282,7 +276,7 @@ object AuthRepository {
 
     suspend fun deleteAccount(): Result<Unit> = runCatching {
         _error.value = null
-        SupabaseProvider.client.functions.invoke("delete-account")
+        SupabaseProvider.client.postgrest.rpc("delete_my_account")
         AuthStorage.saveFlag(KEY_HAD_ACCOUNT_SESSION, false)
         SupabaseProvider.client.auth.signOut()
         validatedRemoteUserId = null

@@ -1,3 +1,4 @@
+import { SUPABASE_ANON_KEY, SUPABASE_URL } from "../../config.js";
 import { getSyncClientId } from "../sync/syncClientIdentity.js";
 import {
   evaluateAnnouncementDecision,
@@ -15,7 +16,7 @@ export const IDENTITY_TOOLKIT_BASE = "https://identitytoolkit.googleapis.com/v1"
 export const SECURE_TOKEN_BASE = "https://securetoken.googleapis.com/v1";
 export const KOFI_URL = "https://ko-fi.com/jaatayushh";
 export const RELEASE_URL = "https://github.com/jaatayushh/ayushflix/releases/latest";
-export const DEVICE_LINK_URL = "https://jaatayushh.github.io/ayushflix/link";
+export const DEVICE_LINK_URL = "https://ayushflix-admin-panel.vercel.app/link";
 
 const LAUNCH_COUNT_KEY = "ayushflix_launch_count";
 const DONOR_SUPPRESSED_KEY = "ayushflix_donor_suppressed";
@@ -1653,22 +1654,54 @@ export const FirebaseBackend = {
           .filter((v) => v && v.toLowerCase() !== "guest")
       )
     );
-    for (const id of candidates) {
-      const hash = sha256Hex(id.toLowerCase());
-      try {
-        const res = await rtdbGet(`supporters/${hash}`);
-        if (res === true || res?.hidePopup === true) return true;
-      } catch (_) {}
-    }
+    if (!candidates.length) return false;
+    const hashes = candidates.map((id) => sha256Hex(id.toLowerCase()));
+    try {
+      if (SUPABASE_URL && SUPABASE_ANON_KEY && typeof fetch === "function") {
+        const res = await fetch(`${SUPABASE_URL.replace(/\/+$/, "")}/rest/v1/rpc/check_supporter_hashes`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            apikey: SUPABASE_ANON_KEY
+          },
+          body: JSON.stringify({ p_hashes: hashes })
+        });
+        if (res.ok) {
+          const matched = await res.json();
+          if (matched === true) return true;
+        }
+      }
+    } catch (_) {}
     return false;
   },
 
   async getAdminAnnouncements() {
     try {
-      return await rtdbGet("admin_announcements");
-    } catch (_) {
-      return null;
-    }
+      if (SUPABASE_URL && SUPABASE_ANON_KEY && typeof fetch === "function") {
+        const res = await fetch(`${SUPABASE_URL.replace(/\/+$/, "")}/rest/v1/rpc/get_admin_announcements`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            apikey: SUPABASE_ANON_KEY
+          },
+          body: "{}"
+        });
+        if (res.ok) {
+          const data = await res.json();
+          if (data && typeof data === "object") return data;
+        }
+      }
+    } catch (_) {}
+    try {
+      if (typeof fetch === "function") {
+        const res = await fetch("https://ayushflix-admin-panel.vercel.app/api/announcements");
+        if (res.ok) {
+          const data = await res.json();
+          if (data && typeof data === "object") return data;
+        }
+      }
+    } catch (_) {}
+    return null;
   },
 
   async getWatchPartyRaw(partyId) {

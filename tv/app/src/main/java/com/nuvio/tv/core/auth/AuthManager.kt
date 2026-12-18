@@ -581,12 +581,27 @@ class AuthManager @Inject constructor(
             }.toString()
             val url = supabaseUrl(AUTH_ENDPOINT_EXCHANGE_TV_LOGIN)
             Log.d(TAG, "$trace exchangeTvLoginSession request url=${url.urlForLog()} code=${code.rawForLog()} nonce=${deviceNonce.rawForLog()} payloadBytes=${payload.length}")
-            val body = executeSupabaseJsonRequest(
-                endpoint = AUTH_ENDPOINT_EXCHANGE_TV_LOGIN,
-                url = url,
-                headers = supabaseHeaders(),
-                body = payload
-            ).body
+            val body = try {
+                executeSupabaseJsonRequest(
+                    endpoint = AUTH_ENDPOINT_EXCHANGE_TV_LOGIN,
+                    url = url,
+                    headers = supabaseHeaders(),
+                    body = payload
+                ).body
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                val rpcPayload = buildJsonObject {
+                    put("p_code", code)
+                    put("p_device_nonce", deviceNonce)
+                }.toString()
+                val rpcEndpoint = "/rest/v1/rpc/exchange_tv_login_session"
+                executeSupabaseJsonRequest(
+                    endpoint = rpcEndpoint,
+                    url = supabaseUrl(rpcEndpoint),
+                    headers = supabaseHeaders(),
+                    body = rpcPayload
+                ).body
+            }
             val result = json.decodeFromString<TvLoginExchangeResult>(body)
             Log.d(TAG, "$trace exchangeTvLoginSession decoded tokenType=${result.tokenType ?: "-"} expiresIn=${result.expiresIn ?: "-"} accessTokenPresent=${result.accessToken.isNotBlank()} refreshTokenPresent=${result.refreshToken.isNotBlank()}")
             auth.importTokenResponse(result)

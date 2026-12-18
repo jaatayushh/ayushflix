@@ -59,7 +59,7 @@ internal object TvFirebaseBackend {
     private const val SECURE_TOKEN_BASE = "https://securetoken.googleapis.com/v1"
     const val KOFI_URL = "https://ko-fi.com/jaatayushh"
     const val RELEASE_URL = "https://github.com/jaatayushh/ayushflix/releases/latest"
-    const val DEVICE_LINK_URL = "https://jaatayushh.github.io/ayushflix/link"
+    const val DEVICE_LINK_URL = "https://ayushflix-admin-panel.vercel.app/link"
 
     private val json = Json {
         ignoreUnknownKeys = true
@@ -416,25 +416,67 @@ internal object TvFirebaseBackend {
         else -> Triple(400, "invalid_grant", fallbackMsg.ifBlank { fbMessage.ifBlank { "Authentication failed." } })
     }
 
-    suspend fun isSupporterSuppressed(identifiers: Collection<String>): Boolean {
+    private fun resolvedSupabaseUrl(): String =
+        com.nuvio.tv.BuildConfig.SUPABASE_URL.trimEnd('/').ifBlank { "https://vxdhcweqpssaawohmsbd.supabase.co" }
+
+    private fun resolvedSupabaseKey(): String =
+        com.nuvio.tv.BuildConfig.SUPABASE_ANON_KEY.trim().ifBlank { "sb_publishable_ZCSRlBGG78IJFvfFCR4Lgg_c0q23hqE" }
+
+    suspend fun isSupporterSuppressed(identifiers: Collection<String>): Boolean = withContext(Dispatchers.IO) {
         val candidates = identifiers
             .mapNotNull { it.trim().takeIf { value -> value.isNotEmpty() && !value.equals("guest", ignoreCase = true) } }
             .distinct()
-        for (identifier in candidates) {
-            val hash = sha256Hex(identifier.lowercase(Locale.ROOT))
-            val result = runCatching { rtdbGet("supporters/$hash") }.getOrNull()
-            val suppressed = when {
-                result is JsonPrimitive -> result.booleanOrNull == true
-                result is JsonObject -> result["hidePopup"]?.jsonPrimitive?.booleanOrNull == true
-                else -> false
+        if (candidates.isEmpty()) return@withContext false
+        val hashes = candidates.map { sha256Hex(it.lowercase(Locale.ROOT)) }
+        val payload = buildJsonObject {
+            put("p_hashes", JsonArray(hashes.map { JsonPrimitive(it) }))
+        }.toString()
+        runCatching {
+            val req = Request.Builder()
+                .url("${resolvedSupabaseUrl()}/rest/v1/rpc/check_supporter_hashes")
+                .header("Accept", "application/json")
+                .header("Content-Type", "application/json")
+                .header("apikey", resolvedSupabaseKey())
+                .post(payload.toRequestBody(jsonMediaType))
+                .build()
+            directClient.newCall(req).execute().use { res ->
+                res.isSuccessful && res.body?.string()?.trim().equals("true", ignoreCase = true)
             }
-            if (suppressed) return true
-        }
-        return false
+        }.getOrDefault(false)
     }
 
-    suspend fun getAdminAnnouncementsJson(): JsonObject? =
-        runCatching { rtdbGet("admin_announcements") as? JsonObject }.getOrNull()
+    suspend fun getAdminAnnouncementsJson(): JsonObject? = withContext(Dispatchers.IO) {
+        val fromSupabase = runCatching {
+            val req = Request.Builder()
+                .url("${resolvedSupabaseUrl()}/rest/v1/rpc/get_admin_announcements")
+                .header("Accept", "application/json")
+                .header("Content-Type", "application/json")
+                .header("apikey", resolvedSupabaseKey())
+                .post("{}".toRequestBody(jsonMediaType))
+                .build()
+            directClient.newCall(req).execute().use { res ->
+                if (!res.isSuccessful) null
+                else res.body?.string()?.trim()?.let { raw ->
+                    json.parseToJsonElement(raw) as? JsonObject
+                }
+            }
+        }.getOrNull()
+        if (fromSupabase != null) return@withContext fromSupabase
+
+        runCatching {
+            val req = Request.Builder()
+                .url("https://ayushflix-admin-panel.vercel.app/api/announcements")
+                .header("Accept", "application/json")
+                .get()
+                .build()
+            directClient.newCall(req).execute().use { res ->
+                if (!res.isSuccessful) null
+                else res.body?.string()?.trim()?.let { raw ->
+                    json.parseToJsonElement(raw) as? JsonObject
+                }
+            }
+        }.getOrNull()
+    }
 
     suspend fun getWatchPartyRaw(partyId: String): JsonObject? =
         runCatching { rtdbGet("watch_party/${sanitizeSegment(partyId)}") as? JsonObject }.getOrNull()

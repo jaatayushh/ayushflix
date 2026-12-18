@@ -64,7 +64,9 @@ object SupabaseModule {
             supabaseUrl = serverConfiguration.backendUrl,
             supabaseKey = serverConfiguration.publishableKey
         ) {
-            if (!serverConfiguration.isCustom) {
+            if (!serverConfiguration.isCustom &&
+                serverConfiguration.backendUrl.contains("firebaseio.com", ignoreCase = true)
+            ) {
                 httpEngine = com.nuvio.tv.core.firebase.TvFirebaseSupabaseBridgeEngine()
             }
             httpConfig {

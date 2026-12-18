@@ -158,6 +158,28 @@ test("FirebaseBackend handles Firebase Auth, legacy migration, Firestore Watch P
       }
     }
 
+    if (u.hostname === "vxdhcweqpssaawohmsbd.supabase.co") {
+      if (u.pathname.endsWith("/rest/v1/rpc/check_supporter_hashes")) {
+        const payload = JSON.parse(rawBody || "{}");
+        const hashes = Array.isArray(payload.p_hashes) ? payload.p_hashes : [];
+        const found = hashes.some((h) => {
+          const val = getKvVal(`supporters/${h}`);
+          return val === true || val?.hidePopup === true;
+        });
+        return { ok: true, status: 200, json: async () => found, text: async () => JSON.stringify(found) };
+      }
+
+      if (u.pathname.endsWith("/rest/v1/rpc/get_admin_announcements")) {
+        const val = getKvVal("admin_announcements") || { activePopup: null, notifications: [] };
+        return { ok: true, status: 200, json: async () => val, text: async () => JSON.stringify(val) };
+      }
+
+      return FirebaseBackend.handleHttpRequest(
+        `${FIREBASE_RTDB_BASE_URL}${u.pathname}${u.search}`,
+        init
+      );
+    }
+
     return { ok: false, status: 404, text: async () => "{}" };
   };
 

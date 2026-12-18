@@ -5,18 +5,13 @@ import com.nuvio.app.core.network.SupabaseProvider
 import com.nuvio.app.core.storage.LocalAccountDataCleaner
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.exception.AuthRestException
+import io.github.jan.supabase.auth.providers.Google
 import io.github.jan.supabase.auth.providers.builtin.Email
+import io.github.jan.supabase.auth.providers.builtin.IDToken
 import io.github.jan.supabase.auth.status.SessionStatus
-import io.github.jan.supabase.auth.user.UserInfo
-import io.github.jan.supabase.auth.user.UserSession
 import io.github.jan.supabase.exceptions.RestException
-import io.github.jan.supabase.functions.functions
-import io.ktor.client.statement.bodyAsText
-import kotlinx.serialization.SerialName
-import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
+import io.github.jan.supabase.postgrest.postgrest
+import io.github.jan.supabase.postgrest.rpc
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -61,7 +56,6 @@ object AuthRepository {
                         if (!validateRemoteSession(userId)) return@collect
                         AuthStorage.clearAnonymousUserId()
                         explicitAuthScreenRequested = false
-                        com.nuvio.app.core.firebase.FirebaseRtdbBackend.setActiveSessionHint(userId, user?.email)
                         _state.value = AuthState.Authenticated(
                             userId = userId,
                             email = user?.email,
@@ -69,7 +63,6 @@ object AuthRepository {
                         )
                     }
                     is SessionStatus.NotAuthenticated -> {
-                        com.nuvio.app.core.firebase.FirebaseRtdbBackend.setActiveSessionHint(null, null)
                         AuthStorage.clearAnonymousUserId()
                         _state.value = AuthState.Unauthenticated
                     }
@@ -80,7 +73,6 @@ object AuthRepository {
                         }
                     }
                     is SessionStatus.RefreshFailure -> {
-                        com.nuvio.app.core.firebase.FirebaseRtdbBackend.setActiveSessionHint(null, null)
                         AuthStorage.clearAnonymousUserId()
                         _state.value = AuthState.Unauthenticated
                     }
@@ -129,7 +121,6 @@ object AuthRepository {
         }
         val user = SupabaseProvider.client.auth.currentUserOrNull()
         if (user != null && user.id.isNotBlank()) {
-            com.nuvio.app.core.firebase.FirebaseRtdbBackend.setActiveSessionHint(user.id, user.email ?: email)
             _state.value = AuthState.Authenticated(
                 userId = user.id,
                 email = user.email ?: email,
@@ -143,39 +134,16 @@ object AuthRepository {
             ?: getString(Res.string.auth_sign_up_failed)
     }
 
-    private val googleExchangeJson = Json { ignoreUnknownKeys = true }
-
-    @Serializable
-    private data class GoogleSignInExchangeResponse(
-        @SerialName("access_token") val accessToken: String,
-        @SerialName("refresh_token") val refreshToken: String,
-        @SerialName("token_type") val tokenType: String? = null,
-        @SerialName("expires_in") val expiresIn: Long = 3600L,
-        val user: UserInfo? = null,
-    )
-
     suspend fun signInWithGoogleIdToken(googleIdToken: String): Result<Unit> = runCatching {
         _error.value = null
         explicitAuthScreenRequested = false
         AuthStorage.clearAnonymousUserId()
-        val payload = buildJsonObject {
-            put("id_token", googleIdToken)
-            put("provider", "google")
+        SupabaseProvider.client.auth.signInWith(IDToken) {
+            idToken = googleIdToken
+            provider = Google
         }
-        val response = SupabaseProvider.client.functions.invoke("google-signin", payload)
-        val result = googleExchangeJson.decodeFromString<GoogleSignInExchangeResponse>(response.bodyAsText())
-        val user = result.user ?: SupabaseProvider.client.auth.retrieveUser(result.accessToken)
-        SupabaseProvider.client.auth.importSession(
-            UserSession(
-                accessToken = result.accessToken,
-                refreshToken = result.refreshToken,
-                expiresIn = result.expiresIn.coerceAtLeast(60L),
-                tokenType = result.tokenType?.takeIf { it.isNotBlank() } ?: "bearer",
-                user = user,
-            ),
-        )
-        if (user.id.isNotBlank()) {
-            com.nuvio.app.core.firebase.FirebaseRtdbBackend.setActiveSessionHint(user.id, user.email)
+        val user = SupabaseProvider.client.auth.currentUserOrNull()
+        if (user != null && user.id.isNotBlank()) {
             _state.value = AuthState.Authenticated(
                 userId = user.id,
                 email = user.email,
@@ -200,7 +168,6 @@ object AuthRepository {
         }
         val user = SupabaseProvider.client.auth.currentUserOrNull()
         if (user != null && user.id.isNotBlank()) {
-            com.nuvio.app.core.firebase.FirebaseRtdbBackend.setActiveSessionHint(user.id, user.email ?: email)
             _state.value = AuthState.Authenticated(
                 userId = user.id,
                 email = user.email ?: email,
@@ -234,7 +201,6 @@ object AuthRepository {
         }
         val localCleanup = runCatching { LocalAccountDataCleaner.wipe() }
         explicitAuthScreenRequested = true
-        com.nuvio.app.core.firebase.FirebaseRtdbBackend.setActiveSessionHint(null, null)
         _state.value = AuthState.Unauthenticated
 
         val failure = anonymousRead.exceptionOrNull()
@@ -296,7 +262,6 @@ object AuthRepository {
         }
         val localCleanup = runCatching { LocalAccountDataCleaner.wipe() }
         explicitAuthScreenRequested = true
-        com.nuvio.app.core.firebase.FirebaseRtdbBackend.setActiveSessionHint(null, null)
         _state.value = AuthState.Unauthenticated
         localCleanup.onFailure { error ->
             log.e(error) { "Local account cleanup failed after remote session invalidation" }
@@ -305,7 +270,7 @@ object AuthRepository {
 
     suspend fun deleteAccount(): Result<Unit> = runCatching {
         _error.value = null
-        SupabaseProvider.client.functions.invoke("delete-account")
+        SupabaseProvider.client.postgrest.rpc("delete_my_account")
         SupabaseProvider.client.auth.signOut()
         validatedRemoteUserId = null
         try {

@@ -285,7 +285,7 @@ async function ensureQrSessionAuthenticated({
   const commonHeaders = {
     "Content-Type": "application/json",
     apikey: publishableKey,
-    Authorization: `Bearer ${publishableKey}`
+    ...(!String(publishableKey).startsWith("sb_") ? { Authorization: `Bearer ${publishableKey}` } : {})
   };
 
   const tryAnonymousSignup = async () => {
@@ -322,11 +322,13 @@ async function ensureQrSessionAuthenticated({
   try {
     payload = await tryAnonymousSignup();
   } catch (firstError) {
-    payload = await tryAnonymousToken().catch((secondError) => {
-      throw new Error(
-        `${firstError?.message || "anonymous signup failed"} | ${secondError?.message || "anonymous token failed"}`
-      );
-    });
+    try {
+      payload = await tryAnonymousToken();
+    } catch (_secondError) {
+      // Anonymous sign-ins are disabled on Ayushflix Supabase; anon apikey suffices for device login RPCs.
+      assertSessionGeneration(activeGeneration);
+      return activeGeneration;
+    }
   }
 
   const tokens = extractSessionTokens(payload);
@@ -512,14 +514,14 @@ export const QrLoginService = {
         lastError = "QR auth is not configured";
         return false;
       }
-      const response = await fetchWithCallerSessionRecovery(
+      let response = await fetchWithCallerSessionRecovery(
         () =>
           fetchSupabaseAuth("/functions/v1/tv-logins-exchange", {
             method: "POST",
             headers: {
               "Content-Type": "application/json",
               apikey: ServerConfigurationStore.getActive()?.publishableKey || "",
-              Authorization: `Bearer ${getBearerToken()}`
+              ...(SessionStore.accessToken ? { Authorization: `Bearer ${getBearerToken()}` } : {})
             },
             body: JSON.stringify({
               code,
@@ -529,6 +531,20 @@ export const QrLoginService = {
           }),
         sessionContext
       );
+      if (response.status === 404) {
+        response = await fetchSupabaseAuth("/rest/v1/rpc/exchange_tv_login_session", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            apikey: ServerConfigurationStore.getActive()?.publishableKey || ""
+          },
+          body: JSON.stringify({
+            p_code: code,
+            p_device_nonce: deviceNonce
+          }),
+          signal: AuthManager.getSessionSignal()
+        });
+      }
 
       if (!response.ok) {
         lastError = await parseErrorText(response);

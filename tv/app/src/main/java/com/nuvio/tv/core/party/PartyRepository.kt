@@ -283,7 +283,7 @@ class PartyRepository @Inject constructor(
             realtime = realtime,
             partyId = party.id,
             memberId = party.memberId,
-            useFirebaseBackend = !serverConfiguration.isCustom
+            useFirebaseBackend = false
         )
         sessionJob = job
         sessionScope = session

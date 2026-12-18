@@ -52,7 +52,7 @@ enum class DeviceLinkAuthFailure {
 object DeviceLinkAuthRepository {
     private const val maxConsecutivePollFailures = 30
     private const val maxPollAttempts = 150
-    private const val officialLinkUrl = "https://jaatayushh.github.io/ayushflix/link"
+    private const val officialLinkUrl = "https://ayushflix-admin-panel.vercel.app/link"
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val log = Logger.withTag("DeviceLinkAuthRepository")
     private val json = Json { ignoreUnknownKeys = true }
@@ -168,12 +168,20 @@ object DeviceLinkAuthRepository {
 
     private suspend fun completeSession(deviceCode: String, nonce: String) {
         try {
-            val payload = buildJsonObject {
-                put("code", deviceCode)
-                put("device_nonce", nonce)
+            val rawBody = runCatching {
+                val payload = buildJsonObject {
+                    put("code", deviceCode)
+                    put("device_nonce", nonce)
+                }
+                SupabaseProvider.client.functions.invoke("tv-logins-exchange", payload).bodyAsText()
+            }.getOrElse {
+                val rpcParams = buildJsonObject {
+                    put("p_code", deviceCode)
+                    put("p_device_nonce", nonce)
+                }
+                SupabaseProvider.client.postgrest.rpc("exchange_tv_login_session", rpcParams).data
             }
-            val response = SupabaseProvider.client.functions.invoke("tv-logins-exchange", payload)
-            val result = json.decodeFromString<DeviceLinkExchangeResponse>(response.bodyAsText())
+            val result = json.decodeFromString<DeviceLinkExchangeResponse>(rawBody)
             val user = result.user ?: SupabaseProvider.client.auth.retrieveUser(result.accessToken)
             val expiresIn = requireNotNull(result.expiresIn?.takeIf { it > 0L })
             SupabaseProvider.client.auth.importSession(

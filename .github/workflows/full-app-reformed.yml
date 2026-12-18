@@ -57,6 +57,8 @@ jobs:
           NUVIO_RELEASE_KEY_ALIAS=${key_alias}
           NUVIO_RELEASE_KEY_PASSWORD=${key_pass}
           SIMKL_APP_NAME=ayushflix
+          NUVIO_SUPABASE_URL=https://vxdhcweqpssaawohmsbd.supabase.co
+          NUVIO_SUPABASE_ANON_KEY=sb_publishable_ZCSRlBGG78IJFvfFCR4Lgg_c0q23hqE
           EOF
 
       - name: Build Mobile full release APKs
@@ -241,6 +243,8 @@ jobs:
           NUVIO_RELEASE_KEY_ALIAS=${key_alias}
           NUVIO_RELEASE_KEY_PASSWORD=${key_pass}
           SIMKL_APP_NAME=ayushflix
+          NUVIO_SUPABASE_URL=https://vxdhcweqpssaawohmsbd.supabase.co
+          NUVIO_SUPABASE_ANON_KEY=sb_publishable_ZCSRlBGG78IJFvfFCR4Lgg_c0q23hqE
           EOF
 
       - name: Build Android TV full and legacy release APKs
@@ -306,6 +310,8 @@ jobs:
         run: |
           set -euo pipefail
           echo "SIMKL_APP_NAME=ayushflix" > local.properties
+          echo "NUVIO_SUPABASE_URL=https://vxdhcweqpssaawohmsbd.supabase.co" >> local.properties
+          echo "NUVIO_SUPABASE_ANON_KEY=sb_publishable_ZCSRlBGG78IJFvfFCR4Lgg_c0q23hqE" >> local.properties
           npm ci
           npm run package:webos
           TIZEN_INCLUDE_ENGINEFS_SERVICE=1 npm run package:tizen
@@ -403,7 +409,11 @@ jobs:
       - name: Configure Desktop properties
         shell: pwsh
         run: |
-          "SIMKL_APP_NAME=ayushflix" | Set-Content -Path desktop\local.properties -Encoding utf8
+          @(
+            "SIMKL_APP_NAME=ayushflix"
+            "NUVIO_SUPABASE_URL=https://vxdhcweqpssaawohmsbd.supabase.co"
+            "NUVIO_SUPABASE_ANON_KEY=sb_publishable_ZCSRlBGG78IJFvfFCR4Lgg_c0q23hqE"
+          ) | Set-Content -Path desktop\local.properties -Encoding utf8
 
       - name: Build Windows MSI
         working-directory: desktop
@@ -485,6 +495,8 @@ jobs:
           set -euo pipefail
           chmod +x gradlew scripts/*.sh || true
           echo "SIMKL_APP_NAME=ayushflix" > local.properties
+          echo "NUVIO_SUPABASE_URL=https://vxdhcweqpssaawohmsbd.supabase.co" >> local.properties
+          echo "NUVIO_SUPABASE_ANON_KEY=sb_publishable_ZCSRlBGG78IJFvfFCR4Lgg_c0q23hqE" >> local.properties
           ./gradlew :composeApp:packageReleaseDmg \
             "-Pnuvio.macos.arch=${MACOS_ARCH}" \
             -Pcompose.desktop.packaging.checkJdkVendor=false \
@@ -543,6 +555,8 @@ jobs:
         run: |
           set -euo pipefail
           echo "SIMKL_APP_NAME=ayushflix" > local.properties
+          echo "NUVIO_SUPABASE_URL=https://vxdhcweqpssaawohmsbd.supabase.co" >> local.properties
+          echo "NUVIO_SUPABASE_ANON_KEY=sb_publishable_ZCSRlBGG78IJFvfFCR4Lgg_c0q23hqE" >> local.properties
 
           appimagetool_path="${RUNNER_TEMP}/appimagetool-x86_64.AppImage"
           curl -fsSL -o "${appimagetool_path}" \

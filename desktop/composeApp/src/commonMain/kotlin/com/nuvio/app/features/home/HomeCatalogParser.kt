@@ -1,5 +1,6 @@
 package com.nuvio.app.features.home
 
+import com.nuvio.app.core.util.cleanMediaTitle
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -38,7 +39,7 @@ internal object HomeCatalogParser {
                 val id = meta.string("id")
                 val type = meta.string("type")
                 val rawName = meta.string("name")?.trim()
-                val name = rawName?.let(com.nuvio.app.core.util::cleanMediaTitle)?.takeIf { it.isNotBlank() }
+                val name = rawName?.let(::cleanMediaTitle)?.takeIf { it.isNotBlank() }
 
                 if (id.isNullOrBlank() || type.isNullOrBlank() || name.isNullOrBlank()) {
                     continue

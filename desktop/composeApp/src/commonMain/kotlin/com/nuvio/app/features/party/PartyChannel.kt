@@ -33,7 +33,7 @@ internal class PartyChannel(
     private var firebasePollJob: Job? = null
     private var firebaseConnected = false
     private val useFirebaseRtdb: Boolean
-        get() = !ServerConfigurationRepository.active.value.isCustom
+        get() = false
 
     val isConnected: Boolean
         get() = if (useFirebaseRtdb) firebaseConnected else channel?.status?.value == RealtimeChannel.Status.SUBSCRIBED

@@ -51,9 +51,9 @@ object ServerConfigurationRepository {
 
 internal fun officialConfiguration() = ServerConfiguration(
     backendUrl = SupabaseConfig.URL.trim().trimEnd('/').ifBlank {
-        com.nuvio.app.core.firebase.FirebaseRtdbBackend.BASE_URL
+        "https://vxdhcweqpssaawohmsbd.supabase.co"
     },
-    publishableKey = SupabaseConfig.ANON_KEY.trim().ifBlank { "ayushflix-firebase-rtdb" },
+    publishableKey = SupabaseConfig.ANON_KEY.trim().ifBlank { "sb_publishable_ZCSRlBGG78IJFvfFCR4Lgg_c0q23hqE" },
     capabilities = ServerCapabilities(
         emailPasswordAuth = true,
         tvLogin = true,
