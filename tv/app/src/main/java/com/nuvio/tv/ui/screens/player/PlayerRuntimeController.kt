@@ -439,6 +439,8 @@ class PlayerRuntimeController(
         mpvDurationGrowth = LivePlaybackUiPolicy.DurationGrowth()
         liveWatchClock.reset()
         pendingPreviewSeekPosition = null
+        pendingExoSeekTargetMs = null
+        pendingExoSeekSettleUntilElapsedMs = 0L
         if (_uiState.value.isLive) {
             _uiState.update { it.copy(isLive = false) }
         }
@@ -651,6 +653,9 @@ class PlayerRuntimeController(
     internal var pendingSeekFlush: Boolean = false
     internal var suppressBufferingUiForSeek: Boolean = false
     internal var isScrubbingModeActive: Boolean = false
+    internal var pendingExoSeekTargetMs: Long? = null
+    internal var pendingExoSeekSettleUntilElapsedMs: Long = 0L
+    internal var hasSwitchedToMpvForMidPlaybackError: Boolean = false
     internal var seekBufferingUiJob: Job? = null
     internal var seekBufferingUiDeferred: Boolean = false
     internal val seekBufferingUiDelayMs = 1000L

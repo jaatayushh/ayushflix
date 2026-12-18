@@ -256,7 +256,7 @@ export function createDiscoverScreenMethods03() {
       this.lastFocusedAction = action;
     },
     moveFilterFocus(delta) {
-      const filters = ["discoverFilterType", "discoverFilterGenre"];
+      const filters = ["discoverFilterType", "discoverFilterCatalog", "discoverFilterGenre"];
       const currentAction = this.lastFocusedAction || "discoverFilterType";
       const currentIndex = Math.max(0, filters.indexOf(currentAction));
       const nextIndex = Math.min(filters.length - 1, Math.max(0, currentIndex + delta));

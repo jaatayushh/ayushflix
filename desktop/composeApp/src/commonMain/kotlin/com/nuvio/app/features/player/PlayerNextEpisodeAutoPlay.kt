@@ -45,7 +45,13 @@ internal fun PlayerScreenRuntime.isAtNextEpisodeThreshold(): Boolean {
         )
         val shouldPreloadByEnd = playbackSnapshot.durationMs > 0L &&
             (playbackSnapshot.durationMs - playbackSnapshot.positionMs) <= preloadLeadMs
-        if (shouldPreloadByCard || shouldPreloadByEnd) {
+        val postCreditsSkipStartMs = PlayerNextEpisodeRules.postCreditsSkipStartMs(
+            skipIntervals = skipIntervals,
+            durationMs = playbackSnapshot.durationMs,
+        )
+        val shouldPreloadByPostCreditsSkip = postCreditsSkipStartMs != null &&
+            playbackSnapshot.positionMs + preloadLeadMs >= postCreditsSkipStartMs
+        if (shouldPreloadByCard || shouldPreloadByEnd || shouldPreloadByPostCreditsSkip) {
             preloadNextEpisodeSources()
         }
     }
@@ -318,7 +324,7 @@ internal fun CoroutineScope.launchPlayerNextEpisodeAutoPlay(
         val selected = resolveRun?.resolved
         onSearchingChanged(false)
         if (selected != null) {
-            onSourceNameChanged(null)
+            onSourceNameChanged((selected.name?.takeIf { it.isNotBlank() } ?: selected.addonName).trim())
             for (i in 3 downTo 1) {
                 onCountdownChanged(i)
                 delay(1000)

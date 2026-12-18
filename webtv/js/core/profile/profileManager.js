@@ -5,6 +5,9 @@ import { clearProfileLocalData } from "./profileLocalDataReset.js";
 const PROFILES_KEY = "profiles";
 const ACTIVE_PROFILE_ID_KEY = "activeProfileId";
 const REMEMBER_LAST_PROFILE_KEY = "rememberLastProfile";
+// Read by boot-guard.js before the app loads, so the key name is fixed.
+const STARTUP_SPLASH_ENABLED_KEY = "startupSplashEnabled";
+const CONFIRM_EXIT_ENABLED_KEY = "confirmExitEnabled";
 const HAS_EVER_SELECTED_PROFILE_KEY = "hasEverSelectedProfile";
 export const MAX_PROFILES = 6;
 const profileDataVersions = new Map();
@@ -182,6 +185,23 @@ export const ProfileManager = {
 
   setRememberLastProfileEnabled(enabled) {
     LocalStore.set(REMEMBER_LAST_PROFILE_KEY, Boolean(enabled));
+  },
+
+  isStartupSplashEnabled() {
+    return LocalStore.get(STARTUP_SPLASH_ENABLED_KEY, true) !== false;
+  },
+
+  setStartupSplashEnabled(enabled) {
+    LocalStore.set(STARTUP_SPLASH_ENABLED_KEY, Boolean(enabled));
+  },
+
+  // Android ProfileDataStore.confirmExitEnabled: a device setting, off by default.
+  isConfirmExitEnabled() {
+    return LocalStore.get(CONFIRM_EXIT_ENABLED_KEY, false) === true;
+  },
+
+  setConfirmExitEnabled(enabled) {
+    LocalStore.set(CONFIRM_EXIT_ENABLED_KEY, Boolean(enabled));
   },
 
   hasEverSelectedProfile() {

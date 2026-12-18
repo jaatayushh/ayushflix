@@ -8,6 +8,7 @@ export function createStreamScreenMethods05() {
   const {
     Router,
     DirectDebridResolver,
+    UsenetResolver,
     WebOsEngineFsResolver,
     TizenStreamingServerResolver,
     addonRepository,
@@ -22,7 +23,8 @@ export function createStreamScreenMethods05() {
     streamMergeKey,
     getStreamHeadline,
     getOrderedFilterNames,
-    sortStreamsByAddonOrder
+    sortStreamsByAddonOrder,
+    promoteRecommendedStream
   } = internals;
 
   return {
@@ -45,6 +47,7 @@ export function createStreamScreenMethods05() {
       if (
         cached.infoHash &&
         !DirectDebridResolver.canResolveStream(candidate) &&
+        !UsenetResolver?.canResolveStream?.(candidate) &&
         !WebOsEngineFsResolver.canResolveStream(candidate) &&
         !TizenStreamingServerResolver.canResolveStream(candidate)
       )
@@ -269,23 +272,29 @@ export function createStreamScreenMethods05() {
       const cache = this._filteredStreamsCache;
       // The party host's shared link is listed first in every filter (Android).
       const shared = this.getPartySharedEntry();
+      const recommendedKey = this.streamSearchCompleted ? String(this.recommendedStreamKey || "") : "";
       if (
         cache &&
         cache.streams === this.streams &&
         cache.chips === this.sourceChips &&
         cache.filter === filter &&
-        cache.shared === shared
+        cache.shared === shared &&
+        cache.recommendedKey === recommendedKey
       ) {
         return cache.result;
       }
       const orderedStreams = sortStreamsByAddonOrder(this.streams, this.sourceChips);
       const filtered = filter === "all" ? orderedStreams : orderedStreams.filter((stream) => stream.addonName === filter);
-      const result = shared ? [shared, ...filtered] : filtered;
+      const promoted = recommendedKey && typeof promoteRecommendedStream === "function"
+        ? promoteRecommendedStream(filtered, recommendedKey)
+        : filtered;
+      const result = shared ? [shared, ...promoted] : promoted;
       this._filteredStreamsCache = {
         streams: this.streams,
         chips: this.sourceChips,
         filter,
         shared,
+        recommendedKey,
         result
       };
       return result;

@@ -1,5 +1,6 @@
 /* eslint-disable no-unused-vars */
 import * as internals from "./playerScreenContext.js";
+import { UsenetResolver } from "../../../core/usenet/usenetResolver.js";
 
 export function createPlayerVideoLifecycleHandlers(video, isTizenAvPlayPlayback) {
   const { PlayerController, PlayerSettingsStore, Environment, TrackingScrobbleService, getUsableAudioTrackLanguageValue } = internals;
@@ -64,6 +65,10 @@ export function createPlayerVideoLifecycleHandlers(video, isTizenAvPlayPlayback)
     }
     this.playbackRecoveryActive = false;
     this.playbackRecoveryAttempts = 0;
+    const usenetCandidate = this.getCurrentStreamCandidate?.();
+    if (usenetCandidate && UsenetResolver.isUsenetStream(usenetCandidate)) {
+      UsenetResolver.recordPlaybackStarted?.(this.activePlaybackUrl, usenetCandidate.nzbUrl || usenetCandidate.raw?.nzbUrl || "");
+    }
     this.beginPlaybackEngineValidation();
     this.bufferingActive = false;
     this.clearBufferingSpinnerTimer();
@@ -166,7 +171,8 @@ export function createPlayerVideoLifecycleHandlers(video, isTizenAvPlayPlayback)
 
   const onPause = () => {
     if (this.startupAudioGateActive) {
-      this.paused = false;
+      // A gate-induced native pause must not flip the OSD, but a pause the user
+      // requested right before this async event has to stick.
       this.updateMediaSessionPlaybackState();
       return;
     }

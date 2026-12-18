@@ -47,12 +47,21 @@ internal fun LazyListScope.discoverContent(
     item {
         DiscoverSectionHeader(modifier = Modifier.padding(horizontal = 16.dp))
     }
+    item {
+        DiscoverFilterRow(
+            state = state,
+            modifier = Modifier.padding(horizontal = 16.dp),
+            onTypeSelected = onTypeSelected,
+            onCatalogSelected = onCatalogSelected,
+            onGenreSelected = onGenreSelected,
+        )
+    }
     state.selectedCatalog?.let { selectedCatalog ->
         item {
             Text(
                 text = stringResource(
                     Res.string.discover_catalog_context,
-                    "Ayushflix",
+                    selectedCatalog.addonName,
                     selectedCatalog.type.displayTypeLabel(),
                 ),
                 modifier = Modifier.padding(horizontal = 16.dp),

@@ -1,6 +1,5 @@
 /* eslint-disable no-unused-vars */
 import * as internals from "./playerScreenContext.js";
-import { formatStreamQualityAndLanguage } from "../../../core/streams/streamFilters.js";
 
 export function createPlayerScreenMethods67() {
   const {
@@ -90,16 +89,31 @@ export function createPlayerScreenMethods67() {
                 : streams
                     .map((stream, index) => {
                       const focused = focus.zone === "streams" && focus.index === index;
-                      const formatted = formatStreamQualityAndLanguage(stream);
-                      const sourceLabel = formatted.quality;
-                      const sourceDescription = formatted.language || "";
+                      const badges = renderPlayerSourceBadges(stream, badgeSettings);
+                      const topBadges = badgePlacement === "TOP" ? badges : "";
+                      const bottomBadges = badgePlacement === "BOTTOM" ? badges : "";
+                      const addonLogoUrl = showAddonLogo
+                        ? getPlayerSourceLogoDisplayUrl(stream.addonLogo, () => this.scheduleSourceLogoRender())
+                        : "";
+                      const sourceLabel = stream.label || "Stream";
+                      const sourceDescription = stream.description || stream.addonName || "";
+                      const sourceAddonName = stream.addonName || t("nav_addons", {}, "Addon");
+                      const sourceSide = showAddonLogo
+                        ? `<div class="player-source-side">
+                            ${addonLogoUrl ? `<img class="player-source-logo" src="${escapeAttribute(addonLogoUrl)}" alt="" decoding="async" loading="lazy" referrerpolicy="no-referrer" />` : ""}
+                            <div class="player-source-addon" dir="${contentTextDirection(sourceAddonName)}">${escapeHtml(sourceAddonName)}</div>
+                          </div>`
+                        : "";
                       return `
-                        <article class="player-source-card player-episode-stream-card no-side focusable${focused ? " focused" : ""}"
+                        <article class="player-source-card player-episode-stream-card${sourceSide ? "" : " no-side"} focusable${focused ? " focused" : ""}"
                                  data-episode-stream-index="${index}">
                           <div class="player-source-main">
+                            ${topBadges}
                             <div class="player-source-title" dir="${contentTextDirection(sourceLabel)}">${escapeHtml(sourceLabel)}</div>
-                            ${sourceDescription ? `<div class="player-source-desc" dir="${contentTextDirection(sourceDescription)}">${escapeHtml(sourceDescription)}</div>` : ""}
+                            <div class="player-source-desc" dir="${contentTextDirection(sourceDescription)}">${escapeHtml(sourceDescription)}</div>
+                            ${bottomBadges}
                           </div>
+                          ${sourceSide}
                         </article>
                       `;
                     })

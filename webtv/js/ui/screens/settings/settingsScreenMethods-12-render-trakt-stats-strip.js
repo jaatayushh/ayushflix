@@ -1,3 +1,11 @@
+import {
+  getUpdateState,
+  isUpdateControllerActive,
+  requestManualUpdateCheck,
+  setAutoInstallEnabled,
+  setAutoInstallNoticeEnabled,
+  setUpdateBannerEnabled
+} from "../../../core/update/updateController.js";
 import { renderAmbientSection } from "./settingsAmbientSection.js";
 import { renderWatchPartySection } from "./settingsWatchPartySection.js";
 /* eslint-disable no-unused-vars */
@@ -7,6 +15,7 @@ export function createSettingsScreenMethods12() {
   const {
     Router,
     ScreenUtils,
+    Platform,
     renderMemberBrandWordmark,
     bindRootSidebarEvents,
     renderRootSidebar,
@@ -116,11 +125,31 @@ export function createSettingsScreenMethods12() {
         `;
     },
     renderAboutSection(model = this.model) {
+      const updateControlsActive = Platform.isTizen() || (Platform.isWebOS() && isUpdateControllerActive());
       this.actionMap.set("about:privacy", () => {
         window.open?.(PRIVACY_URL, "_blank");
       });
+      this.actionMap.set("about:supporters", () => Router.navigate("supportersContributors"));
       this.actionMap.set("about:licenses", () => Router.navigate("licensesAttributions"));
+      if (updateControlsActive) {
+        this.actionMap.set("about:updateBanner", async () => {
+          setUpdateBannerEnabled(!getUpdateState().updateBannerEnabled);
+          await this.render({ refreshModel: false });
+        });
+        this.actionMap.set("about:autoInstall", async () => {
+          setAutoInstallEnabled(!getUpdateState().autoInstallEnabled);
+          await this.render({ refreshModel: false });
+        });
+        this.actionMap.set("about:autoInstallNotice", async () => {
+          setAutoInstallNoticeEnabled(!getUpdateState().autoInstallNoticeEnabled);
+          await this.render({ refreshModel: false });
+        });
+      }
       this.actionMap.set("about:checkUpdates", async () => {
+        if (updateControlsActive) {
+          void requestManualUpdateCheck();
+          return;
+        }
         this.aboutUpdateStatus = t("update_checking", {}, "Checking for updates…");
         await this.render({ refreshModel: false });
         try {
@@ -145,20 +174,68 @@ export function createSettingsScreenMethods12() {
               })}
               <p class="settings-about-copy">${t("settings.about.madeWithLove")}</p>
               <p class="settings-about-copy">${t("settings.about.version", { version: SETTINGS_VERSION_LABEL })}</p>
-              <p class="settings-about-copy">${t("settings.about.portedBy")}</p>
             </div>
             <div class="settings-stack">
+              ${
+                updateControlsActive
+                  ? (() => {
+                      const updateState = getUpdateState();
+                      return `
+                        ${this.renderToggleRow({
+                          focusKey: "about:updateBanner",
+                          title: t("about_update_banner_title", {}, "Automatic update banner"),
+                          subtitle: t("about_update_banner_subtitle", {}, "Show a banner when a new version is available"),
+                          checked: updateState.updateBannerEnabled
+                        })}
+                        ${
+                          updateState.autoInstallSupported
+                            ? this.renderToggleRow({
+                                focusKey: "about:autoInstall",
+                                title: t("about_update_auto_install_title", {}, "Install updates automatically"),
+                                subtitle: t(
+                                  "about_update_auto_install_subtitle",
+                                  {},
+                                  "Download new versions in the background and install them while the device is idle"
+                                ),
+                                checked: updateState.autoInstallEnabled
+                              })
+                            : ""
+                        }
+                        ${
+                          updateState.autoInstallSupported && updateState.autoInstallEnabled
+                            ? this.renderToggleRow({
+                                focusKey: "about:autoInstallNotice",
+                                title: t("about_update_auto_install_notice_title", {}, "Notify after automatic updates"),
+                                subtitle: t(
+                                  "about_update_auto_install_notice_subtitle",
+                                  {},
+                                  "Show a banner on the next launch after the app updates itself"
+                                ),
+                                checked: updateState.autoInstallNoticeEnabled
+                              })
+                            : ""
+                        }
+                      `;
+                    })()
+                  : ""
+              }
               ${this.renderActionRow({
                 focusKey: "about:checkUpdates",
                 title: t("about_check_updates", {}, "Check for updates"),
-                subtitle:
-                  this.aboutUpdateStatus || t("about_check_updates_subtitle", {}, "Check the latest release for manual installation")
+                subtitle: updateControlsActive
+                  ? t("about_check_updates_subtitle", {}, "Download latest release")
+                  : this.aboutUpdateStatus || t("about_check_updates_subtitle", {}, "Check the latest release for manual installation")
               })}
               ${this.renderActionRow({
                 focusKey: "about:privacy",
                 title: t("settings.about.privacyPolicy.title"),
                 subtitle: t("settings.about.privacyPolicy.subtitle"),
                 external: true
+              })}
+              ${this.renderActionRow({
+                focusKey: "about:supporters",
+                title: t("settings.about.supporters.title"),
+                subtitle: t("settings.about.supporters.subtitle")
               })}
               ${this.renderActionRow({
                 focusKey: "about:licenses",
@@ -180,12 +257,10 @@ export function createSettingsScreenMethods12() {
       if (section.id === "profiles") return this.renderProfilesSection(model);
       if (section.id === "watchParty") return renderWatchPartySection.call(this);
       if (section.id === "appearance") return this.renderAppearanceSection(model);
-      if (section.id === "ambient") return renderAmbientSection.call(this);
       if (section.id === "layout") return this.renderLayoutSection(model);
       if (section.id === "contentDiscovery") return this.renderContentDiscoverySection();
       if (section.id === "plugins") return this.renderPluginsSection(model);
       if (section.id === "integration") return this.renderIntegrationSection(model);
-      if (section.id === "streams") return this.renderStreamsSection(model);
       if (section.id === "playback") return this.renderPlaybackSection(model);
       if (section.id === "trakt") return this.renderTrackingSection();
       if (section.id === "advanced") return this.renderAdvancedSection(model);

@@ -109,12 +109,15 @@ import com.nuvio.app.features.debrid.DirectDebridPlaybackResolver
 import com.nuvio.app.features.debrid.toastMessage
 import com.nuvio.app.features.details.MetaScreenBackgroundMode
 import com.nuvio.app.features.player.PlayerSettingsRepository
+import com.nuvio.app.features.servers.ServerStreams
+import com.nuvio.app.features.servers.serverDownloadMessage
 import com.nuvio.app.features.watchprogress.WatchProgressRepository
 import com.nuvio.app.features.watchprogress.WatchProgressEntry
 import com.nuvio.app.features.watched.WatchedRepository
 import com.nuvio.app.features.watched.watchedItemKeys
 import com.nuvio.app.isDesktop
 import com.nuvio.app.navigation.LocalUseNativeNavigation
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 import nuvio.composeapp.generated.resources.*
@@ -354,7 +357,8 @@ fun StreamsScreen(
         StreamActionsHost(
             target = streamActionsTarget,
             useDesktopContextMenu = isDesktop,
-            externalPlayerSupported = AppFeaturePolicy.externalPlayerSupported,
+            externalPlayerSupported = AppFeaturePolicy.externalPlayerSupported &&
+                playerSettings.canOpenExternally(streamActionsTarget?.stream?.behaviorHints?.proxyHeaders?.request),
             externalPlayerEnabled = AppFeaturePolicy.externalPlayerSupported && playerSettings.externalPlayerEnabled,
             showDownloadAction = AppFeaturePolicy.downloadsEnabled,
             onDismiss = { streamActionsTarget = null },
@@ -393,41 +397,7 @@ fun StreamsScreen(
                 }
             },
             onDownload = { stream ->
-                if (DirectDebridPlaybackResolver.shouldResolveToPlayableStream(stream)) {
-                    downloadScope.launch {
-                        val resolved = DirectDebridPlaybackResolver.resolveToPlayableStream(
-                            stream = stream,
-                            season = seasonNumber,
-                            episode = episodeNumber,
-                        )
-                        when (resolved) {
-                            is DirectDebridPlayableResult.Success -> {
-                                val result = DownloadsRepository.enqueueFromStream(
-                                    contentType = type,
-                                    videoId = videoId,
-                                    parentMetaId = parentMetaId,
-                                    parentMetaType = parentMetaType,
-                                    title = title,
-                                    logo = logo,
-                                    poster = poster,
-                                    background = background,
-                                    seasonNumber = seasonNumber,
-                                    episodeNumber = episodeNumber,
-                                    episodeTitle = episodeTitle,
-                                    episodeThumbnail = episodeThumbnail,
-                                    stream = resolved.stream,
-                                )
-                                NuvioToastController.show(result.toastMessage())
-                            }
-                            else -> {
-                                val message = resolved.toastMessage()
-                                if (message != null) {
-                                    NuvioToastController.show(message)
-                                }
-                            }
-                        }
-                    }
-                } else {
+                fun enqueueDownload(downloadStream: StreamItem) {
                     val result = DownloadsRepository.enqueueFromStream(
                         contentType = type,
                         videoId = videoId,
@@ -441,9 +411,41 @@ fun StreamsScreen(
                         episodeNumber = episodeNumber,
                         episodeTitle = episodeTitle,
                         episodeThumbnail = episodeThumbnail,
-                        stream = stream,
+                        stream = downloadStream,
                     )
                     NuvioToastController.show(result.toastMessage())
+                }
+                if (stream.needsServerPreparation) {
+                    downloadScope.launch {
+                        val prepared = try {
+                            ServerStreams.prepareDownload(stream)
+                        } catch (error: CancellationException) {
+                            throw error
+                        } catch (error: Throwable) {
+                            NuvioToastController.show(error.serverDownloadMessage())
+                            return@launch
+                        }
+                        enqueueDownload(prepared)
+                    }
+                } else if (DirectDebridPlaybackResolver.shouldResolveToPlayableStream(stream)) {
+                    downloadScope.launch {
+                        val resolved = DirectDebridPlaybackResolver.resolveToPlayableStream(
+                            stream = stream,
+                            season = seasonNumber,
+                            episode = episodeNumber,
+                        )
+                        when (resolved) {
+                            is DirectDebridPlayableResult.Success -> enqueueDownload(resolved.stream)
+                            else -> {
+                                val message = resolved.toastMessage()
+                                if (message != null) {
+                                    NuvioToastController.show(message)
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    enqueueDownload(stream)
                 }
             },
             onOpen = { stream, openExternally ->
@@ -781,8 +783,8 @@ internal fun StreamList(
     val hasGroups = filteredGroups.isNotEmpty()
     val hasAnyStreams = filteredGroups.any { it.streams.isNotEmpty() }
     val anyLoading = filteredGroups.any { it.isLoading }
-    val streamSections = remember(filteredGroups) {
-        buildStreamSectionRenderModels(filteredGroups)
+    val streamSections = remember(filteredGroups, uiState.recommendedStreamKey) {
+        buildStreamSectionRenderModels(filteredGroups, uiState.recommendedStreamKey)
     }
     val torrentNotSupportedText = stringResource(Res.string.streams_torrent_not_supported)
     val listState = rememberLazyListState()
@@ -863,7 +865,8 @@ internal fun StreamList(
                     streamSections.forEach { section ->
                         streamSection(
                             section = section,
-                            showHeader = false,
+                            recommendedStreamKey = uiState.recommendedStreamKey,
+                            showHeader = uiState.selectedFilter == null,
                             debridEnabled = debridEnabled,
                             appendInstantServiceToDefaultName = appendInstantServiceToDefaultName,
                             showFileSizeBadges = streamBadgeSettings.showFileSizeBadges,
@@ -906,14 +909,24 @@ internal fun StreamList(
     }
 }
 
-private fun buildStreamSectionRenderModels(groups: List<AddonStreamGroup>): List<StreamSectionRenderModel> =
+private fun buildStreamSectionRenderModels(
+    groups: List<AddonStreamGroup>,
+    recommendedStreamKey: String?,
+): List<StreamSectionRenderModel> =
     groups
         .withDuplicateSafeLazyKeys { group -> streamSectionRenderKey(group) }
         .map { keyedGroup ->
             val group = keyedGroup.value
             val sectionKey = keyedGroup.lazyKey.toString()
             val streamsBySource = group.streams.groupBy(::streamSourceName)
-            val sortedSources = streamsBySource.keys.sortedBy { it.lowercase() }
+            val sortedSources = streamsBySource.keys.sortedWith(
+                compareByDescending<String> { sourceName ->
+                    !recommendedStreamKey.isNullOrBlank() &&
+                        streamsBySource[sourceName].orEmpty().any {
+                            StreamRecommendationEngine.recommendationKey(it) == recommendedStreamKey
+                        }
+                }.thenBy { it.lowercase() },
+            )
 
             StreamSectionRenderModel(
                 sectionKey = sectionKey,
@@ -945,6 +958,7 @@ private fun buildStreamSectionRenderModels(groups: List<AddonStreamGroup>): List
 
 private fun LazyListScope.streamSection(
     section: StreamSectionRenderModel,
+    recommendedStreamKey: String?,
     showHeader: Boolean,
     debridEnabled: Boolean,
     appendInstantServiceToDefaultName: Boolean,
@@ -976,6 +990,15 @@ private fun LazyListScope.streamSection(
     }
 
     section.sources.forEach { source ->
+        if (section.showSourceHeaders) {
+            item(
+                key = source.sourceKey,
+                contentType = STREAM_CONTENT_TYPE_SOURCE_HEADER,
+            ) {
+                StreamSourceHeader(sourceName = source.sourceName)
+            }
+        }
+
         items(
             items = source.streams,
             key = { renderItem -> renderItem.lazyKey },
@@ -994,6 +1017,8 @@ private fun LazyListScope.streamSection(
                 showFileSizeBadges = showFileSizeBadges,
                 showAddonLogo = showAddonLogo,
                 badgePlacement = badgePlacement,
+                isRecommended = !recommendedStreamKey.isNullOrBlank() &&
+                    StreamRecommendationEngine.recommendationKey(stream) == recommendedStreamKey,
                 onClick = {
                     if (isSelectable) {
                         onStreamSelected(stream, resumePositionMs, resumeProgressFraction)
@@ -1184,7 +1209,9 @@ private fun DesktopStreamActionsMenu(
                 onClick = { onCopyLink(stream) },
             ),
         )
-        if (externalPlayerSupported) {
+        if (externalPlayerSupported && stream.behaviorHints.clearKeys == null && stream.serverTarget == null &&
+            !stream.shouldOpenExternally && !(stream.needsLocalDebridResolve && stream.p2pInfoHash != null)
+        ) {
             add(
                 DesktopStreamAction(
                     icon = Icons.AutoMirrored.Rounded.OpenInNew,
@@ -1375,14 +1402,14 @@ private fun StreamActionsSheet(
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Text(
-                    text = stream.displayQualityOnly(),
+                    text = stream.streamLabel,
                     style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.onSurface,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
-                stream.displayLanguageOnly()
+                stream.streamSubtitle
                     ?.takeIf { it.isNotBlank() }
                     ?.let { subtitle ->
                         Text(

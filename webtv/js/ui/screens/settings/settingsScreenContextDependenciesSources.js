@@ -69,6 +69,8 @@ export { MdbListSettingsStore } from "../../../data/local/mdbListSettingsStore.j
 
 export { AnimeSkipSettingsStore } from "../../../data/local/animeSkipSettingsStore.js";
 
+export { AudioSyncSettingsStore } from "../../../data/local/audioSyncSettingsStore.js";
+
 export {
   DEBRID_SETTINGS_DEFAULTS,
   DEBRID_SORT_PROFILES,
@@ -104,7 +106,7 @@ export { TizenCapabilities } from "../../../platform/tizen/tizenCapabilities.js"
 
 export { isFastHorizontalNavigationEnabled } from "../../../platform/sharedKeys.js";
 
-export { CW_DISPLAY_SNAPSHOT_KEY, CW_ENRICHMENT_CACHE_KEY } from "../home/homeConstants.js";
+export { CW_DISPLAY_SNAPSHOT_KEY, CW_ENRICHMENT_CACHE_KEY, LIBRARY_PREMIERE_CACHE_KEY } from "../home/homeConstants.js";
 
 export { I18n } from "../../../i18n/index.js";
 
@@ -268,7 +270,6 @@ export {
   normalizeTmdbLanguageCode,
   labelForSubtitlePlaybackLanguage,
   subtitleLanguageOptionCode,
-  renderModeLabel,
   escapeSelector,
   plannedSubtitle,
   focusKeySelector,

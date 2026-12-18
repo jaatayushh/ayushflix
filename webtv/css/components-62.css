@@ -428,7 +428,7 @@
 .party-screen {
   position: relative;
   width: 100%;
-  height: 100vh;
+  height: var(--app-screen-height, 100vh);
   overflow: hidden;
   background: var(--bg-color);
 }
@@ -833,6 +833,29 @@
 /* Android marks party cards with NuvioTheme.colors.Primary (neutral500, #9E9E9E). */
 .stream-route-card.is-party-marked {
   box-shadow: inset 0 0 0 2px rgba(158, 158, 158, 0.65);
+}
+.stream-route-card.is-recommended {
+  border: 2px solid #22c55e;
+  box-shadow: inset 0 0 0 2px rgba(34, 197, 94, 0.72);
+  background: rgba(34, 197, 94, 0.1);
+}
+.stream-route-card-heading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.stream-route-recommended-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: #16a34a;
+  color: #ffffff;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: 0.02em;
 }
 .stream-route-party-source {
   margin-top: 8px;

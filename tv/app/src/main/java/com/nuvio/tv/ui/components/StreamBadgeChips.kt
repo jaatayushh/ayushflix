@@ -2,6 +2,7 @@ package com.nuvio.tv.ui.components
 
 import com.nuvio.tv.ui.theme.NuvioTheme
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.MarqueeSpacing
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -22,8 +24,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -187,6 +196,12 @@ private fun StreamLabelBadgeChip(badge: StreamBadge) {
     val label = com.nuvio.tv.core.usenet.BuiltInUsenetService.badgeText(badge.name)?.let { (id, episode) ->
         if (episode != null) stringResource(id, episode) else stringResource(id)
     } ?: badge.name
+    val logoKind = remember(label) {
+        when (label.trim().uppercase()) {
+            "DASH", "MP4", "MKV" -> label.trim().uppercase()
+            else -> null
+        }
+    }
     Box(
         modifier = Modifier
             .height(20.dp)
@@ -196,11 +211,70 @@ private fun StreamLabelBadgeChip(badge: StreamBadge) {
             .padding(horizontal = 6.dp),
         contentAlignment = Alignment.Center
     ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = text
-        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
+            if (logoKind != null) {
+                StreamContainerLogo(kind = logoKind, tint = text)
+            }
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = text
+            )
+        }
+    }
+}
+
+@Composable
+private fun StreamContainerLogo(kind: String, tint: Color) {
+    Canvas(modifier = Modifier.size(10.dp)) {
+        val w = size.width
+        val h = size.height
+        val stroke = (w * 0.14f).coerceAtLeast(1.2f)
+        when (kind) {
+            "DASH" -> {
+                val barW = w * 0.2f
+                val r = CornerRadius(w * 0.08f, w * 0.08f)
+                drawRoundRect(tint, Offset(w * 0.08f, h * 0.56f), Size(barW, h * 0.36f), r)
+                drawRoundRect(tint, Offset(w * 0.40f, h * 0.34f), Size(barW, h * 0.58f), r)
+                drawRoundRect(tint, Offset(w * 0.72f, h * 0.10f), Size(barW, h * 0.82f), r)
+            }
+            "MP4" -> {
+                drawRoundRect(
+                    color = tint,
+                    topLeft = Offset(w * 0.08f, h * 0.14f),
+                    size = Size(w * 0.84f, h * 0.72f),
+                    cornerRadius = CornerRadius(w * 0.18f, w * 0.18f),
+                    style = Stroke(width = stroke)
+                )
+                val tri = Path().apply {
+                    moveTo(w * 0.41f, h * 0.31f)
+                    lineTo(w * 0.71f, h * 0.50f)
+                    lineTo(w * 0.41f, h * 0.69f)
+                    close()
+                }
+                drawPath(tri, color = tint)
+            }
+            "MKV" -> {
+                drawRoundRect(
+                    color = tint,
+                    topLeft = Offset(w * 0.08f, h * 0.14f),
+                    size = Size(w * 0.84f, h * 0.72f),
+                    cornerRadius = CornerRadius(w * 0.18f, w * 0.18f),
+                    style = Stroke(width = stroke)
+                )
+                val m = Path().apply {
+                    moveTo(w * 0.26f, h * 0.66f)
+                    lineTo(w * 0.26f, h * 0.34f)
+                    lineTo(w * 0.50f, h * 0.54f)
+                    lineTo(w * 0.74f, h * 0.34f)
+                    lineTo(w * 0.74f, h * 0.66f)
+                }
+                drawPath(m, color = tint, style = Stroke(width = stroke, cap = StrokeCap.Round, join = StrokeJoin.Round))
+            }
+        }
     }
 }
 

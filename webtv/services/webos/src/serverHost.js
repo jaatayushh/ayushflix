@@ -44,7 +44,14 @@ function patchWebOsMediaRuntimeCode(code, filename) {
   }
 
   source = require("../../tizen/runtime/proxy-redirect-report-patch.cjs")(source);
+  source = require("../../tizen/runtime/playback-user-agent-fallback-patch.cjs")(source);
+  source = require("../../tizen/runtime/playback-http2-fallback-patch.cjs")(source);
+  source = require("../../tizen/runtime/playback-connection-reuse-patch.cjs")(source);
   source = require("../../tizen/runtime/enginefs-cache-routes-patch.cjs")(source);
+  source = require("../../tizen/runtime/usenet-nzb-selection-patch.cjs")(source);
+  source = require("../../tizen/runtime/usenet-provider-test-patch.cjs")(source);
+  source = require("../../tizen/runtime/usenet-stats-patch.cjs")(source);
+  source = require("../../tizen/runtime/usenet-provider-tune-patch.cjs")(source);
   source = require("../../tizen/runtime/enginefs-tracks-reader-patch.cjs")(source);
   source = patchWebOsPlaybackTransport(source);
 
@@ -57,6 +64,7 @@ function patchWebOsMediaRuntimeCode(code, filename) {
   if (source.indexOf(proxyAgentReplacement) < 0 && source.indexOf(proxyAgentTarget) >= 0) {
     source = source.replace(proxyAgentTarget, proxyAgentReplacement);
   }
+  source = require("../../tizen/runtime/playback-redirect-pinning-patch.cjs")(source);
 
   // The router decodes the path and then the query options. Child URLs need
   // the same two encoding layers as the original app-side URL. Header values
@@ -216,6 +224,7 @@ function installImageProxyHttpHook() {
 }
 
 function bootLocalRuntime(runtimePath) {
+  require("../../tizen/runtime/tizen-media-runtime-patch.cjs").ensureRuntimeAppDirectory();
   var restoreHttpHook = installImageProxyHttpHook();
   try {
     loadCommonJsScript(runtimePath);

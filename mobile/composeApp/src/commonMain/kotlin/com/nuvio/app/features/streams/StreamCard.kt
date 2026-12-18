@@ -67,6 +67,7 @@ internal fun StreamCard(
     isCurrent: Boolean = false,
     currentLabel: String? = null,
     outlined: Boolean = false,
+    isRecommended: Boolean = false,
 ) {
     val partyLabel = if (isCurrent) null else LocalStreamHighlight.current(stream)
     val cardShape = RoundedCornerShape(12.dp)
@@ -93,21 +94,25 @@ internal fun StreamCard(
             )
             .clip(cardShape)
             .background(
-                if (isCurrent) {
-                    MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
-                } else {
-                    Color.White.copy(alpha = 0.05f)
+                when {
+                    isRecommended -> Color(0xFF22C55E).copy(alpha = 0.10f)
+                    isCurrent -> MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
+                    else -> Color.White.copy(alpha = 0.05f)
                 },
             )
             .then(
-                if (isCurrent || outlined) {
-                    Modifier.border(
+                when {
+                    isRecommended -> Modifier.border(
+                        width = 1.75.dp,
+                        color = Color(0xFF22C55E),
+                        shape = cardShape,
+                    )
+                    isCurrent || outlined -> Modifier.border(
                         width = 1.dp,
                         color = MaterialTheme.colorScheme.primary.copy(alpha = 0.52f),
                         shape = cardShape,
                     )
-                } else {
-                    Modifier
+                    else -> Modifier
                 },
             )
             .combinedClickable(
@@ -147,6 +152,10 @@ internal fun StreamCard(
                     ),
                     color = MaterialTheme.colorScheme.onSurface,
                 )
+                if (isRecommended) {
+                    Spacer(modifier = Modifier.width(8.dp))
+                    RecommendedStreamBadge()
+                }
                 if (isCurrent && !currentLabel.isNullOrBlank()) {
                     Spacer(modifier = Modifier.width(8.dp))
                     CurrentStreamBadge(label = currentLabel)
@@ -284,6 +293,25 @@ private fun StreamNameWithInstantService(
             )
         }
         trailingContent()
+    }
+}
+
+@Composable
+private fun RecommendedStreamBadge() {
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(999.dp))
+            .background(Color(0xFF16A34A))
+            .padding(horizontal = 8.dp, vertical = 3.dp),
+    ) {
+        Text(
+            text = "Recommended",
+            color = Color.White,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 

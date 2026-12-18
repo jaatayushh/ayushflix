@@ -69,6 +69,61 @@
   text-align: center;
 }
 
+/* ATV StreamRegexDialog requests 700dp, capped by the platform dialog width to 878px (439dp). */
+.settings-dialog.settings-text-dialog-with-presets {
+  width: calc(100vw - 96px);
+  width: min(878px, calc(100vw - 96px));
+  max-width: calc(100vw - 96px);
+  max-width: min(878px, calc(100vw - 96px));
+  max-height: none;
+}
+
+.settings-text-dialog-with-presets > * {
+  flex-shrink: 0;
+}
+
+.settings-text-dialog-with-presets .settings-text-dialog-actions {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.settings-text-dialog-subtitle {
+  margin: -20px 0 0;
+  font-size: 22px;
+  line-height: 1.35;
+  color: rgba(255, 255, 255, 0.64);
+}
+
+.settings-text-dialog-presets-label {
+  margin: 0 0 -16px;
+  font-size: 22px;
+  color: rgba(255, 255, 255, 0.64);
+}
+
+.settings-text-dialog-presets {
+  position: relative;
+  display: flex;
+  overflow: hidden;
+  white-space: nowrap;
+  padding: 4px;
+}
+
+.settings-text-dialog-preset {
+  flex: 0 0 auto;
+  margin-right: 12px;
+  padding: 12px 22px;
+  border: 0;
+  border-radius: 999px;
+  background: #242424;
+  color: #f5f5f5;
+  font: inherit;
+  font-size: 22px;
+}
+
+.settings-text-dialog-preset.focused {
+  background: #f5f5f5;
+  color: #111111;
+}
+
 .settings-language-dialog {
   max-width: 37.5vw;
   max-height: calc(100vh - 96px);
@@ -227,8 +282,8 @@
 }
 
 .debug-console-shell {
-  min-height: 100vh;
-  height: 100vh;
+  min-height: var(--app-screen-height, 100vh);
+  height: var(--app-screen-height, 100vh);
   box-sizing: border-box;
   padding: 56px 72px 64px;
   background: var(--bg-color, #0f1115);
@@ -351,6 +406,8 @@
   line-height: 1.35;
   white-space: pre-wrap;
   word-break: break-word;
+  max-height: 180px;
+  overflow: hidden;
 }
 
 .debug-console-log-frame {
@@ -383,12 +440,15 @@
 
 /* Older Tizen/webOS flex engines can expand the nested flex item to its
    content height, leaving nothing for scrollTop to move. Give the log viewport
-   a physical height while preserving the normal flexible layout elsewhere. */
+   a physical height while preserving the normal flexible layout elsewhere.
+   The header grows with the boot-timing line and the Tizen diagnostics button;
+   cap the viewport so its bottom stays above the TV edge (#2103). */
 
 html.legacy-tizen .debug-console-log-frame,
 html.legacy-webos .debug-console-log-frame {
   flex: 0 0 auto;
-  min-height: 240px;
+  min-height: 200px;
+  max-height: calc(100vh - 470px);
 }
 
 html.legacy-tizen .debug-console-log-frame {

@@ -2005,11 +2005,9 @@ private fun ContinueWatchingItem.withCloudLibraryMetadata(
     )
 }
 
-private fun ContinueWatchingItem.hasPlaceholderHomeTitle(): Boolean {
-    val normalizedTitle = title.trim()
-    return normalizedTitle.equals(parentMetaId, ignoreCase = true) ||
-        (isCloudLibraryContinueWatchingItem() && normalizedTitle.equals(videoId, ignoreCase = true))
-}
+private fun ContinueWatchingItem.hasPlaceholderHomeTitle(): Boolean =
+    com.nuvio.app.features.watchprogress.looksLikeRawContentIdTitle(title, parentMetaId, videoId) ||
+        (isCloudLibraryContinueWatchingItem() && title.trim().equals(videoId, ignoreCase = true))
 
 private fun ContinueWatchingItem.isCloudLibraryContinueWatchingItem(): Boolean =
     parentMetaType.equals(CloudLibraryContentType, ignoreCase = true)

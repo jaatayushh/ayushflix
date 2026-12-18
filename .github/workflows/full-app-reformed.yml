@@ -1,4 +1,4 @@
-name: Full App Reformed (3.4.0)
+name: Full App Reformed (3.5.0)
 
 on:
   push:
@@ -61,7 +61,7 @@ jobs:
 
       - name: Build Mobile full release APKs
         working-directory: mobile
-        run: ./gradlew :androidApp:assembleFullRelease -Pnuvio.app.versionName=3.4.0 --no-daemon --stacktrace
+        run: ./gradlew :androidApp:assembleFullRelease -Pnuvio.app.versionName=3.5.0 --no-daemon --stacktrace
 
       - name: Stage Mobile APK artifacts
         run: |
@@ -76,12 +76,12 @@ jobs:
           for apk in "${apks[@]}"; do
             base="$(basename "${apk}")"
             case "${base}" in
-              *-universal-*) out="Ayushflix-3.4.0.apk" ;;
-              *-arm64-v8a-*) out="Ayushflix-Mobile-3.4.0-arm64-v8a.apk" ;;
-              *-armeabi-v7a-*) out="Ayushflix-Mobile-3.4.0-armeabi-v7a.apk" ;;
-              *-x86_64-*) out="Ayushflix-Mobile-3.4.0-x86_64.apk" ;;
-              *-x86-*) out="Ayushflix-Mobile-3.4.0-x86.apk" ;;
-              *) out="Ayushflix-Mobile-3.4.0-${base}" ;;
+              *-universal-*) out="Ayushflix-3.5.0.apk" ;;
+              *-arm64-v8a-*) out="Ayushflix-Mobile-3.5.0-arm64-v8a.apk" ;;
+              *-armeabi-v7a-*) out="Ayushflix-Mobile-3.5.0-armeabi-v7a.apk" ;;
+              *-x86_64-*) out="Ayushflix-Mobile-3.5.0-x86_64.apk" ;;
+              *-x86-*) out="Ayushflix-Mobile-3.5.0-x86.apk" ;;
+              *) out="Ayushflix-Mobile-3.5.0-${base}" ;;
             esac
             cp "${apk}" "dist-release/mobile/${out}"
           done
@@ -96,7 +96,6 @@ jobs:
 
   mobile-ios:
     name: Mobile iOS IPA
-    if: ${{ github.event_name == 'workflow_dispatch' }}
     runs-on: macos-26
     timeout-minutes: 60
     env:
@@ -187,7 +186,7 @@ jobs:
             echo "Expected iOS IPA was not produced." >&2
             exit 1
           fi
-          cp "${found}" "dist-release/ios/Ayushflix-iOS-3.4.0.ipa"
+          cp "${found}" "dist-release/ios/Ayushflix-iOS-3.5.0.ipa"
           ls -lh dist-release/ios/
 
       - name: Upload iOS IPA
@@ -265,16 +264,16 @@ jobs:
           for apk in "${apks[@]}"; do
             base="$(basename "${apk}")"
             case "${base}" in
-              *-universal-*) out="Ayushflix-TV-3.4.0-universal.apk" ;;
-              *-arm64-v8a-*) out="Ayushflix-TV-3.4.0-arm64-v8a.apk" ;;
-              *-armeabi-v7a-*) out="Ayushflix-TV-3.4.0-armeabi-v7a.apk" ;;
-              *-x86_64-*) out="Ayushflix-TV-3.4.0-x86_64.apk" ;;
-              *-x86-*) out="Ayushflix-TV-3.4.0-x86.apk" ;;
-              *) out="Ayushflix-TV-3.4.0-${base}" ;;
+              *-universal-*) out="Ayushflix-TV-3.5.0-universal.apk" ;;
+              *-arm64-v8a-*) out="Ayushflix-TV-3.5.0-arm64-v8a.apk" ;;
+              *-armeabi-v7a-*) out="Ayushflix-TV-3.5.0-armeabi-v7a.apk" ;;
+              *-x86_64-*) out="Ayushflix-TV-3.5.0-x86_64.apk" ;;
+              *-x86-*) out="Ayushflix-TV-3.5.0-x86.apk" ;;
+              *) out="Ayushflix-TV-3.5.0-${base}" ;;
             esac
             cp "${apk}" "dist-release/tv/${out}"
           done
-          cp "${legacy_arm_apks[0]}" "dist-release/tv/Ayushflix-TV-3.4.0-legacy-armeabi-v7a.apk"
+          cp "${legacy_arm_apks[0]}" "dist-release/tv/Ayushflix-TV-3.5.0-legacy-armeabi-v7a.apk"
           ls -lh dist-release/tv/
 
       - name: Upload Android TV APKs
@@ -325,10 +324,10 @@ jobs:
             echo "Expected Tizen .wgt was not created" >&2
             exit 1
           fi
-          cp "${ipks[0]}" dist-release/webtv/Ayushflix-WebOS-3.4.0.ipk
-          cp "${wgts[0]}" dist-release/webtv/Ayushflix-Tizen-3.4.0.wgt
-          IPK_SHA256="$(sha256sum dist-release/webtv/Ayushflix-WebOS-3.4.0.ipk | awk '{print $1}')"
-          IPK_SIZE="$(wc -c < dist-release/webtv/Ayushflix-WebOS-3.4.0.ipk | tr -d ' ')"
+          cp "${ipks[0]}" dist-release/webtv/Ayushflix-WebOS-3.5.0.ipk
+          cp "${wgts[0]}" dist-release/webtv/Ayushflix-Tizen-3.5.0.wgt
+          IPK_SHA256="$(sha256sum dist-release/webtv/Ayushflix-WebOS-3.5.0.ipk | awk '{print $1}')"
+          IPK_SIZE="$(wc -c < dist-release/webtv/Ayushflix-WebOS-3.5.0.ipk | tr -d ' ')"
           IPK_SHA256="${IPK_SHA256}" IPK_SIZE="${IPK_SIZE}" node -e '
             const fs = require("fs");
             const data = JSON.parse(fs.readFileSync("webosbrew-meta/webosbrew/apps.json", "utf8"));
@@ -424,10 +423,10 @@ jobs:
           New-Item -ItemType Directory -Force dist-release\windows | Out-Null
           $msi = Get-ChildItem desktop\composeApp\build\compose\release-msis\*.msi | Select-Object -First 1
           if (-not $msi) { throw "Expected Windows MSI was not produced." }
-          Copy-Item $msi.FullName dist-release\windows\Ayushflix-Desktop-Windows-x64-3.4.0.msi
+          Copy-Item $msi.FullName dist-release\windows\Ayushflix-Desktop-Windows-x64-3.5.0.msi
           $exe = Get-ChildItem desktop\composeApp\build\compose\binaries\main-release\exe\*.exe -ErrorAction SilentlyContinue | Select-Object -First 1
           if ($exe) {
-            Copy-Item $exe.FullName dist-release\windows\Ayushflix-Desktop-Windows-x64-3.4.0.exe
+            Copy-Item $exe.FullName dist-release\windows\Ayushflix-Desktop-Windows-x64-3.5.0.exe
           }
           Get-Item dist-release\windows\* | Format-List Name, Length
 
@@ -459,7 +458,12 @@ jobs:
           MACOS_ARCH: ${{ matrix.arch }}
         run: |
           set -euo pipefail
-          git lfs pull --include="desktop/composeApp/src/desktopMain/native/macos/runtime/${MACOS_ARCH}/**" --exclude=""
+          dylib="desktop/composeApp/src/desktopMain/native/macos/runtime/${MACOS_ARCH}/libmpv.2.dylib"
+          if [[ -f "${dylib}" ]] && (( $(wc -c < "${dylib}") > 1000 )); then
+            echo "macOS libmpv runtime already present in checkout ($(wc -c < "${dylib}") bytes)"
+          else
+            git lfs pull --include="desktop/composeApp/src/desktopMain/native/macos/runtime/${MACOS_ARCH}/**" --exclude=""
+          fi
 
       - name: Set up Java
         uses: actions/setup-java@v5
@@ -497,7 +501,7 @@ jobs:
             echo "Expected macOS DMG was not produced." >&2
             exit 1
           fi
-          cp "${dmgs[0]}" "dist-release/macos/Ayushflix-Desktop-macOS-${{ matrix.arch }}-3.4.0.dmg"
+          cp "${dmgs[0]}" "dist-release/macos/Ayushflix-Desktop-macOS-${{ matrix.arch }}-3.5.0.dmg"
           ls -lh dist-release/macos/
 
       - name: Upload macOS DMG
@@ -507,15 +511,279 @@ jobs:
           path: dist-release/macos/*.dmg
           if-no-files-found: error
 
+  desktop-linux:
+    name: Desktop Linux x64 (AppImage, DEB, RPM)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      APPIMAGE_TOOL_VERSION: 1.9.1
+      APPIMAGETOOL_SHA256: ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v6
+
+      - name: Install Linux desktop packaging dependencies
+        working-directory: desktop
+        run: |
+          chmod +x scripts/linux/*.sh gradlew || true
+          bash ./scripts/linux/install-desktop-build-dependencies.sh fakeroot rpm cpio zsync
+
+      - name: Set up Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 25
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Build Linux AppImage, DEB, and RPM
+        working-directory: desktop
+        run: |
+          set -euo pipefail
+          echo "SIMKL_APP_NAME=ayushflix" > local.properties
+
+          appimagetool_path="${RUNNER_TEMP}/appimagetool-x86_64.AppImage"
+          curl -fsSL -o "${appimagetool_path}" \
+            "https://github.com/AppImage/appimagetool/releases/download/${APPIMAGE_TOOL_VERSION}/appimagetool-x86_64.AppImage"
+          actual_sha256="$(sha256sum "${appimagetool_path}" | awk '{print $1}')"
+          if [[ "${actual_sha256}" != "${APPIMAGETOOL_SHA256}" ]]; then
+            echo "appimagetool checksum mismatch." >&2
+            exit 1
+          fi
+          chmod +x "${appimagetool_path}"
+          export APPIMAGETOOL="${appimagetool_path}"
+          export APPIMAGE_WEBSITE_URL="https://github.com/${GITHUB_REPOSITORY}"
+
+          ./gradlew \
+            :composeApp:packageReleaseAppImage \
+            :composeApp:packageReleaseDeb \
+            :composeApp:packageReleaseRpm \
+            -Pcompose.desktop.packaging.checkJdkVendor=false \
+            --no-configuration-cache \
+            --no-daemon \
+            --stacktrace
+
+      - name: Stage Linux packages
+        run: |
+          set -euo pipefail
+          mkdir -p dist-release/linux
+          shopt -s nullglob
+          appimages=(desktop/composeApp/build/compose/release-appimages/*.AppImage)
+          debs=(desktop/composeApp/build/compose/binaries/main-release/deb/*.deb)
+          rpms=(desktop/composeApp/build/compose/binaries/main-release/rpm/*.rpm)
+          if (( ${#appimages[@]} == 0 || ${#debs[@]} == 0 || ${#rpms[@]} == 0 )); then
+            echo "Missing expected Linux outputs: AppImage=${#appimages[@]} DEB=${#debs[@]} RPM=${#rpms[@]}" >&2
+            exit 1
+          fi
+          cp "${appimages[0]}" "dist-release/linux/Ayushflix-Desktop-Linux-x86_64-3.5.0.AppImage"
+          chmod +x "dist-release/linux/Ayushflix-Desktop-Linux-x86_64-3.5.0.AppImage"
+          bash desktop/scripts/linux/verify-linux-deb.sh "${debs[0]}"
+          cp "${debs[0]}" "dist-release/linux/Ayushflix-Desktop-Linux-x86_64-3.5.0.deb"
+          bash desktop/scripts/linux/verify-linux-rpm.sh "${rpms[0]}"
+          cp "${rpms[0]}" "dist-release/linux/Ayushflix-Desktop-Linux-x86_64-3.5.0.rpm"
+          ls -lh dist-release/linux/
+
+      - name: Upload Linux packages
+        uses: actions/upload-artifact@v7
+        with:
+          name: ayushflix-desktop-linux
+          path: dist-release/linux/*
+          if-no-files-found: error
+
+  smarttv-installer-desktop:
+    name: Smart TV Installer (${{ matrix.label }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: Windows x64
+            target: win
+            runner: windows-2022
+            arch: x64
+          - label: Linux x64
+            target: linux
+            runner: ubuntu-latest
+            arch: x64
+          - label: macOS arm64
+            target: mac
+            runner: macos-15
+            arch: arm64
+          - label: macOS x64
+            target: mac
+            runner: macos-15-intel
+            arch: x64
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v6
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: smarttv-installer/package-lock.json
+
+      - name: Install and test Smart TV Installer
+        working-directory: smarttv-installer
+        run: |
+          npm ci
+          npm test
+
+      - name: Build Windows Installer
+        if: matrix.target == 'win'
+        working-directory: smarttv-installer
+        shell: pwsh
+        run: |
+          npm run dist:win
+          New-Item -ItemType Directory -Force dist-stage | Out-Null
+          $exe = Get-ChildItem dist\*.exe | Select-Object -First 1
+          if (-not $exe) { throw "Expected Windows installer .exe was not built" }
+          Copy-Item $exe.FullName "dist-stage\AyushflixTVSmart-Installer-3.5.0-Windows.exe"
+
+      - name: Build Linux AppImage Installer
+        if: matrix.target == 'linux'
+        working-directory: smarttv-installer
+        run: |
+          set -euo pipefail
+          npm run dist:linux
+          mkdir -p dist-stage
+          shopt -s nullglob
+          imgs=(dist/*.AppImage)
+          if (( ${#imgs[@]} == 0 )); then echo "Expected Linux AppImage was not built" >&2; exit 1; fi
+          cp "${imgs[0]}" "dist-stage/AyushflixTVSmart-Installer-3.5.0-Linux.AppImage"
+          chmod +x "dist-stage/AyushflixTVSmart-Installer-3.5.0-Linux.AppImage"
+
+      - name: Build macOS Installer Zip
+        if: matrix.target == 'mac'
+        working-directory: smarttv-installer
+        run: |
+          set -euo pipefail
+          npm run dist:mac -- --${{ matrix.arch }}
+          mkdir -p dist-stage
+          app_path=""
+          while IFS= read -r -d '' candidate; do
+            app_path="$candidate"
+            break
+          done < <(find dist -maxdepth 3 -type d -name "*.app" -print0)
+          if [[ -z "${app_path}" ]]; then echo "Expected macOS .app bundle was not built" >&2; exit 1; fi
+          ditto -c -k --sequesterRsrc --keepParent "${app_path}" "dist-stage/AyushflixTVSmart-Installer-3.5.0-macOS-${{ matrix.arch }}.zip"
+
+      - name: Upload Smart TV Installer artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: ayushflix-smarttv-installer-${{ matrix.target }}-${{ matrix.arch }}
+          path: smarttv-installer/dist-stage/*
+          if-no-files-found: error
+
+  smarttv-installer-android:
+    name: Smart TV Installer (Android APK)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v6
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: smarttv-installer/package-lock.json
+
+      - name: Set up Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Build signed Android Installer APK
+        working-directory: smarttv-installer
+        env:
+          RELEASE_KEYSTORE_B64: ${{ secrets.AYUSHFLIX_RELEASE_KEYSTORE_B64 }}
+          NUVIO_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.AYUSHFLIX_RELEASE_STORE_PASSWORD }}
+          NUVIO_ANDROID_KEY_ALIAS: ${{ secrets.AYUSHFLIX_RELEASE_KEY_ALIAS }}
+          NUVIO_ANDROID_KEY_PASSWORD: ${{ secrets.AYUSHFLIX_RELEASE_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          chmod +x android/gradlew android/*.sh ios/*.sh ios/core/*.sh || true
+          keystore_path="${RUNNER_TEMP}/ayushflix-release.jks"
+          if [ -n "${RELEASE_KEYSTORE_B64}" ]; then
+            printf '%s' "${RELEASE_KEYSTORE_B64}" | base64 --decode > "${keystore_path}"
+          else
+            echo "::error::Missing AYUSHFLIX_RELEASE_KEYSTORE_B64 secret"
+            exit 1
+          fi
+          export NUVIO_ANDROID_KEYSTORE="${keystore_path}"
+          export NUVIO_ANDROID_KEY_ALIAS="${NUVIO_ANDROID_KEY_ALIAS:-ayushflix}"
+          export NUVIO_ANDROID_KEY_PASSWORD="${NUVIO_ANDROID_KEY_PASSWORD:-${NUVIO_ANDROID_KEYSTORE_PASSWORD}}"
+          npm ci --omit=dev
+          bash ./android/build-apk.sh "3.5.0" "dist-stage/AyushflixTVSmart-Installer-3.5.0-Android.apk"
+
+      - name: Upload Android Installer APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: ayushflix-smarttv-installer-android
+          path: smarttv-installer/dist-stage/*.apk
+          if-no-files-found: error
+
+  smarttv-installer-ios:
+    name: Smart TV Installer (iOS IPA)
+    runs-on: macos-26
+    timeout-minutes: 30
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v6
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: smarttv-installer/package-lock.json
+
+      - name: Ensure xcodegen
+        run: |
+          if ! command -v xcodegen >/dev/null 2>&1; then
+            brew install xcodegen
+          fi
+
+      - name: Build unsigned Smart TV Installer iOS IPA
+        working-directory: smarttv-installer
+        run: |
+          set -euo pipefail
+          chmod +x ios/*.sh ios/core/*.sh || true
+          npm ci --omit=dev
+          bash ./ios/build-ipa.sh "3.5.0" "dist-stage/AyushflixTVSmart-Installer-3.5.0-iOS.ipa"
+
+      - name: Upload iOS Installer IPA
+        uses: actions/upload-artifact@v7
+        with:
+          name: ayushflix-smarttv-installer-ios
+          path: smarttv-installer/dist-stage/*.ipa
+          if-no-files-found: error
+
   publish-release:
-    name: Publish 3.4.0 (Ayushflix 3.4.0)
-    if: ${{ !cancelled() && needs.mobile-android.result == 'success' && needs.tv-android.result == 'success' && needs.webtv-packages.result == 'success' && needs.desktop-windows.result == 'success' && needs.desktop-macos.result == 'success' }}
+    name: Publish 3.5.0 (Ayushflix 3.5.0)
+    if: ${{ !cancelled() && needs.mobile-android.result == 'success' && needs.mobile-ios.result == 'success' && needs.tv-android.result == 'success' && needs.webtv-packages.result == 'success' && needs.desktop-windows.result == 'success' && needs.desktop-macos.result == 'success' && needs.desktop-linux.result == 'success' && needs.smarttv-installer-desktop.result == 'success' && needs.smarttv-installer-android.result == 'success' && needs.smarttv-installer-ios.result == 'success' }}
     needs:
       - mobile-android
+      - mobile-ios
       - tv-android
       - webtv-packages
       - desktop-windows
       - desktop-macos
+      - desktop-linux
+      - smarttv-installer-desktop
+      - smarttv-installer-android
+      - smarttv-installer-ios
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ github.token }}
@@ -536,26 +804,25 @@ jobs:
           cd ..
 
           cat <<'EOF' | sed 's/^          //' > release-notes.md
-          ## Ayushflix 3.4.0
+          ## Ayushflix 3.5.0
 
-          Last update until a big bug found.
-
-          Built cleanly via GitHub Actions across all 4 platforms:
-          - **Mobile**: Android `Ayushflix-3.4.0.apk` / `Ayushflix-Mobile-3.4.0-*.apk` & unsigned iOS `Ayushflix-iOS-3.4.0.ipa`
-          - **Android TV**: `Ayushflix-TV-3.4.0-*.apk` (including `Ayushflix-TV-3.4.0-legacy-armeabi-v7a.apk` for Android 5.1.1 / Fire OS 5 API 22 devices)
-          - **Desktop**: Windows `.exe` / `.msi`, macOS `.dmg` (`arm64` / `x86_64`)
-          - **Smart TV**: LG webOS `Ayushflix-WebOS-3.4.0.ipk`, Samsung Tizen `Ayushflix-Tizen-3.4.0.wgt`
+          Built cleanly via GitHub Actions across all platforms & installers:
+          - **Mobile**: Android `Ayushflix-3.5.0.apk` / `Ayushflix-Mobile-3.5.0-*.apk` & unsigned iOS `Ayushflix-iOS-3.5.0.ipa`
+          - **Android TV**: `Ayushflix-TV-3.5.0-*.apk` (including `Ayushflix-TV-3.5.0-legacy-armeabi-v7a.apk` for Android 5.1.1 / Fire OS 5 API 22 devices)
+          - **Desktop**: Windows `.exe` / `.msi`, macOS `.dmg` (`arm64` / `x86_64`), Linux `.AppImage` / `.deb` / `.rpm`
+          - **Smart TV**: LG webOS `Ayushflix-WebOS-3.5.0.ipk`, Samsung Tizen `Ayushflix-Tizen-3.5.0.wgt`
+          - **Smart TV Installers (Tizen & webOS)**: Windows `.exe`, macOS `.zip` (`arm64` / `x64`), Linux `.AppImage`, Android `.apk`, iOS `.ipa`
           EOF
 
           mapfile -t assets < <(find release-assets -maxdepth 1 -type f | sort)
-          if gh release view "3.4.0" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
-            gh release edit "3.4.0" --repo "${GITHUB_REPOSITORY}" --title "Ayushflix 3.4.0" --latest --notes-file release-notes.md
-            gh release upload "3.4.0" "${assets[@]}" --repo "${GITHUB_REPOSITORY}" --clobber
+          if gh release view "3.5.0" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
+            gh release edit "3.5.0" --repo "${GITHUB_REPOSITORY}" --title "Ayushflix 3.5.0" --latest --notes-file release-notes.md
+            gh release upload "3.5.0" "${assets[@]}" --repo "${GITHUB_REPOSITORY}" --clobber
           else
-            gh release create "3.4.0" "${assets[@]}" \
+            gh release create "3.5.0" "${assets[@]}" \
               --repo "${GITHUB_REPOSITORY}" \
               --target "${GITHUB_SHA}" \
-              --title "Ayushflix 3.4.0" \
+              --title "Ayushflix 3.5.0" \
               --latest \
               --notes-file release-notes.md
           fi

@@ -771,7 +771,7 @@ class StreamRepositoryImpl @Inject constructor(
                 val streams = (result.data.streams?.map {
                     it.toDomain(addonName, addonLogo)
                 } ?: emptyList()).filterNot {
-                    StreamFilters.isDashStream(it) || StreamFilters.isPromotionalOrDonationStream(it)
+                    StreamFilters.isPromotionalOrDonationStream(it)
                 }
                 Log.d(TAG, "Streams success addon=$addonName count=${streams.size} url=$streamUrl")
                 NetworkResult.Success(streams)
@@ -838,7 +838,7 @@ class StreamRepositoryImpl @Inject constructor(
                     val streams = (matchingVideo?.streams
                         ?.mapNotNull { it.toDomain(addon.displayName, addon.logo) }
                         ?: emptyList()).filterNot {
-                        StreamFilters.isDashStream(it) || StreamFilters.isPromotionalOrDonationStream(it)
+                        StreamFilters.isPromotionalOrDonationStream(it)
                     }
                     Log.d(TAG, "Inline streams from meta: addon=${addon.displayName} videoId=$videoId found=${streams.size}")
                     streams

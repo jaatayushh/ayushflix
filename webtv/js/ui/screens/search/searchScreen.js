@@ -36,6 +36,7 @@ import {
 import {
   buildWatchedTitleIdSet,
   isTitleItemWatched,
+  renderTitleStatusBadge,
   renderTitleWatchedBadge
 } from "../../components/watchedTitleBadge.js";
 import { renderLoadingIndicator } from "../../components/loadingIndicator.js";
@@ -87,6 +88,7 @@ export {
   posterItemFromNode,
   buildWatchedTitleIdSet,
   isTitleItemWatched,
+  renderTitleStatusBadge,
   renderTitleWatchedBadge,
   renderLoadingIndicator,
   filterReleasedItems,
@@ -102,6 +104,7 @@ export {
   SEARCH_CATALOG_BATCH_SIZE_CONSTRAINED,
   SEARCH_CATALOG_TIMEOUT_MS_DEFAULT,
   SEARCH_CATALOG_TIMEOUT_MS_CONSTRAINED,
+  SEARCH_ROW_PUBLISH_THROTTLE_MS,
   clamp,
   escapeHtml,
   toTitleCase,
@@ -132,6 +135,9 @@ const SEARCH_DISCOVER_RESULTS_PER_ROW_CONSTRAINED = 10;
 const SEARCH_CATALOG_BATCH_SIZE_CONSTRAINED = 3;
 const SEARCH_CATALOG_TIMEOUT_MS_DEFAULT = 3500;
 const SEARCH_CATALOG_TIMEOUT_MS_CONSTRAINED = 6500;
+// Android folds catalog-row updates into one paint while responses are still
+// pending; 250 ms keeps that cadence without rebuilding the row markup nonstop.
+const SEARCH_ROW_PUBLISH_THROTTLE_MS = 250;
 
 function clamp(value, min, max) {
   return Math.max(min, Math.min(max, value));
@@ -158,6 +164,7 @@ function formatTypeLabel(value) {
     .toLowerCase();
   if (!normalized) return "Movie";
   if (normalized === "tv") return "TV";
+  if (normalized === "other") return "Ayushflix";
   return toTitleCase(normalized) || "Movie";
 }
 
@@ -186,7 +193,22 @@ function escapeSelectorValue(value = "") {
 }
 
 function formatCatalogRowTitle(catalogName, addonName, type, showTypeSuffix = true) {
-  return "Ayushflix";
+  const typeLabel = formatTypeLabel(type);
+  let base = String(catalogName || "").trim();
+  if (!base) return typeLabel;
+  const addon = String(addonName || "").trim();
+  const cleanedAddon = addon.replace(/\baddon\b/i, "").trim();
+  [addon, cleanedAddon, "The Movie Database Addon", "TMDB Addon", "Addon"]
+    .filter(Boolean)
+    .forEach((term) => {
+      const regex = new RegExp(`\\s*-?\\s*${escapeRegExp(term)}\\s*`, "ig");
+      base = base.replace(regex, " ");
+    });
+  base = base.replace(/\s{2,}/g, " ").trim();
+  if (!base) return typeLabel;
+  if (!showTypeSuffix) return base;
+  const endsWithType = new RegExp(`\\b${escapeRegExp(typeLabel)}$`, "i").test(base);
+  return endsWithType ? base : `${base} - ${typeLabel}`;
 }
 
 function isSearchableCatalogType(type) {
@@ -330,15 +352,7 @@ async function withTimeout(promise, ms, fallbackValue, onTimeout = null) {
 }
 
 function buildRowStateKey(row = {}, rowIndex = 0) {
-  const parts = [
-    row.addonBaseUrl,
-    row.addonId,
-    row.catalogId,
-    row.catalogName,
-    row.type,
-    row.title,
-    rowIndex
-  ]
+  const parts = [row.addonBaseUrl, row.addonId, row.catalogId, row.catalogName, row.type, row.title]
     .map((value) => String(value || "").trim())
     .filter(Boolean);
   return parts.join("|") || `row:${rowIndex}`;

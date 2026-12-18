@@ -1,5 +1,6 @@
 /* eslint-disable no-unused-vars */
 import * as internals from "./playerScreenContext.js";
+import { autoSubtitleRenderMode } from "./playerScreenHelpers-04-format-subtitle-codec-label.js";
 
 export function createPlayerScreenMethods54() {
   const { PlayerController, Environment, isTizenEmbeddedTextSubtitleFallbackTrack } = internals;
@@ -76,6 +77,7 @@ export function createPlayerScreenMethods54() {
       }
       if (!this.startupSubtitlePreferenceApplying) {
         this.startupSubtitlePreferenceApplied = true;
+        this.userSubtitleTrackSelected = true;
       }
       const selectionToken = Number(this.subtitleSelectionToken || 0) + 1;
       this.subtitleSelectionToken = selectionToken;
@@ -134,7 +136,7 @@ export function createPlayerScreenMethods54() {
         const applied =
           typeof PlayerController.setAvPlaySubtitleTrack === "function"
             ? PlayerController.setAvPlaySubtitleTrack(targetTrackIndex, {
-                renderMode: useTizenEmbeddedTextHtmlFallback ? "html" : this.subtitleRenderMode
+                renderMode: useTizenEmbeddedTextHtmlFallback ? "html" : autoSubtitleRenderMode(tizenEmbeddedTrack)
               })
             : false;
         if (!applied) {

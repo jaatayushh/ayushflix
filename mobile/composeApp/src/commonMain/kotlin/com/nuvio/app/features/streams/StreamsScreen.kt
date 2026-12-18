@@ -793,6 +793,7 @@ internal fun StreamList(
                     streamSection(
                         sectionKey = streamSectionRenderKey(groupIndex = groupIndex, group = group),
                         group = group,
+                        recommendedStreamKey = uiState.recommendedStreamKey,
                         showHeader = false,
                         debridEnabled = debridEnabled,
                         appendInstantServiceToDefaultName = appendInstantServiceToDefaultName,
@@ -824,6 +825,7 @@ internal fun StreamList(
 private fun LazyListScope.streamSection(
     sectionKey: String,
     group: AddonStreamGroup,
+    recommendedStreamKey: String?,
     showHeader: Boolean,
     debridEnabled: Boolean,
     appendInstantServiceToDefaultName: Boolean,
@@ -852,7 +854,14 @@ private fun LazyListScope.streamSection(
     val streamsBySource = group.streams.groupBy { stream ->
         stream.sourceName?.takeIf { it.isNotBlank() } ?: stream.addonName
     }
-    val sortedSources = streamsBySource.keys.sortedBy { it.lowercase() }
+    val sortedSources = streamsBySource.keys.sortedWith(
+        compareByDescending<String> { sourceName ->
+            !recommendedStreamKey.isNullOrBlank() &&
+                streamsBySource[sourceName].orEmpty().any {
+                    StreamRecommendationEngine.recommendationKey(it) == recommendedStreamKey
+                }
+        }.thenBy { it.lowercase() },
+    )
     val showSourceHeaders = false
 
     sortedSources.forEachIndexed { sourceIndex, sourceName ->
@@ -886,6 +895,8 @@ private fun LazyListScope.streamSection(
                 showFileSizeBadges = showFileSizeBadges,
                 showAddonLogo = showAddonLogo,
                 badgePlacement = badgePlacement,
+                isRecommended = !recommendedStreamKey.isNullOrBlank() &&
+                    StreamRecommendationEngine.recommendationKey(stream) == recommendedStreamKey,
                 onClick = {
                     if (isSelectable) {
                         onStreamSelected(stream, resumePositionMs, resumeProgressFraction)

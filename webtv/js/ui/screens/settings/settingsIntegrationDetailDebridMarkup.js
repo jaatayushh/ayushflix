@@ -34,12 +34,6 @@ export function renderDebridIntegrationMarkup(model, state) {
         ${this.renderSectionHeader({ labelKey: "settings.integration.debrid.label", subtitleKey: "settings.integration.debrid.subtitle" })}
         <div class="settings-group-card settings-group-card-fill">
           <div class="settings-stack">
-            ${this.renderActionRow({
-              focusKey: "integration:back",
-              title: t("settings.integration.backToIntegrations.title"),
-              subtitle: t("settings.integration.backToIntegrations.subtitle"),
-              icon: "back"
-            })}
             <div class="settings-group-heading">
               <div class="settings-group-title">${escapeHtml(t("debrid_experimental_notice", {}, "Experimental Direct Debrid integration"))}</div>
             </div>
@@ -138,29 +132,30 @@ export function renderDebridIntegrationMarkup(model, state) {
               <div class="settings-group-title">${escapeHtml(t("debrid_section_formatting", {}, "Formatting"))}</div>
             </div>
             ${this.renderActionRow({
-              focusKey: "integration:debrid:nameTemplate",
-              title: t("settings.integration.debrid.template.name.title", {}, "Stream name pattern"),
-              subtitle: t("settings.integration.debrid.template.name.subtitle", {}, "Pattern used to generate Direct Debrid source names."),
-              value: t("common.edit", {}, "Edit"),
-              disabled: !model.debrid.enabled
-            })}
-            ${this.renderActionRow({
-              focusKey: "integration:debrid:descriptionTemplate",
-              title: t("settings.integration.debrid.template.description.title", {}, "Stream description pattern"),
+              focusKey: "integration:debrid:formatter",
+              title: t("debrid_formatter_title", {}, "Web editor"),
               subtitle: t(
-                "settings.integration.debrid.template.description.subtitle",
+                "debrid_formatter_subtitle",
                 {},
-                "Pattern used to generate Direct Debrid source details."
+                "Configure source display, filters, and sorting from another device."
               ),
-              value: t("common.edit", {}, "Edit"),
-              disabled: !model.debrid.enabled
+              value: t("debrid_formatter_configure", {}, "Open web editor")
+            })}
+            ${this.renderToggleRow({
+              focusKey: "integration:debrid:formatServerResults",
+              title: t("debrid_format_server_results", {}, "Use for media servers"),
+              subtitle: t(
+                "debrid_format_server_results_description",
+                {},
+                "Show media server results with these templates instead of their usual details."
+              ),
+              checked: model.debrid.formatServerResults === true
             })}
             ${this.renderActionRow({
               focusKey: "integration:debrid:resetTemplates",
-              title: t("settings.integration.debrid.template.reset.title", {}, "Reset formatting"),
-              subtitle: t("settings.integration.debrid.template.reset.subtitle", {}, "Restore default source formatting."),
-              value: t("settings.integration.debrid.template.reset.value", {}, "Reset"),
-              disabled: !model.debrid.enabled
+              title: t("debrid_formatter_reset_title", {}, "Reset formatting"),
+              subtitle: t("debrid_formatter_reset_subtitle", {}, "Restore default source formatting."),
+              value: t("layout_reset_default", {}, "Reset to Default")
             })}
             ${
               canResolvePlayableLinks

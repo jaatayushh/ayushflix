@@ -105,6 +105,68 @@
   line-height: 1.2;
 }
 
+.settings-dialog.settings-phone-qr-dialog {
+  width: 680px;
+  max-width: calc(100vw - 96px);
+  max-height: calc(100vh - 64px);
+  padding: 36px 44px;
+  text-align: center;
+  align-items: center;
+  overflow-y: auto;
+}
+
+.settings-phone-qr-dialog .settings-dialog-title {
+  text-align: center;
+}
+
+.settings-phone-qr {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+}
+
+.settings-phone-qr-instruction {
+  margin: 0;
+  color: #bcbcbc;
+  font-size: 24px;
+  line-height: 1.35;
+  text-align: center;
+  max-width: 100%;
+}
+
+.settings-phone-qr-image {
+  display: block;
+  width: 220px;
+  height: 220px;
+  object-fit: contain;
+  border-radius: 12px;
+}
+
+.settings-phone-qr-url {
+  margin: 0;
+  max-width: 100%;
+  color: var(--text-tertiary, rgba(255, 255, 255, 0.46));
+  font-size: 16px;
+  line-height: 1.35;
+  text-align: center;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.settings-phone-qr-dialog .settings-dialog-list {
+  flex-direction: row;
+  justify-content: center;
+  overflow: visible;
+}
+
+.settings-phone-qr-dialog .settings-dialog-option {
+  min-width: 180px;
+  justify-content: center;
+  text-align: center;
+}
+
 .settings-debrid-auth-dialog {
   width: 620px;
   max-width: calc(100vw - 96px);
@@ -604,4 +666,84 @@ body:not(.performance-constrained) .settings-dialog-list {
 .settings-single-choice-option .settings-dialog-option-swatch {
   margin-right: 16px;
   margin-left: 0;
+}
+
+/* Android TV App Icon & Banner picker: three columns of banner/icon cards. */
+.settings-app-icon-dialog {
+  width: 82vw;
+  max-width: 1120px;
+}
+
+.settings-app-icon-dialog-list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+  max-height: min(640px, calc(100vh - 260px));
+  overflow-y: auto;
+  padding: 8px 12px;
+  margin: 0 -12px;
+}
+
+.settings-app-icon-option {
+  min-height: 0;
+  padding: 12px;
+  border-radius: 18px;
+  display: flex;
+  align-items: stretch;
+  justify-content: flex-start;
+  text-align: left;
+}
+
+.settings-app-icon-option.focused {
+  transform: scale(1.04);
+}
+
+.settings-app-icon-option-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
+}
+
+.settings-app-icon-banner {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: contain;
+  border-radius: 10px;
+  background: #111111;
+}
+
+.settings-app-icon-option-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.settings-app-icon-image {
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  border-radius: 9px;
+  object-fit: contain;
+}
+
+.settings-app-icon-option .settings-dialog-option-label {
+  flex: 1;
+  min-width: 0;
+  font-size: 22px;
+  line-height: 28px;
+}
+
+.settings-app-icon-check {
+  color: var(--secondary-color);
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.settings-app-icon-option.focused .settings-app-icon-check {
+  color: #111111;
 }

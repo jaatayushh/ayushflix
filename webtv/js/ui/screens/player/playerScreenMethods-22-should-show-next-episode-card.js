@@ -1,6 +1,7 @@
 /* eslint-disable no-unused-vars */
 import * as internals from "./playerScreenContext.js";
 import { scraperIdFromPluginBingeGroup } from "../../../core/streams/pluginBingeGroup.js";
+import { postCreditsSkipStartSeconds } from "./playerNextEpisodeRules.js";
 
 export function createPlayerScreenMethods22() {
   const {
@@ -77,7 +78,7 @@ export function createPlayerScreenMethods22() {
       ) {
         return false;
       }
-      const settings = PlayerSettingsStore.get();
+      const settings = PlayerSettingsStore.getSnapshot();
       return shouldShowNextEpisodeCardRule({
         positionSeconds: position,
         durationSeconds: duration,
@@ -107,11 +108,13 @@ export function createPlayerScreenMethods22() {
       if (!this.isNaturalPlaybackCompletionEligible(durationSeconds)) {
         return false;
       }
-      const settings = PlayerSettingsStore.get();
+      const settings = PlayerSettingsStore.getSnapshot();
       const leadSeconds = Math.min(30, Math.max(10, Number(settings.streamAutoPlayTimeoutSeconds) || 0));
+      const postCreditsSkipStart = postCreditsSkipStartSeconds(settings.skipIntroEnabled ? this.skipIntervals : [], durationSeconds);
       return (
         this.getNextEpisodeCardThresholdReached(currentSeconds + leadSeconds, durationSeconds) ||
-        durationSeconds - currentSeconds <= leadSeconds
+        durationSeconds - currentSeconds <= leadSeconds ||
+        (postCreditsSkipStart != null && currentSeconds + leadSeconds >= postCreditsSkipStart)
       );
     },
     getStreamCacheKey(videoId, itemType, season = null, episode = null, preferredPluginOnly = false) {
@@ -159,7 +162,8 @@ export function createPlayerScreenMethods22() {
       if (!nextEpisode?.videoId || !isSeriesItemType(itemType) || nextEpisode.hasAired === false) {
         return;
       }
-      if (!force && !this.shouldPrefetchNextEpisodeStreams()) {
+      // Android searches ahead only with "Preload Next Episode Sources" on.
+      if (!force && (PlayerSettingsStore.getSnapshot().preloadNextEpisodeSources !== true || !this.shouldPrefetchNextEpisodeStreams())) {
         return;
       }
       const priorityBingeGroup = this.getCurrentStreamBingeGroup();
@@ -289,8 +293,9 @@ export function createPlayerScreenMethods22() {
       return this.nextEpisodeLaunching && Number(token) === Number(this.nextEpisodeLaunchToken) && Router.getCurrent() === "player";
     },
     async runNextEpisodeCountdown(token, selectedStream) {
+      const sourceName = String(selectedStream?.name || selectedStream?.addonName || "").trim();
       this.nextEpisodeCardSearching = false;
-      this.nextEpisodeCardSourceName = "";
+      this.nextEpisodeCardSourceName = sourceName;
       for (let remaining = 3; remaining >= 1; remaining -= 1) {
         if (!this.isNextEpisodeLaunchActive(token)) {
           return false;

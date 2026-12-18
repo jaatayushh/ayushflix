@@ -564,7 +564,6 @@ fun ContinueWatchingCard(
     LaunchedEffect(imageModel) { usesFallbackImage = false }
 
     val effectiveImageModel = if (usesFallbackImage) fallbackImageModel else imageModel
-    val titleText = remember(progress, nextUp) { progress?.name ?: nextUp?.name.orEmpty() }
     val context = LocalContext.current
     val strAirsDateForEpisode = computeAirDateBadgeText(context, nextUp?.released, nextUp?.airDateLabel)
     val episodeTitle = remember(progress, nextUp, context, strAirsDateForEpisode) {
@@ -572,6 +571,29 @@ fun ContinueWatchingCard(
             progress != null -> progress.episodeTitle?.localizeEpisodeTitle(context)
             nextUp != null && !nextUp.hasAired -> nextUp.episodeTitle?.localizeEpisodeTitle(context) ?: strAirsDateForEpisode
             else -> nextUp?.episodeTitle?.localizeEpisodeTitle(context)
+        }
+    }
+    val typeFallbackTitle = stringResource(
+        if ((progress?.season ?: nextUp?.season) != null ||
+            (progress?.contentType ?: nextUp?.contentType).let {
+                it.equals("series", ignoreCase = true) || it.equals("tv", ignoreCase = true)
+            }
+        ) {
+            R.string.type_series
+        } else {
+            R.string.type_movie
+        }
+    )
+    val titleText = remember(progress, nextUp, episodeTitle, typeFallbackTitle) {
+        val rawName = progress?.name ?: nextUp?.name
+        val cid = progress?.contentId ?: nextUp?.contentId
+        val vid = progress?.videoId ?: nextUp?.videoId
+        if (!com.nuvio.tv.data.repository.looksLikeRawContinueWatchingTitle(rawName, cid, vid)) {
+            rawName!!.trim()
+        } else {
+            episodeTitle?.takeIf {
+                !com.nuvio.tv.data.repository.looksLikeRawContinueWatchingTitle(it, cid, vid)
+            } ?: typeFallbackTitle
         }
     }
     val density = LocalDensity.current
@@ -1149,9 +1171,30 @@ fun ContinueWatchingOptionsDialog(
     onMarkWatched: () -> Unit = {}
 ) {
     val isPlayEnabled = LocalPlaybackAvailability.current.canStream(item)
+    val fallbackTypeTitle = stringResource(
+        when (item) {
+            is ContinueWatchingItem.InProgress -> if (item.progress.season != null ||
+                item.progress.contentType.equals("series", ignoreCase = true) ||
+                item.progress.contentType.equals("tv", ignoreCase = true)
+            ) R.string.type_series else R.string.type_movie
+            is ContinueWatchingItem.NextUp -> R.string.type_series
+        }
+    )
     val title = when (item) {
-        is ContinueWatchingItem.InProgress -> item.progress.name
-        is ContinueWatchingItem.NextUp -> item.info.name
+        is ContinueWatchingItem.InProgress -> item.progress.name.takeIf {
+            !com.nuvio.tv.data.repository.looksLikeRawContinueWatchingTitle(
+                it,
+                item.progress.contentId,
+                item.progress.videoId
+            )
+        } ?: fallbackTypeTitle
+        is ContinueWatchingItem.NextUp -> item.info.name.takeIf {
+            !com.nuvio.tv.data.repository.looksLikeRawContinueWatchingTitle(
+                it,
+                item.info.contentId,
+                item.info.videoId
+            )
+        } ?: fallbackTypeTitle
     }
 
     val detailsFocusRequester = remember { FocusRequester() }

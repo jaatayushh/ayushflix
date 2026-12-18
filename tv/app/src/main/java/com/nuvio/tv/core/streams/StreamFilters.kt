@@ -125,6 +125,8 @@ object StreamFilters {
 
     private val NEGATIVE_SUB_PATTERN = Regex("\\bno\\s+(?:included\\s+)?subtitles?\\b|🙊", RegexOption.IGNORE_CASE)
     private val POSITIVE_SUB_PATTERN = Regex("\\b(?:included\\s+subtitles?|esubs?|softsubs?|multi[\\s._-]*subs?)\\b", RegexOption.IGNORE_CASE)
+    private val MKV_CONTAINER_REGEX = Regex("\\.mkv(?:$|[/?#&])|\\bmkv\\b|matroska", RegexOption.IGNORE_CASE)
+    private val MP4_CONTAINER_REGEX = Regex("\\.mp4(?:$|[/?#&])|\\bmp4\\b|video/mp4|mpeg4", RegexOption.IGNORE_CASE)
 
     private fun qualityStickerColors(quality: String): Pair<String, String> = when (quality) {
         "4K" -> "#6D28D9" to "#A78BFA"
@@ -177,6 +179,43 @@ object StreamFilters {
                     borderColor = spec.borderColor
                 )
             }
+        }
+
+        val containerSourceText = listOfNotNull(
+            stream.url,
+            stream.externalUrl,
+            stream.behaviorHints?.filename,
+            stream.behaviorHints?.bingeGroup,
+            stream.name,
+            stream.title,
+            stream.description
+        ).joinToString(" ")
+        if (isDashStream(stream)) {
+            badges += StreamBadge(
+                name = "DASH",
+                tagColor = "#7C2D12",
+                tagStyle = StreamBadge.STYLE_LABEL,
+                textColor = "#FFEDD5",
+                borderColor = "#F97316"
+            )
+        }
+        if (MKV_CONTAINER_REGEX.containsMatchIn(containerSourceText)) {
+            badges += StreamBadge(
+                name = "MKV",
+                tagColor = "#4C1D95",
+                tagStyle = StreamBadge.STYLE_LABEL,
+                textColor = "#EDE9FE",
+                borderColor = "#A78BFA"
+            )
+        }
+        if (MP4_CONTAINER_REGEX.containsMatchIn(containerSourceText)) {
+            badges += StreamBadge(
+                name = "MP4",
+                tagColor = "#0C4A6E",
+                tagStyle = StreamBadge.STYLE_LABEL,
+                textColor = "#E0F2FE",
+                borderColor = "#38BDF8"
+            )
         }
 
         val rawMeta = listOfNotNull(stream.title, stream.description, stream.name).joinToString("\n")

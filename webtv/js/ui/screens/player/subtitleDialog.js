@@ -15,6 +15,7 @@ export const SubtitleDialog = {
         (subtitle) => `
       <div style="padding:4px 0;">
         <strong>${subtitle.active ? ">" : ""} ${subtitle.label || subtitle.lang || "unknown"}</strong>
+        <span style="opacity:0.75;"> - ${subtitle.source || subtitle.addonName || "addon"}</span>
       </div>
     `
       )

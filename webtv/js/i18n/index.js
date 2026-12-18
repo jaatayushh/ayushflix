@@ -273,6 +273,10 @@ const KEY_ALIASES = {
   "settings.layout.showTrailerButton.title": "layout_trailer_button",
   "settings.layout.showUnairedNextUp.subtitle": "layout_show_unaired_next_up_sub",
   "settings.layout.showUnairedNextUp.title": "layout_show_unaired_next_up",
+  "settings.layout.showPremieresInCw.subtitle": "layout_show_premieres_in_cw_sub",
+  "settings.layout.showPremieresInCw.title": "layout_show_premieres_in_cw",
+  "settings.layout.showLibraryBadge.subtitle": "layout_show_library_badge_sub",
+  "settings.layout.showLibraryBadge.title": "layout_show_library_badge",
   "settings.layout.trailerMuted.subtitle": "layout_trailer_muted_sub_preview",
   "settings.layout.trailerMuted.title": "layout_trailer_muted",
   "settings.layout.trailerMutedExpandedCard.subtitle": "layout_trailer_muted_sub_expanded",
@@ -323,6 +327,8 @@ const KEY_ALIASES = {
   "settings.playback.groups.audioCompatibility.title": "audio_compatibility_advanced",
   "settings.playback.groups.general.subtitle": "playback_section_general_desc",
   "settings.playback.groups.general.title": "playback_section_general",
+  "settings.playback.groups.interface.subtitle": "playback_section_interface_desc",
+  "settings.playback.groups.interface.title": "playback_section_interface",
   "settings.playback.groups.stream.subtitle": "playback_section_player_desc",
   "settings.playback.groups.stream.title": "playback_section_player",
   "settings.playback.groups.subtitles.subtitle": "playback_section_subtitles_desc",
@@ -351,7 +357,7 @@ const KEY_ALIASES = {
   "settings.sections.appearance.subtitle": "appearance_subtitle",
   "settings.sections.contentDiscovery.label": "settings_content_discovery",
   "settings.sections.contentDiscovery.subtitle": "settings_content_discovery_subtitle",
-  "settings.contentDiscovery.addonsSubtitle": "settings_content_discovery_addons_subtitle",
+  "settings.contentDiscovery.addonsSubtitle": "settings_content_discovery_addons_list_subtitle",
   "settings.contentDiscovery.pluginsSubtitle": "settings_content_discovery_plugins_subtitle",
   "settings.sections.integration.label": "settings_integrations_section",
   "settings.sections.integration.subtitle": "settings_integrations_section_subtitle",
@@ -738,6 +744,15 @@ export const I18n = {
 
     warnMissingKey(locale, key);
     return interpolate(options?.fallback ?? key, params);
+  },
+
+  /** The localized text without interpolating its placeholders, or the fallback. */
+  tTemplate(key, fallback = key) {
+    if (typeof activeMessages[key] === "string") return activeMessages[key];
+    const aliasedKey = KEY_ALIASES[key];
+    if (aliasedKey && typeof activeMessages[aliasedKey] === "string")
+      return activeMessages[aliasedKey];
+    return fallback;
   },
 
   getQuantityString(key, count, params = [count]) {

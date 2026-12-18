@@ -10,5 +10,12 @@ export function formatPlaybackSourceName(value = "") {
 }
 
 export function resolvePlaybackSourceName(stream = {}) {
-  return "";
+  if (stream?.isSynthetic) {
+    return "";
+  }
+
+  return (
+    formatPlaybackSourceName(stream?.name) ||
+    formatPlaybackSourceName(stream?.addonName).replace(/^Addon$/i, "")
+  );
 }

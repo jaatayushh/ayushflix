@@ -45,6 +45,13 @@ internal fun subtitleLoadingStatusMessage(): String {
 
 @Composable
 internal fun subtitleLoadingStatusMessage(progress: SubtitleLoadingProgress?): String = when {
-    progress == null || progress.completed == 0 -> stringResource(Res.string.player_loading_subtitles)
+    progress == null -> stringResource(Res.string.player_loading_subtitles)
+    progress.completed == 0 -> stringResource(Res.string.player_loading_subtitles_from, progress.total)
+    !progress.addonName.isNullOrBlank() -> stringResource(
+        Res.string.player_loading_subtitles_addon,
+        progress.addonName,
+        progress.completed,
+        progress.total,
+    )
     else -> stringResource(Res.string.player_loading_subtitles_progress, progress.completed, progress.total)
 }

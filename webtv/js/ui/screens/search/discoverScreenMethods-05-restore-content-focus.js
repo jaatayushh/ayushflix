@@ -138,8 +138,14 @@ export function createDiscoverScreenMethods05() {
       });
     },
     renderPickerRowMarkup() {
+      const selectedCatalog = this.getSelectedCatalog();
       return [
         this.renderFilterPicker("type", t("discover_filter_type", {}, "Type"), formatAddonTypeLabel(this.selectedType)),
+        this.renderFilterPicker(
+          "catalog",
+          t("discover_filter_catalog", {}, "Catalog"),
+          selectedCatalog?.catalogName || t("discover_select_catalog", {}, "Select")
+        ),
         this.renderFilterPicker("genre", t("discover_filter_genre", {}, "Genre"), formatGenreLabel(this.selectedGenre || "Default"))
       ].join("");
     },

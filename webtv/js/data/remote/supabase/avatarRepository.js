@@ -1,8 +1,8 @@
-import { AYUSHFLIX_AVATARS } from "./ayushflixAvatars.js";
 import { MemberCatalogStorage } from "../../local/memberCatalogStorage.js";
 import { ServerConfigurationStore } from "../../local/serverConfigurationStore.js";
 import { SupabaseApi } from "./supabaseApi.js";
 import { createStorageAssetUrl, revokeStorageAssetUrl } from "./storageAsset.js";
+import { AYUSHFLIX_AVATARS } from "./ayushflixAvatars.js";
 
 const AVATAR_BUCKET = "avatars";
 const MEMBER_AVATAR_BUCKET = "membership-profile-avatars";
@@ -98,7 +98,6 @@ function saveStoredCatalog(patch) {
 }
 
 function hydrateStandardCatalog() {
-    return AYUSHFLIX_AVATARS.map((entry) => ({ ...entry }));
   if (standardCatalogHydrated) {
     return;
   }
@@ -210,37 +209,17 @@ async function hydrateStoredMemberCatalog() {
 }
 
 async function fetchStandardAvatarCatalog(generation = catalogGeneration) {
-    return AYUSHFLIX_AVATARS.map((entry) => ({ ...entry }));
-  const response = await SupabaseApi.rpc("get_avatar_catalog", {}, false);
   if (generation !== catalogGeneration) {
     return [];
   }
-  const rows = Array.isArray(response) ? response : [];
-  cachedStandardCatalog = rows
-    .map((row) => mapAvatar(row))
-    .filter((avatar) => avatar.id && avatar.imageUrl);
+  cachedStandardCatalog = AYUSHFLIX_AVATARS.map((entry) => ({ ...entry }));
   lastStandardRefreshAtMs = Date.now();
-  saveStoredCatalog({ standardItems: rows, standardLoaded: true });
   return cachedStandardCatalog;
 }
 
 async function loadStandardCatalog() {
-    return AYUSHFLIX_AVATARS.map((entry) => ({ ...entry }));
-  hydrateStandardCatalog();
-  if (Array.isArray(cachedStandardCatalog)) {
-    return cachedStandardCatalog;
-  }
-  if (standardCatalogPromise) {
-    return standardCatalogPromise;
-  }
-  let requestPromise;
-  requestPromise = fetchStandardAvatarCatalog().finally(() => {
-    if (standardCatalogPromise === requestPromise) {
-      standardCatalogPromise = null;
-    }
-  });
-  standardCatalogPromise = requestPromise;
-  return requestPromise;
+  cachedStandardCatalog = AYUSHFLIX_AVATARS.map((entry) => ({ ...entry }));
+  return cachedStandardCatalog;
 }
 
 function refreshStandardCatalogInBackground() {
@@ -365,9 +344,8 @@ function refreshMemberCatalogInBackground() {
 
 export const AvatarRepository = {
   getCachedAvatarCatalog(hasMemberAccess = false) {
-    return AYUSHFLIX_AVATARS.map((entry) => ({ ...entry }));
-    hydrateStandardCatalog();
-    const standardCatalog = Array.isArray(cachedStandardCatalog) ? cachedStandardCatalog : [];
+    const standardCatalog = AYUSHFLIX_AVATARS.map((entry) => ({ ...entry }));
+    cachedStandardCatalog = standardCatalog;
     if (!hasMemberAccess) {
       return standardCatalog;
     }

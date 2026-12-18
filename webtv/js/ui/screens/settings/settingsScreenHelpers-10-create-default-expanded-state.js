@@ -139,17 +139,22 @@ export function createDefaultExpandedState(sectionId) {
     return {
       homeLayout: false,
       homeContent: false,
+      sidebar: false,
       continueWatching: false,
       detailPage: false,
       focusedPoster: false,
-      cardAppearance: false,
+      posterCard: false,
+      cardDepth: false,
+      streams: false,
       customPosters: false
     };
   }
 
   if (sectionId === "playback") {
     return {
-      general: false,
+      upNext: false,
+      skip: false,
+      interface: false,
       stream: false,
       audio: false,
       subtitles: false,

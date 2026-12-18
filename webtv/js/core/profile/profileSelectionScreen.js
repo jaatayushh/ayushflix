@@ -103,7 +103,7 @@ const PROFILE_PIN_TEXT = {
   supportVerifyRemove: "Enter the current 4-digit PIN to remove this lock.",
   supportVerifyDelete: "Enter the current 4-digit PIN before deleting this profile.",
   mismatch: "PINs did not match. Enter a new PIN again.",
-  forgot: "Forgot PIN? Reset it from your Nuvio account page.",
+  forgot: "Forgot PIN? Reset it from your Ayushflix account page.",
   back: "Press back to cancel",
   verifying: "Verifying…",
   saving: "Saving…",

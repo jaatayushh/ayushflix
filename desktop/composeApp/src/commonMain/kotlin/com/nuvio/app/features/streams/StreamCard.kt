@@ -80,6 +80,7 @@ internal fun StreamCard(
     isCurrent: Boolean = false,
     currentLabel: String? = null,
     outlined: Boolean = false,
+    isRecommended: Boolean = false,
 ) {
     val partyLabel = if (isCurrent) null else LocalStreamHighlight.current(stream)
     val cardShape = RoundedCornerShape(12.dp)
@@ -105,21 +106,25 @@ internal fun StreamCard(
             )
             .clip(cardShape)
             .background(
-                if (isCurrent) {
-                    MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
-                } else {
-                    Color.White.copy(alpha = 0.05f)
+                when {
+                    isRecommended -> Color(0xFF22C55E).copy(alpha = 0.10f)
+                    isCurrent -> MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
+                    else -> Color.White.copy(alpha = 0.05f)
                 },
             )
             .then(
-                if (isCurrent || outlined) {
-                    Modifier.border(
+                when {
+                    isRecommended -> Modifier.border(
+                        width = 1.75.dp,
+                        color = Color(0xFF22C55E),
+                        shape = cardShape,
+                    )
+                    isCurrent || outlined -> Modifier.border(
                         width = 1.dp,
                         color = MaterialTheme.colorScheme.primary.copy(alpha = 0.52f),
                         shape = cardShape,
                     )
-                } else {
-                    Modifier
+                    else -> Modifier
                 },
             )
             .nuvioFocusBorder(cardShape)
@@ -159,49 +164,77 @@ internal fun StreamCard(
                 Spacer(modifier = Modifier.height(6.dp))
             }
 
-            val qualityLabel = stream.displayQualityOnly()
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
+            StreamNameWithInstantService(
+                stream = stream,
+                appendInstantServiceToDefaultName = appendInstantServiceToDefaultName,
             ) {
-                Text(
-                    text = qualityLabel,
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 15.sp,
-                    ),
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
-                )
+                if (isRecommended) {
+                    Spacer(modifier = Modifier.width(8.dp))
+                    RecommendedStreamBadge()
+                }
                 if (isCurrent && !currentLabel.isNullOrBlank()) {
                     Spacer(modifier = Modifier.width(8.dp))
                     CurrentStreamBadge(label = currentLabel)
                 }
+                if (partyLabel != null) {
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = partyLabel,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
 
-            val languageLabel = stream.displayLanguageOnly().orEmpty()
-            if (languageLabel.isNotBlank()) {
-                Spacer(modifier = Modifier.height(3.dp))
+            val subtitle = stream.streamSubtitle
+            if (!subtitle.isNullOrBlank()) {
+                Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = languageLabel,
+                    text = subtitle,
                     style = MaterialTheme.typography.bodySmall.copy(
                         fontSize = 12.sp,
                         lineHeight = 18.sp,
                     ),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                 )
             }
 
             if (hasBadges && badgePlacement == StreamBadgePlacement.BOTTOM) {
-                Spacer(modifier = Modifier.height(6.dp))
+                Spacer(modifier = Modifier.height(5.dp))
                 StreamCardBadgeRow(
                     badgeImages = badgeImages,
                     labelBadges = labelBadges,
                     stream = stream,
                     showFileSizeBadges = showFileSizeBadges,
+                )
+            }
+        }
+
+        if (showAddonLogo) {
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                if (!stream.addonLogo.isNullOrBlank()) {
+                    AsyncImage(
+                        model = stream.addonLogo,
+                        contentDescription = stream.addonName,
+                        modifier = Modifier
+                            .size(28.dp)
+                            .clip(RoundedCornerShape(6.dp)),
+                        contentScale = ContentScale.Fit,
+                    )
+                }
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = stream.addonName,
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
@@ -307,6 +340,25 @@ private fun StreamNameWithInstantService(
             )
         }
         trailingContent()
+    }
+}
+
+@Composable
+private fun RecommendedStreamBadge() {
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(999.dp))
+            .background(Color(0xFF16A34A))
+            .padding(horizontal = 8.dp, vertical = 3.dp),
+    ) {
+        Text(
+            text = "Recommended",
+            color = Color.White,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 

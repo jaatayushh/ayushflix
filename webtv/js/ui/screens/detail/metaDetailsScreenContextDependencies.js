@@ -18,7 +18,11 @@ import { libraryRepository, LibrarySourceMode } from "../../../data/repository/l
 
 import { detailWatchedEnrichmentService } from "../../../data/repository/detailWatchedEnrichmentService.js";
 
-import { watchedSeriesReconciliationService } from "../../../data/repository/watchedSeriesReconciliationService.js";
+import {
+  getReleasedMainEpisodes,
+  isSeriesType,
+  watchedSeriesReconciliationService
+} from "../../../data/repository/watchedSeriesReconciliationService.js";
 
 import { TmdbService } from "../../../core/tmdb/tmdbService.js";
 
@@ -170,7 +174,7 @@ import { buildResumeContentIds } from "./metaDetailsScreenHelpers-02-has-in-prog
 
 import { formatResumeRemaining } from "./metaDetailsScreenHelpers-02-has-in-progress-simkl-movie-progress.js";
 
-import { isSeriesDetailMeta } from "./metaDetailsScreenHelpers-02-has-in-progress-simkl-movie-progress.js";
+import { isSeriesDetailMeta, isSeriesLikeType } from "./metaDetailsScreenHelpers-02-has-in-progress-simkl-movie-progress.js";
 
 import { resolveWatchedProjectionType } from "./metaDetailsScreenHelpers-02-has-in-progress-simkl-movie-progress.js";
 
@@ -320,6 +324,8 @@ export {
   libraryRepository,
   LibrarySourceMode,
   detailWatchedEnrichmentService,
+  getReleasedMainEpisodes,
+  isSeriesType,
   watchedSeriesReconciliationService,
   TmdbService,
   TmdbMetadataService,
@@ -409,6 +415,7 @@ export {
   buildResumeContentIds,
   formatResumeRemaining,
   isSeriesDetailMeta,
+  isSeriesLikeType,
   resolveWatchedProjectionType,
   buildDetailContentReference,
   isDetailTitleWatched,

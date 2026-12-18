@@ -23,6 +23,7 @@ import com.nuvio.tv.core.tracking.TrackingScrobbleCoordinator
 import com.nuvio.tv.core.tracking.buildTrackingMediaReference
 import com.nuvio.tv.core.util.parseRuntimeMinutes
 import com.nuvio.tv.core.streams.StreamBadgePresentation
+import com.nuvio.tv.core.streams.StreamRecommendationEngine
 import com.nuvio.tv.core.streams.YouTubeStreamResolver
 import com.nuvio.tv.data.local.PlayerPreference
 import com.nuvio.tv.data.local.PlayerSettings
@@ -118,6 +119,7 @@ class StreamScreenViewModel @Inject constructor(
     /** The add-ons the auto source selection picked from, so its fallback picks by the same rules. */
     private var autoPlayInstalledAddonNames: Set<String> = emptySet()
     private var isTorrentStreamStarted = false
+    private var recommendationJob: Job? = null
     private var streamLoadJob: Job? = null
     private var streamLoadScope: kotlinx.coroutines.CoroutineScope? = null
     private var streamLoadCompleted = false
@@ -270,11 +272,11 @@ class StreamScreenViewModel @Inject constructor(
                         }
                         val updatedAllStreams = updatedAddonStreams.flatMap { it.streams }
                         val currentFilter = state.selectedAddonFilter
-                        val fullFiltered = groupStreamsByProvider(if (currentFilter == null) {
+                        val fullFiltered = reorderWithRecommended(if (currentFilter == null) {
                             updatedAllStreams
                         } else {
                             updatedAllStreams.filter { it.addonName == currentFilter }
-                        })
+                        }, state.recommendedStreamKey)
                         streamFilterFullList = fullFiltered
                         val pageEnd = state.filteredStreams.size
                             .coerceAtLeast(STREAM_FILTER_PAGE_SIZE.coerceAtMost(fullFiltered.size))
@@ -404,6 +406,8 @@ class StreamScreenViewModel @Inject constructor(
     fun cancelStreamsLoad() {
         if (!usenetSelectionStarted) com.nuvio.tv.core.usenet.UsenetSidecar.peek()?.cancelPrefetch(usenetPrefetchOwner)
         streamLoadScope?.cancel()
+        streamLoadJob?.cancel()
+        recommendationJob?.cancel()
         streamLoadScope = null
         streamLoadJob = null
         streamBadgePresentationJob?.cancel()
@@ -423,6 +427,8 @@ class StreamScreenViewModel @Inject constructor(
         if (forceRefresh) com.nuvio.tv.core.usenet.UsenetSidecar.peek()?.cancelPrefetch(usenetPrefetchOwner)
         streamRepository.setLocalPluginSearchPaused(false)
         streamLoadScope?.cancel()
+        streamLoadJob?.cancel()
+        recommendationJob?.cancel()
         streamLoadScope = null
         streamLoadJob = null
         streamBadgePresentationJob?.cancel()
@@ -571,6 +577,7 @@ class StreamScreenViewModel @Inject constructor(
                 it.copy(
                     isLoading = forceRefresh || it.allStreams.isEmpty(),
                     error = null,
+                    recommendedStreamKey = if (forceRefresh) null else it.recommendedStreamKey,
                     showDirectAutoPlayOverlay = if (directFlowActive) true else it.showDirectAutoPlayOverlay
                 )
             }
@@ -720,11 +727,11 @@ class StreamScreenViewModel @Inject constructor(
                 }
 
                 val currentFilter = _uiState.value.selectedAddonFilter
-                val fullFiltered = groupStreamsByProvider(if (currentFilter == null) {
+                val fullFiltered = reorderWithRecommended(if (currentFilter == null) {
                     allStreams
                 } else {
                     allStreams.filter { it.addonName == currentFilter }
-                })
+                }, _uiState.value.recommendedStreamKey)
                 streamFilterFullList = fullFiltered
                 val currentPageSize = _uiState.value.filteredStreams.size
                 val isFirstLoad = currentPageSize == 0
@@ -773,6 +780,7 @@ class StreamScreenViewModel @Inject constructor(
                     )
                     applySuccess(listOf(embeddedAddonStreams), isAllLoaded = true)
                     updateSourceChipsForEmbedded(embeddedAddonStreams.addonName)
+                    scheduleRecommendationEvaluation()
                     if (directAutoPlayFlowEnabledForSession && !resolvedAutoPlayTarget) {
                         directAutoPlayFlowEnabledForSession = false
                         updateUiStateIfChanged {
@@ -834,11 +842,11 @@ class StreamScreenViewModel @Inject constructor(
                                     addonStreams.streams
                                 }
                                 val currentFilter = state.selectedAddonFilter
-                                val fullFiltered = groupStreamsByProvider(if (currentFilter == null) {
+                                val fullFiltered = reorderWithRecommended(if (currentFilter == null) {
                                     updatedAllStreams
                                 } else {
                                     updatedAllStreams.filter { it.addonName == currentFilter }
-                                })
+                                }, state.recommendedStreamKey)
                                 streamFilterFullList = fullFiltered
                                 val pageEnd = state.filteredStreams.size
                                     .coerceAtLeast(STREAM_FILTER_PAGE_SIZE.coerceAtMost(fullFiltered.size))
@@ -969,6 +977,7 @@ class StreamScreenViewModel @Inject constructor(
                     lastSuccessData?.let { applySuccess(it, isAllLoaded = true) }
                 }
                 markRemainingSourceChipsAsError()
+                scheduleRecommendationEvaluation()
                 if (directAutoPlayFlowEnabledForSession && !resolvedAutoPlayTarget) {
                     directAutoPlayFlowEnabledForSession = false
                     // All addons finished with no instant stream to auto-play: drop the loader and
@@ -1080,6 +1089,7 @@ class StreamScreenViewModel @Inject constructor(
                         externalPlaybackTracker.releaseAutoNextOverlay(forceRelease = true)
                         streamLoadInner.cancel()
                         markRemainingSourceChipsAsError()
+                scheduleRecommendationEvaluation()
                     }
                 }
             }
@@ -1355,11 +1365,11 @@ class StreamScreenViewModel @Inject constructor(
             if (state.selectedAddonFilter == addonName) {
                 return@updateUiStateIfChanged state
             }
-            val fullFiltered = groupStreamsByProvider(if (addonName == null) {
+            val fullFiltered = reorderWithRecommended(if (addonName == null) {
                 state.allStreams
             } else {
                 state.allStreams.filter { it.addonName == addonName }
-            })
+            }, state.recommendedStreamKey)
             streamFilterFullList = fullFiltered
             val paginatedStreams = if (fullFiltered.size > STREAM_FILTER_PAGE_SIZE) {
                 fullFiltered.subList(0, STREAM_FILTER_PAGE_SIZE)
@@ -1380,6 +1390,47 @@ class StreamScreenViewModel @Inject constructor(
         val nextEnd = (current.size + STREAM_FILTER_PAGE_SIZE).coerceAtMost(full.size)
         updateUiStateIfChanged {
             it.copy(filteredStreams = full.subList(0, nextEnd))
+        }
+    }
+
+    private fun reorderWithRecommended(
+        streams: List<Stream>,
+        recommendedKey: String?
+    ): List<Stream> {
+        val grouped = groupStreamsByProvider(streams)
+        return StreamRecommendationEngine.promoteRecommendedStream(grouped, recommendedKey)
+    }
+
+    private fun scheduleRecommendationEvaluation() {
+        recommendationJob?.cancel()
+        recommendationJob = viewModelScope.launch {
+            val allStreams = _uiState.value.allStreams
+            if (allStreams.isEmpty()) return@launch
+            val bestKey = runCatching {
+                StreamRecommendationEngine.selectRecommendedStreamKey(context, allStreams)
+            }.getOrNull() ?: return@launch
+            updateUiStateIfChanged { state ->
+                if (state.allStreams.isEmpty()) {
+                    state
+                } else {
+                    val currentFilter = state.selectedAddonFilter
+                    val filteredSource = if (currentFilter == null) {
+                        state.allStreams
+                    } else {
+                        state.allStreams.filter { it.addonName == currentFilter }
+                    }
+                    val fullFiltered = reorderWithRecommended(filteredSource, bestKey)
+                    streamFilterFullList = fullFiltered
+                    val pageEnd = state.filteredStreams.size
+                        .coerceAtLeast(STREAM_FILTER_PAGE_SIZE.coerceAtMost(fullFiltered.size))
+                        .coerceAtMost(fullFiltered.size)
+                    state.copy(
+                        recommendedStreamKey = bestKey,
+                        filteredStreams = if (pageEnd >= fullFiltered.size) fullFiltered
+                            else fullFiltered.subList(0, pageEnd)
+                    )
+                }
+            }
         }
     }
 
@@ -2021,6 +2072,8 @@ class StreamScreenViewModel @Inject constructor(
         }
         externalOverlayHideJob?.cancel()
         streamLoadScope?.cancel()
+        streamLoadJob?.cancel()
+        recommendationJob?.cancel()
         streamLoadScope = null
         streamLoadJob = null
         sourceChipErrorDismissJob?.cancel()

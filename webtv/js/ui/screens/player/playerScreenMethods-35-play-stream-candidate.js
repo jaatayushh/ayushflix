@@ -6,6 +6,7 @@ import { findSourceRefreshCandidate, hasLikelyExpiringPlaybackCredentials } from
 import { isSourceFallbackActive, nextSourceFallbackCandidate, sourceFallbackKey } from "../../../core/player/sourceFallback.js";
 /* eslint-disable no-unused-vars */
 import * as internals from "./playerScreenContext.js";
+import { UsenetStartupDiagnostics } from "../../../core/usenet/usenetStartupDiagnostics.js";
 
 const EXPIRED_LINK_REFRESH_TIMEOUT_MS = 15000;
 // Android polls the joined source search 30 times, 500 ms apart.
@@ -17,6 +18,7 @@ export function createPlayerScreenMethods35() {
     streamRepository,
     TorrentSettingsStore,
     DirectDebridResolver,
+    UsenetResolver,
     WebOsEngineFsResolver,
     TizenStreamingServerResolver,
     logEngineFsDebug,
@@ -27,6 +29,7 @@ export function createPlayerScreenMethods35() {
     flattenStreamGroups,
     mergeStreamItems,
     PlayerSettingsStore,
+    PlayerController,
     addonRepository
   } = internals;
 
@@ -105,10 +108,14 @@ export function createPlayerScreenMethods35() {
         };
         const canUseEngineFs = WebOsEngineFsResolver.canResolveStream(streamCandidate);
         const canUseTizenP2p = TizenStreamingServerResolver.canResolveStream(streamCandidate);
-        const canResolveP2p = canUseEngineFs || canUseTizenP2p;
         const tizenP2pUnsupported = TizenStreamingServerResolver.isUnsupportedOnCurrentTizen(streamCandidate);
         const p2pEnabled = Boolean(TorrentSettingsStore.get().p2pEnabled);
-        const canUseP2p = p2pEnabled && canResolveP2p;
+        // canResolveStream already requires P2P to be enabled; keep the
+        // enabled-state check separate so a disabled torrent reports why.
+        const canResolveP2p =
+          (WebOsEngineFsResolver.supportsP2p() && DirectDebridResolver.isTorrentStream(streamCandidate)) ||
+          (TizenStreamingServerResolver.supportsP2p() && TizenStreamingServerResolver.isTorrentStream(streamCandidate));
+        const canUseP2p = p2pEnabled && (canUseEngineFs || canUseTizenP2p);
         let fallbackError = "";
         let resolveFailureStatus = "";
         let resolveFailureDetail = "";
@@ -175,6 +182,31 @@ export function createPlayerScreenMethods35() {
               }
               return;
             }
+          }
+        }
+
+        if (!targetUrl && UsenetResolver?.canResolveStream?.(streamCandidate)) {
+          const result = await UsenetResolver?.resolve?.(streamCandidate, resolveContext);
+          if (!this.isActiveMountToken(mountToken)) {
+            return;
+          }
+          if (result?.status === "success" && result.stream?.url) {
+            targetUrl = result.stream.url;
+            Object.assign(streamCandidate, {
+              url: targetUrl,
+              externalUrl: null,
+              nzbStreamKey: result.stream.nzbStreamKey || streamCandidate.nzbStreamKey || null,
+              nzbPlaybackBaseUrl: result.stream.nzbPlaybackBaseUrl || streamCandidate.nzbPlaybackBaseUrl || null,
+              usenetResolved: true,
+              mimeType: result.stream.mimeType || streamCandidate.mimeType,
+              sourceType: result.stream.sourceType || streamCandidate.sourceType,
+              behaviorHints: result.stream.behaviorHints || streamCandidate.behaviorHints,
+              raw: { ...(streamCandidate.raw || {}), ...(result.stream.raw || {}) }
+            });
+          } else {
+            resolveFailureStatus = result?.status || "usenet-failed";
+            resolveFailureDetail = result?.detail || result?.error || "";
+            fallbackError = result?.detail || t("usenet_playback_failed", {}, "Could not start this Usenet stream.");
           }
         }
 
@@ -295,6 +327,9 @@ export function createPlayerScreenMethods35() {
           return;
         }
 
+        if (streamCandidate.usenetResolved) {
+          UsenetStartupDiagnostics.markUrl(targetUrl, "prepare");
+        }
         this.streamCandidates = this.streamCandidates.map((entry) =>
           entry.id === streamCandidate.id ? { ...entry, ...streamCandidate } : entry
         );
@@ -337,6 +372,17 @@ export function createPlayerScreenMethods35() {
         bingeGroup: this.getCurrentStreamBingeGroup?.() || null
       };
       const mountToken = this.playerMountToken;
+      const startPlaybackUrl = String(this.activePlaybackUrl || "").trim();
+      const isCurrentRefresh = () =>
+        this.isActiveMountToken(mountToken) && String(this.activePlaybackUrl || "").trim() === startPlaybackUrl;
+      const livePositionSeconds = Number(this.getPlaybackCurrentSeconds?.() || 0);
+      const pendingRestoreSeconds = Number(this.pendingPlaybackRestore?.timeSeconds || 0);
+      const recoveryPositionSeconds =
+        Number.isFinite(livePositionSeconds) && livePositionSeconds > 0
+          ? livePositionSeconds
+          : Number.isFinite(pendingRestoreSeconds) && pendingRestoreSeconds > 0
+            ? pendingRestoreSeconds
+            : 0;
       const resolveContext = {
         season: this.params?.season == null ? null : Number(this.params.season),
         episode: this.params?.episode == null ? null : Number(this.params.episode)
@@ -346,9 +392,14 @@ export function createPlayerScreenMethods35() {
       this.updateLoadingVisibility?.();
       this.refreshLoadingOverlayPresentation?.();
       const showError = () => {
-        if (this.isActiveMountToken(mountToken)) {
-          this.showStartupError(message, errorOptions);
+        if (!isCurrentRefresh()) {
+          return;
         }
+        if (typeof errorOptions?.onFailure === "function") {
+          errorOptions.onFailure();
+          return;
+        }
+        this.showStartupError(message, errorOptions);
       };
       void (async () => {
         try {
@@ -367,7 +418,7 @@ export function createPlayerScreenMethods35() {
                 new Promise((resolve) => setTimeout(() => resolve(null), EXPIRED_LINK_REFRESH_TIMEOUT_MS))
               ])
             : null;
-          if (!this.isActiveMountToken(mountToken)) {
+          if (!isCurrentRefresh()) {
             return;
           }
           const freshStreams = result ? flattenStreamGroups(result) : [];
@@ -382,7 +433,7 @@ export function createPlayerScreenMethods35() {
             : null;
           if (refreshed && !streamDirectPlaybackUrl(refreshed)) {
             const resolved = await DirectDebridResolver.resolve(refreshed, { ...resolveContext, forceRefresh: true });
-            if (!this.isActiveMountToken(mountToken)) {
+            if (!isCurrentRefresh()) {
               return;
             }
             refreshed =
@@ -403,8 +454,15 @@ export function createPlayerScreenMethods35() {
           if (candidate && this.autoSelectedSourceKey === sourceFallbackKey(candidate)) {
             this.autoSelectedSourceKey = sourceFallbackKey(refreshed);
           }
+          if (!isCurrentRefresh()) {
+            return;
+          }
           // Continues from the saved position; the new link is saved for reuse once it starts.
-          await this.playStreamCandidate(refreshed, { preservePlaybackState: true, mountToken });
+          await this.playStreamCandidate(refreshed, {
+            preservePlaybackState: true,
+            recoveryPositionSeconds,
+            mountToken
+          });
         } catch (error) {
           console.warn("Expired link refresh failed", error);
           showError();
@@ -634,6 +692,14 @@ export function createPlayerScreenMethods35() {
         return `${t("player_error_decoder", {}, "Decoder error")}\n\n${unsupported}`;
       }
       if (code === 4) {
+        // webOS 6 refused the file for its audio, and no track could be converted (#2085).
+        if (PlayerController.webOsUnsupportedAudioUrl && PlayerController.webOsUnsupportedAudioUrl === this.activePlaybackUrl) {
+          return t(
+            "player_error_unsupported_format",
+            ["audio"],
+            "This stream uses a format your device may not support. Try a different source. [%1$s]"
+          );
+        }
         if (this.isDebridPlaybackCandidate(streamCandidate)) {
           return t("player_error_stream_load_failed", {}, "Playback failed to load");
         }

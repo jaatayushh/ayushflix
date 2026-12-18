@@ -10,6 +10,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runInterruptible
 import java.awt.Desktop
 import java.io.File
 import java.io.FileOutputStream
@@ -22,9 +23,11 @@ import java.time.Duration
 import kotlin.io.path.createDirectories
 
 private val desktopDownloadHttpClient: HttpClient = HttpClient.newBuilder()
-    .connectTimeout(Duration.ofSeconds(60))
+    .connectTimeout(Duration.ofSeconds(30))
     .followRedirects(HttpClient.Redirect.NORMAL)
     .build()
+
+private const val DESKTOP_DOWNLOAD_BUFFER_BYTES = 256 * 1024
 
 internal actual object DownloadsPlatformDownloader {
     private val downloadsDir: File
@@ -58,7 +61,17 @@ internal actual object DownloadsPlatformDownloader {
             while (true) {
                 val bytesBeforeAttempt = tempFile.partialLength()
                 try {
-                    val totalBytes = transferToTempFile(request, tempFile, onProgress)
+                    val source = request.item.torrentSource
+                    val totalBytes = if (source == null) {
+                        transferToTempFile(request, tempFile, onProgress)
+                    } else {
+                        transferFromTorrentStream(request.item, source, tempFile::partialLength) { streamUrl ->
+                            val localRequest = DownloadPlatformRequest(
+                                request.item.copy(sourceUrl = streamUrl, sourceHeaders = emptyMap()),
+                            )
+                            transferToTempFile(localRequest, tempFile, onProgress)
+                        }
+                    }
 
                     if (destination.exists()) {
                         destination.delete()
@@ -72,7 +85,6 @@ internal actual object DownloadsPlatformDownloader {
                     onSuccess(destination.toURI().toString(), totalBytes ?: finalSize)
                     return@launch
                 } catch (error: CancellationException) {
-                    onPaused()
                     throw error
                 } catch (error: IOException) {
                     if (tempFile.partialLength() > bytesBeforeAttempt) {
@@ -89,6 +101,8 @@ internal actual object DownloadsPlatformDownloader {
                     return@launch
                 }
             }
+        }.invokeOnCompletion { error ->
+            if (error is CancellationException) onPaused()
         }
 
         return DesktopDownloadsTaskHandle(job)
@@ -185,10 +199,10 @@ internal actual object DownloadsPlatformDownloader {
 
         response.body().use { input ->
             FileOutputStream(tempFile, appendToTemp).use { output ->
-                val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                val buffer = ByteArray(DESKTOP_DOWNLOAD_BUFFER_BYTES)
                 while (true) {
                     currentCoroutineContext().ensureActive()
-                    val read = input.read(buffer)
+                    val read = runInterruptible { input.read(buffer) }
                     if (read <= 0) break
                     if (freshRangeEndExclusive != null && read > freshRangeEndExclusive - downloadedBytes) {
                         throw IOException("Download server returned more bytes than its Content-Range")
@@ -213,7 +227,7 @@ internal actual object DownloadsPlatformDownloader {
         return totalBytes
     }
 
-    private fun sendDownloadRequest(
+    private suspend fun sendDownloadRequest(
         request: DownloadPlatformRequest,
         rangeStart: Long?,
     ): HttpResponse<java.io.InputStream> {
@@ -229,7 +243,7 @@ internal actual object DownloadsPlatformDownloader {
         if (rangeStart != null && rangeStart > 0L) {
             builder.header("Range", "bytes=$rangeStart-")
         }
-        return desktopDownloadHttpClient.send(builder.build(), HttpResponse.BodyHandlers.ofInputStream())
+        return runInterruptible { desktopDownloadHttpClient.send(builder.build(), HttpResponse.BodyHandlers.ofInputStream()) }
     }
 }
 

@@ -131,6 +131,62 @@ export function createSearchScreenMethods05() {
 
       return false;
     },
+    updateSearchClearButton() {
+      const input = this.container?.querySelector("#searchInput");
+      const clearButton = this.container?.querySelector(".search-clear-btn");
+      if (!input || !clearButton) return;
+      const hasValue = String(input.value || "").length > 0;
+      clearButton.classList.toggle("hidden", !hasValue);
+      clearButton.setAttribute("aria-hidden", hasValue ? "false" : "true");
+      clearButton.tabIndex = hasValue ? 0 : -1;
+      if (this.navModel) {
+        const header = [
+          this.container?.querySelector(".search-discover-btn.focusable"),
+          this.container?.querySelector(".search-voice-btn.focusable"),
+          this.container?.querySelector("#searchInput.focusable"),
+          hasValue ? clearButton : null
+        ].filter(Boolean);
+        header.forEach((node, index) => {
+          node.dataset.navZone = "header";
+          node.dataset.navCol = String(index);
+        });
+        this.navModel.header = header;
+      }
+    },
+    placeSearchInputCaretAtEnd(input) {
+      if (!input) return;
+      const valueLength = String(input.value || "").length;
+      try {
+        input.setSelectionRange?.(valueLength, valueLength);
+      } catch (_) {}
+    },
+    clearSearchQuery() {
+      const input = this.container?.querySelector("#searchInput");
+      this.cancelScheduledInputSearch();
+      if (input) {
+        input.value = "";
+        input.blur?.();
+      }
+      this.query = "";
+      this.mode = "idle";
+      this.rows = [];
+      this.resultsQuery = null;
+      this.lastSubmittedQuery = "";
+      this.pendingAutoFocusResults = false;
+      this.searchBackToFieldLatched = false;
+      this.lastContentFocus = null;
+      this.restoredFocusedDescriptor = null;
+      this.lastSearchInputWasVoice = false;
+      this.focusZone = "content";
+      const content = this.container?.querySelector(".search-content");
+      if (content) {
+        content.scrollTop = 0;
+      }
+      this.captureLiveViewState();
+      this.loadToken = (this.loadToken || 0) + 1;
+      this.cancelActiveSearchRequests();
+      this.requestRender();
+    },
     async runSearchFromInput(input, { autoFocusResults = false, rememberToHistory = false } = {}) {
       const nextQuery = trimLeadingWhitespace(input?.value || "").trim();
       this.query = nextQuery;
@@ -164,12 +220,12 @@ export function createSearchScreenMethods05() {
       this.mode = nextMode;
       this.pendingAutoFocusResults = Boolean(autoFocusResults);
       this.lastSubmittedQuery = nextQuery;
-      if (nextQuery.length >= 2) {
-        AyushflixTelemetry.reportSearch(nextQuery);
-      }
       this.loadToken = (this.loadToken || 0) + 1;
       this.cancelActiveSearchRequests();
       this.captureLiveViewState();
+      if (rememberToHistory && nextQuery.length >= 2) {
+        AyushflixTelemetry.reportSearch(nextQuery);
+      }
       await this.reloadRows();
       if (rememberToHistory) {
         this.rememberCurrentSearchIfValid();
@@ -190,6 +246,8 @@ export function createSearchScreenMethods05() {
         return;
       }
       input.value = query;
+      this.placeSearchInputCaretAtEnd(input);
+      this.updateSearchClearButton();
       this.cancelScheduledInputSearch();
       await this.runSearchFromInput(input, {
         autoFocusResults: true,
@@ -217,6 +275,7 @@ export function createSearchScreenMethods05() {
       if (input && input.value !== nextQuery) {
         const removedLeadingChars = String(input.value || "").length - nextQuery.length;
         input.value = nextQuery;
+        this.updateSearchClearButton();
         if (selectionSnapshot) {
           restoreInputSelection(input, {
             ...selectionSnapshot,
@@ -240,6 +299,7 @@ export function createSearchScreenMethods05() {
       input.addEventListener("input", (event) => {
         this.searchBackToFieldLatched = false;
         this.query = trimLeadingWhitespace(event.target?.value || "");
+        this.updateSearchClearButton();
         this.scheduleSearchFromInput(input);
       });
 
@@ -249,10 +309,7 @@ export function createSearchScreenMethods05() {
         if (current !== input) {
           this.focusNode(current, input);
         }
-        const valueLength = String(input.value || "").length;
-        try {
-          input.setSelectionRange(valueLength, valueLength);
-        } catch (_) {}
+        this.placeSearchInputCaretAtEnd(input);
       });
 
       input.addEventListener("keydown", async (event) => {

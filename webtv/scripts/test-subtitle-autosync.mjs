@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import {
   buildAutoSyncReferenceTimeline,
@@ -225,27 +226,31 @@ function testReferenceRequestSelection() {
     ),
     [{ trackNumber: 0, trackOrdinal: -1 }]
   );
+  // Same-language text tracks first, then same-language PGS/bitmap references
+  // (Android keeps bitmap references in the AutoSync candidate list).
   assert.deepEqual(
     methods.getSubtitleAutoSyncReferenceRequests.call(
       {
         embeddedSubtitleTracks: [
           { language: "en", forced: true, sourceTrackId: 9, bitmapSubtitle: false },
           { language: "it", forced: false, sourceTrackId: 7, bitmapSubtitle: false },
-          { language: "de", forced: false, sourceTrackId: 8, bitmapSubtitle: true }
+          { language: "it", forced: false, sourceTrackId: 8, bitmapSubtitle: true }
         ]
       },
-      { lang: "it" },
-      false
+      { lang: "it" }
     ),
-    [{ trackNumber: 7, trackOrdinal: -1 }]
+    [
+      { trackNumber: 7, trackOrdinal: -1 },
+      { trackNumber: 8, trackOrdinal: -1 },
+      { trackNumber: 9, trackOrdinal: -1 }
+    ]
   );
   assert.deepEqual(
     methods.getSubtitleAutoSyncReferenceRequests.call(
       { embeddedSubtitleTracks: [{ language: "en", bitmapSubtitle: true }] },
-      { lang: "en" },
-      true
+      { lang: "en" }
     ),
-    []
+    [{ trackNumber: 0, trackOrdinal: -1 }]
   );
 }
 
@@ -335,4 +340,22 @@ assert.equal(confirmsAutoSyncNoFit(null), false);
 assert.equal(confirmsAutoSyncNoFit({ confident: true, activityMargin: 0 }), false);
 assert.equal(confirmsAutoSyncNoFit({ confident: false, activityMargin: 0.015 }), false);
 assert.equal(confirmsAutoSyncNoFit({ confident: false, activityMargin: 0.004 }), true);
+
+// Issue #2209: Tizen uses the shared Android TV subtitle scaffold, so the
+// Auto Sync status indicator (bottom 72px) stays below the modal (bottom 152px).
+const subtitleCss = readFileSync(new URL("../css/components-36.css", import.meta.url), "utf8");
+const tizenCss = readFileSync(new URL("../css/components-50.css", import.meta.url), "utf8");
+const subtitleModalRule = subtitleCss.match(/\.player-subtitle-modal \{[^}]*\}/)?.[0] || "";
+const autoSyncStatusRule =
+  subtitleCss.match(/\.player-subtitle-autosync-status \{[^}]*\}/)?.[0] || "";
+assert.match(subtitleModalRule, /left:\s*min\(5\.42vw,\s*104px\)/);
+assert.match(subtitleModalRule, /top:\s*min\(3\.75vw,\s*72px\)/);
+assert.match(subtitleModalRule, /bottom:\s*min\(7\.92vw,\s*152px\)/);
+assert.match(subtitleModalRule, /width:\s*min\(84\.17vw,\s*1616px\)/);
+assert.match(autoSyncStatusRule, /bottom:\s*min\(3\.75vw,\s*72px\)/);
+assert.doesNotMatch(
+  tizenCss,
+  /\.legacy-tizen \.player-subtitle-modal\b/,
+  "Tizen must not override the shared subtitle modal geometry"
+);
 console.log("subtitle AutoSync tests passed");

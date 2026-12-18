@@ -1,5 +1,6 @@
 /* eslint-disable no-unused-vars */
 import * as internals from "./metaDetailsScreenContext.js";
+import { adjacentSeason } from "./seasonNavigation.js";
 
 export function createMetaDetailsScreenMethods24() {
   const { isSeriesDetailMeta } = internals;
@@ -40,6 +41,7 @@ export function createMetaDetailsScreenMethods24() {
       } = focusLists;
       const moreLikeRememberedIndex = this.getRememberedRailIndex(this.getActivePreviewRailKey(), moreLikeCards);
       const rememberedCompanyIndex = (trackIndex = 0) => this.getRememberedCompanyIndex(companyTracks, companyCards, trackIndex);
+      const synopsis = this.container.querySelector(".series-detail-description.focusable");
       const focusCommentsEntry = (index = 0, options = {}) => {
         if (commentModes.length) {
           return this.focusInList(commentModes, Math.min(index, commentModes.length - 1), options);
@@ -66,6 +68,7 @@ export function createMetaDetailsScreenMethods24() {
           return this.focusEpisodeByIndex(this.getRememberedEpisodeIndex(episodes), {
             preserveVerticalScroll: false
           });
+        if (synopsis) return this.focusInList([synopsis], 0);
         return false;
       };
       const focusFirstSeriesSectionBelowHero = () => {
@@ -98,6 +101,9 @@ export function createMetaDetailsScreenMethods24() {
         if (seasons.length) {
           return this.focusInList(seasons, Math.min(index, seasons.length - 1));
         }
+        if (synopsis) {
+          return this.focusInList([synopsis], 0);
+        }
         if (actions.length) {
           return this.focusInList(actions, Math.min(index, actions.length - 1));
         }
@@ -109,7 +115,6 @@ export function createMetaDetailsScreenMethods24() {
       }
 
       const actionIndex = actions.indexOf(current);
-      const synopsis = this.container.querySelector(".series-detail-description.focusable");
       if (actionIndex >= 0 || current === synopsis) {
         if (current === synopsis && direction === "up") return this.focusInList(actions, 0) || true;
         if (current === synopsis && direction !== "down") return true;
@@ -162,8 +167,27 @@ export function createMetaDetailsScreenMethods24() {
       const episodeIndex = episodes.indexOf(current);
       if (episodeIndex >= 0) {
         const absoluteEpisodeIndex = Number(current.dataset.episodeIndex || episodeIndex);
-        if (direction === "left") return this.focusEpisodeByIndex(absoluteEpisodeIndex - 1, { preserveVerticalScroll: true }) || true;
-        if (direction === "right") return this.focusEpisodeByIndex(absoluteEpisodeIndex + 1, { preserveVerticalScroll: true }) || true;
+        if (direction === "left" || direction === "right") {
+          const atFirst = absoluteEpisodeIndex <= 0;
+          const atLast = absoluteEpisodeIndex >= episodes.length - 1;
+          if ((direction === "left" && atFirst) || (direction === "right" && atLast)) {
+            // Android only switches on the first key-down: a held key must not
+            // skip through seasons once the new row has focus.
+            if (event?.repeat) {
+              return true;
+            }
+            const targetSeason = adjacentSeason(this.getAvailableSeasons(), this.selectedSeason, direction === "left" ? -1 : 1);
+            if (targetSeason == null) {
+              return true;
+            }
+            return this.selectSeason(targetSeason, { focusEpisodeEdge: direction === "left" ? -1 : 1 }) || true;
+          }
+          return (
+            this.focusEpisodeByIndex(absoluteEpisodeIndex + (direction === "left" ? -1 : 1), {
+              preserveVerticalScroll: true
+            }) || true
+          );
+        }
         if (direction === "up") {
           if (seasons.length) {
             return (
@@ -171,6 +195,9 @@ export function createMetaDetailsScreenMethods24() {
                 preserveVerticalScroll: true
               }) || true
             );
+          }
+          if (synopsis) {
+            return this.focusInList([synopsis], 0) || true;
           }
           if (actions.length) {
             return this.focusInList(actions, Math.min(absoluteEpisodeIndex, actions.length - 1)) || true;
@@ -237,6 +264,9 @@ export function createMetaDetailsScreenMethods24() {
               }) || true
             );
           }
+          if (synopsis) {
+            return this.focusInList([synopsis], 0) || true;
+          }
         }
         if (direction === "down" && focusCommentsEntry(0)) {
           return true;
@@ -264,6 +294,9 @@ export function createMetaDetailsScreenMethods24() {
                 preserveVerticalScroll: false
               }) || true
             );
+          }
+          if (synopsis) {
+            return this.focusInList([synopsis], 0) || true;
           }
         }
         if (direction === "down" && ratingChips.length) {
@@ -295,6 +328,9 @@ export function createMetaDetailsScreenMethods24() {
                 preserveVerticalScroll: false
               }) || true
             );
+          }
+          if (synopsis) {
+            return this.focusInList([synopsis], 0) || true;
           }
         }
         if (direction === "down" && focusCommentsEntry(0)) {
@@ -370,6 +406,9 @@ export function createMetaDetailsScreenMethods24() {
               }) || true
             );
           }
+          if (synopsis) {
+            return this.focusInList([synopsis], 0) || true;
+          }
         }
         if (direction === "down" && focusCommentsEntry(0)) {
           return true;
@@ -413,6 +452,9 @@ export function createMetaDetailsScreenMethods24() {
                 preserveVerticalScroll: false
               }) || true
             );
+          }
+          if (synopsis) {
+            return this.focusInList([synopsis], 0) || true;
           }
         }
         if (direction === "down" && trackIndex < companyCards.length - 1 && companyCards[trackIndex + 1]?.length) {

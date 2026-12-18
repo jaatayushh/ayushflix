@@ -1,0 +1,728 @@
+/* Episode calendar: month grid + day panel and agenda rows. */
+.calendar-shell {
+  width: 100vw;
+  height: var(--app-screen-height, 100vh);
+  overflow: hidden;
+  --home-continue-width: 380px;
+  --home-continue-height: 214px;
+  --calendar-side-pad: min(5vw, 96px); /* ATV spacing.xxxl 48dp */
+  --calendar-gap: min(1.25vw, 24px); /* ATV spacing.md 12dp */
+}
+
+.calendar-shell .calendar-main {
+  padding: 0; /* ATV month view ends at the screen edge minus its own xl bottom */
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.calendar-header {
+  display: flex;
+  align-items: center;
+  gap: min(1.25vw, 24px); /* ATV updating label start md */
+  padding: min(2.5vw, 48px) var(--calendar-side-pad) min(1.67vw, 32px); /* ATV top xl, Spacer lg */
+  flex: 0 0 auto;
+}
+
+.calendar-title {
+  margin: 0;
+  font-size: min(2.5vw, 48px); /* ATV headlineMedium 24sp */
+  line-height: min(3.33vw, 64px);
+  font-weight: 600;
+  letter-spacing: 1px;
+  color: var(--text-color);
+}
+
+.calendar-updating {
+  font-size: min(1.25vw, 24px); /* ATV labelMedium */
+  letter-spacing: 1px;
+  color: var(--text-tertiary);
+  opacity: 0;
+  transition: opacity 120ms linear;
+}
+
+.calendar-updating.is-visible {
+  opacity: 1;
+}
+
+.calendar-view-switcher {
+  display: flex;
+  align-items: center;
+  gap: min(0.83vw, 16px); /* ATV spacing.sm */
+  margin-left: auto;
+}
+
+.calendar-view-mode {
+  display: inline-flex;
+  align-items: center;
+  gap: min(0.83vw, 16px);
+  height: min(4.17vw, 80px); /* ATV TV Button 40dp */
+  padding: 0 min(1.67vw, 32px);
+  border: 0;
+  border-radius: 999px;
+  background: var(--card-bg);
+  color: var(--text-color);
+  font: inherit;
+  font-size: min(1.46vw, 28px); /* ATV labelLarge 14sp */
+  font-weight: 500;
+  letter-spacing: 0.2px;
+  cursor: pointer;
+  box-sizing: border-box;
+  transition: transform 120ms ease-out;
+}
+
+.calendar-view-mode svg {
+  width: min(1.88vw, 36px); /* ATV 18dp */
+  height: min(1.88vw, 36px);
+  flex: 0 0 auto;
+}
+
+.calendar-view-mode.is-selected {
+  background: var(--focus-bg);
+}
+
+.calendar-view-mode.focused {
+  transform: scale(1.1);
+  background: var(--text-color);
+  color: var(--bg-color);
+}
+
+.calendar-content {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* Agenda */
+.calendar-agenda {
+  height: 100%;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: min(0.42vw, 8px) 0 min(3.33vw, 64px); /* ATV top xs, bottom xxl */
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: min(2.5vw, 48px); /* ATV spacing.xl */
+  scrollbar-width: none;
+}
+
+.calendar-agenda::-webkit-scrollbar,
+.calendar-agenda-row::-webkit-scrollbar,
+.calendar-day-list::-webkit-scrollbar {
+  display: none;
+}
+
+.calendar-agenda-day {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  min-width: 0;
+  flex: 0 0 auto;
+}
+
+.calendar-date-badge {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: min(6.67vw, 128px); /* ATV 64dp */
+  flex: 0 0 min(6.67vw, 128px);
+  margin-left: var(--calendar-side-pad);
+  color: var(--text-color);
+  text-align: center;
+  opacity: 1;
+}
+
+.calendar-date-badge.is-past {
+  opacity: 0.55;
+}
+
+.calendar-date-badge.is-today .calendar-date-weekday,
+.calendar-date-badge.is-today .calendar-date-day {
+  color: var(--secondary-color);
+}
+
+.calendar-date-weekday,
+.calendar-date-month {
+  font-size: min(1.04vw, 20px); /* ATV labelSmall 10sp */
+  line-height: min(1.46vw, 28px);
+  font-weight: 600;
+  letter-spacing: 2.4px;
+  color: var(--text-tertiary);
+}
+
+.calendar-date-day {
+  font-size: min(2.5vw, 48px); /* ATV headlineMedium bold */
+  line-height: min(3.33vw, 64px);
+  font-weight: 700;
+}
+
+.calendar-agenda-row {
+  display: flex;
+  align-items: center;
+  gap: min(1.25vw, 24px); /* ATV spacing.md */
+  min-width: 0;
+  flex: 1;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 4px var(--calendar-side-pad) 8px min(1.25vw, 24px);
+  scrollbar-width: none;
+}
+
+/* Month */
+.calendar-month-view {
+  display: flex;
+  gap: min(2.5vw, 48px); /* ATV spacing.xl */
+  height: 100%;
+  padding: 0 var(--calendar-side-pad) min(2.5vw, 48px);
+  box-sizing: border-box;
+}
+
+.calendar-month-main {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+.calendar-month-nav {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  flex: 0 0 auto;
+  margin-bottom: min(1.25vw, 24px); /* ATV Spacer md */
+}
+
+.calendar-month-title {
+  min-width: min(18.75vw, 360px); /* ATV 180dp */
+  padding: 0 min(0.83vw, 16px);
+  font-size: min(2.08vw, 40px); /* ATV titleLarge 20sp */
+  line-height: min(2.92vw, 56px);
+  font-weight: 600;
+  color: var(--text-color);
+  text-align: center;
+  white-space: nowrap;
+}
+
+.calendar-month-spacer {
+  flex: 1;
+}
+
+.calendar-month-arrow,
+.calendar-today-button,
+.calendar-next-airing {
+  border: 0;
+  border-radius: 999px;
+  background: var(--card-bg);
+  color: var(--text-color);
+  font: inherit;
+  cursor: pointer;
+  box-sizing: border-box;
+  transition: transform 120ms ease-out;
+}
+
+.calendar-month-arrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: min(3.75vw, 72px); /* ATV IconButton 36dp */
+  height: min(3.75vw, 72px);
+  flex: 0 0 auto;
+  padding: 0;
+}
+
+.calendar-month-arrow svg {
+  width: min(2.5vw, 48px); /* ATV icon 24dp */
+  height: min(2.5vw, 48px);
+}
+
+.calendar-month-arrow.is-disabled {
+  opacity: 0.35;
+}
+
+.calendar-today-button {
+  height: min(4.17vw, 80px);
+  padding: 0 min(1.67vw, 32px);
+  font-size: min(1.46vw, 28px); /* ATV labelLarge */
+  font-weight: 500;
+  letter-spacing: 0.2px;
+}
+
+.calendar-month-arrow.focused,
+.calendar-today-button.focused,
+.calendar-next-airing.focused {
+  transform: scale(1.1);
+  background: var(--text-color);
+  color: var(--bg-color);
+}
+
+.calendar-weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: min(0.62vw, 12px); /* ATV CellGap 6dp */
+  flex: 0 0 auto;
+  margin-bottom: min(0.42vw, 8px); /* ATV Spacer xs */
+}
+
+.calendar-weekday {
+  padding-left: min(0.42vw, 8px);
+  font-size: min(1.04vw, 20px); /* ATV labelSmall */
+  line-height: min(1.46vw, 28px);
+  font-weight: 600;
+  letter-spacing: 1px;
+  color: var(--text-tertiary);
+}
+
+.calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-auto-rows: minmax(0, 1fr);
+  gap: min(0.62vw, 12px);
+  flex: 1;
+  min-height: 0;
+}
+
+.calendar-cell {
+  position: relative;
+  display: block;
+  min-width: 0;
+  min-height: 0;
+  padding: min(0.42vw, 8px); /* ATV spacing.xs */
+  border: 0;
+  border-radius: min(1.04vw, 20px); /* ATV 10dp */
+  background: var(--card-bg);
+  color: var(--text-color);
+  font: inherit;
+  text-align: left;
+  box-sizing: border-box;
+  overflow: hidden;
+  transition: transform 120ms ease-out;
+}
+
+.calendar-cell.is-outside {
+  background: transparent;
+}
+
+.calendar-cell:not(.has-items):not(.is-outside) {
+  background: rgba(var(--card-bg-rgb-legacy), 0.45);
+}
+
+.calendar-cell.is-selected {
+  box-shadow: inset 0 0 0 3px rgba(var(--focus-color-rgb-legacy), 0.7); /* ATV 1.5dp */
+}
+
+.calendar-cell.focused {
+  z-index: 2;
+  transform: scale(1.06);
+  box-shadow: inset 0 0 0 4px var(--secondary-color); /* ATV focus ring 2dp */
+  background: var(--focus-bg);
+}
+
+.calendar-cell-inner {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.calendar-cell-day {
+  display: inline-flex;
+  align-items: center;
+  min-width: min(2.29vw, 44px); /* ATV today circle 22dp */
+  height: min(2.29vw, 44px);
+  padding: 0 0 0 min(0.21vw, 4px);
+  border-radius: 999px;
+  font-size: min(1.25vw, 24px); /* ATV labelMedium */
+  line-height: min(1.67vw, 32px);
+  font-weight: 500;
+  letter-spacing: 1px;
+  color: var(--text-secondary);
+  box-sizing: border-box;
+}
+
+.calendar-cell.has-items .calendar-cell-day {
+  font-weight: 700;
+  color: var(--text-color);
+}
+
+/* ATV fades only the content of days outside the month. */
+.calendar-cell.is-outside .calendar-cell-inner {
+  opacity: 0.4;
+}
+
+.calendar-cell.is-today .calendar-cell-day {
+  justify-content: center;
+  padding: 0;
+  background: var(--secondary-color);
+  color: var(--bg-color);
+  font-weight: 700;
+}
+
+.calendar-cell-artwork {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  align-items: flex-end;
+  min-height: min(2.5vw, 48px);
+  overflow: hidden;
+}
+
+.calendar-artwork-tile {
+  display: block;
+  width: min(1.67vw, 32px); /* ATV 16dp x 24dp, step 11dp */
+  height: min(2.5vw, 48px);
+  margin-right: max(-10px, -0.52vw);
+  border: 2px solid var(--bg-color);
+  border-radius: min(0.31vw, 6px);
+  background: var(--bg-elevated, #2a2a2a);
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+.calendar-artwork-tile:last-of-type {
+  margin-right: 0;
+}
+
+.calendar-artwork-tile img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.calendar-artwork-overflow {
+  margin-left: min(0.21vw, 4px);
+  font-size: min(1.04vw, 20px); /* ATV labelSmall */
+  font-weight: 500;
+  letter-spacing: 1px;
+  color: var(--text-secondary);
+}
+
+/* Day panel */
+.calendar-day-panel {
+  display: flex;
+  flex-direction: column;
+  width: min(32.5vw, 624px); /* ATV 312dp */
+  flex: 0 0 min(32.5vw, 624px);
+  min-height: 0;
+  padding: min(1.25vw, 24px); /* ATV spacing.md */
+  border-radius: min(1.67vw, 32px); /* ATV radii.xl 16dp */
+  background: rgba(var(--card-bg-rgb-legacy), 0.6);
+  box-sizing: border-box;
+}
+
+.calendar-day-panel-head {
+  flex: 0 0 auto;
+  margin-bottom: min(1.25vw, 24px);
+}
+
+.calendar-day-panel-title {
+  font-size: min(1.67vw, 32px); /* ATV titleMedium 16sp */
+  line-height: min(2.5vw, 48px);
+  font-weight: 600;
+  letter-spacing: 0.3px;
+  color: var(--text-color);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.calendar-day-panel-subtitle {
+  font-size: min(1.25vw, 24px); /* ATV labelMedium */
+  line-height: min(1.67vw, 32px);
+  font-weight: 500;
+  letter-spacing: 1px;
+  color: var(--text-tertiary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.calendar-day-panel-subtitle.is-today {
+  color: var(--secondary-color);
+}
+
+.calendar-day-list {
+  display: flex;
+  flex-direction: column;
+  gap: min(0.83vw, 16px); /* ATV spacing.sm */
+  min-height: 0;
+  overflow-y: auto;
+  padding: min(0.21vw, 4px) 0;
+  scrollbar-width: none;
+}
+
+.calendar-episode-row {
+  display: flex;
+  align-items: center;
+  gap: min(1.25vw, 24px); /* ATV spacing.md */
+  width: 100%;
+  padding: min(0.42vw, 8px);
+  border: 0;
+  border-radius: min(1.25vw, 24px); /* ATV radii.md 12dp */
+  background: transparent;
+  color: var(--text-color);
+  font: inherit;
+  text-align: left;
+  box-sizing: border-box;
+  cursor: pointer;
+}
+
+.calendar-episode-row.focused {
+  box-shadow: inset 0 0 0 4px var(--secondary-color);
+  background: var(--focus-bg);
+}
+
+.calendar-episode-thumb {
+  position: relative;
+  width: min(10.83vw, 208px); /* ATV 104dp */
+  flex: 0 0 min(10.83vw, 208px);
+  aspect-ratio: 16 / 9;
+  border-radius: min(0.83vw, 16px); /* ATV radii.sm */
+  background: var(--bg-elevated, #2a2a2a);
+  overflow: hidden;
+}
+
+.calendar-episode-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.calendar-episode-thumb.is-blurred img {
+  filter: blur(12px);
+  transform: scale(1.08);
+}
+
+.calendar-episode-copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.calendar-episode-name,
+.calendar-episode-line {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.calendar-episode-name {
+  font-size: min(1.46vw, 28px); /* ATV titleSmall 14sp */
+  line-height: min(2.08vw, 40px);
+  font-weight: 600;
+  letter-spacing: 0.2px;
+}
+
+.calendar-episode-line {
+  font-size: min(1.25vw, 24px); /* ATV labelMedium */
+  line-height: min(1.67vw, 32px);
+  font-weight: 500;
+  letter-spacing: 1px;
+  color: var(--text-secondary);
+}
+
+.calendar-episode-chip {
+  align-self: flex-start;
+  margin-top: min(0.42vw, 8px);
+  padding: 0;
+  border-radius: min(0.42vw, 8px); /* ATV radii.xs */
+  background: transparent;
+  color: var(--text-tertiary);
+  font-size: min(1.04vw, 20px); /* ATV labelSmall */
+  line-height: min(1.46vw, 28px);
+  font-weight: 600;
+  letter-spacing: 1px;
+}
+
+.calendar-episode-chip.is-premiere {
+  padding: min(0.21vw, 4px) min(0.83vw, 16px);
+  background: #7c3aed;
+  color: #fff;
+}
+
+.calendar-episode-chip.is-new-season {
+  padding: min(0.21vw, 4px) min(0.83vw, 16px);
+  background: #b45309;
+  color: #fff;
+}
+
+.calendar-episode-chip.is-upcoming {
+  padding: min(0.21vw, 4px) min(0.83vw, 16px);
+  background: var(--bg-elevated, #2a2a2a);
+  color: var(--text-color);
+}
+
+.calendar-day-empty,
+.calendar-day-loading {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: min(0.83vw, 16px); /* ATV spacing.sm */
+  text-align: center;
+}
+
+.calendar-day-empty-text {
+  color: var(--text-secondary);
+  font-size: min(1.46vw, 28px); /* ATV bodyMedium 14sp */
+  line-height: min(2.08vw, 40px);
+  letter-spacing: 0.5px;
+}
+
+.calendar-empty-icon {
+  width: min(3.75vw, 72px); /* ATV 36dp */
+  height: min(3.75vw, 72px);
+  color: var(--text-tertiary);
+}
+
+.calendar-next-airing {
+  height: min(4.17vw, 80px);
+  margin-top: min(0.83vw, 16px); /* ATV Spacer lg after the sm gap */
+  padding: 0 min(1.67vw, 32px);
+  background: var(--bg-elevated, #2a2a2a);
+  font-size: min(1.46vw, 28px);
+  font-weight: 500;
+}
+
+.calendar-empty-state,
+.calendar-loading {
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: min(0.63vw, 12px);
+  padding: var(--calendar-side-pad);
+  text-align: center;
+  box-sizing: border-box;
+}
+
+.calendar-empty-state h2 {
+  margin: 0;
+  font-size: min(1.25vw, 24px);
+}
+
+.calendar-empty-state p {
+  margin: 0;
+  max-width: 640px;
+  color: var(--text-secondary);
+  font-size: min(0.83vw, 16px);
+}
+
+.calendar-rtl .calendar-month-view,
+.calendar-rtl .calendar-agenda-day,
+.calendar-rtl .calendar-episode-row {
+  direction: rtl;
+}
+
+.calendar-rtl .calendar-month-arrow svg {
+  transform: scaleX(-1);
+}
+
+.calendar-rtl .calendar-weekday,
+.calendar-rtl .calendar-episode-row,
+.calendar-rtl .calendar-cell {
+  text-align: right;
+}
+
+.calendar-rtl .calendar-weekday {
+  padding-left: 0;
+  padding-right: min(0.42vw, 8px);
+}
+
+body.performance-constrained .calendar-cell,
+body.legacy-tizen .calendar-cell,
+body.performance-constrained .calendar-view-mode,
+body.legacy-tizen .calendar-view-mode,
+body.performance-constrained .calendar-updating,
+body.legacy-tizen .calendar-updating {
+  transition: none;
+}
+
+body.performance-constrained .calendar-cell.focused,
+body.legacy-tizen .calendar-cell.focused {
+  transform: none;
+}
+
+body.performance-constrained .calendar-episode-thumb.is-blurred img,
+body.legacy-tizen .calendar-episode-thumb.is-blurred img {
+  filter: blur(8px);
+}
+
+.no-aspect-ratio .calendar-episode-thumb {
+  /* Tizen 5 has no aspect-ratio; keep the 16:9 still height. */
+  height: min(3.05vw, 58px);
+  aspect-ratio: auto;
+}
+
+/* Tizen 4 (Chromium 56) has no CSS grid; keep the 7x6 month layout. */
+.no-css-grid .calendar-weekdays,
+.no-css-grid .calendar-grid {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.no-css-grid .calendar-weekday {
+  flex: 1 1 0;
+}
+
+.no-css-grid .calendar-grid {
+  align-content: stretch;
+}
+
+.no-css-grid .calendar-cell {
+  flex: 0 0 calc((100% - 72px) / 7);
+  height: calc((100% - 60px) / 6);
+  margin-right: 12px;
+  margin-bottom: 12px;
+}
+
+.no-css-grid .calendar-cell:nth-child(7n) {
+  margin-right: 0;
+}
+
+.calendar-grid-slide-next {
+  animation: calendarSlideFromRight 220ms ease-out;
+}
+
+.calendar-grid-slide-prev {
+  animation: calendarSlideFromLeft 220ms ease-out;
+}
+
+@keyframes calendarSlideFromRight {
+  from {
+    opacity: 0.4;
+    transform: translateX(32px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes calendarSlideFromLeft {
+  from {
+    opacity: 0.4;
+    transform: translateX(-32px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+body.performance-constrained .calendar-grid-slide-next,
+body.legacy-tizen .calendar-grid-slide-next,
+body.performance-constrained .calendar-grid-slide-prev,
+body.legacy-tizen .calendar-grid-slide-prev {
+  animation: none;
+}

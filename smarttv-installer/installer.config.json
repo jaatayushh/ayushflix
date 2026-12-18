@@ -1,0 +1,22 @@
+{
+  "githubRepo": "jaatayushh/ayushflix",
+  "webos": {
+    "appId": "space.nuvio.webos",
+    "assetPattern": "\\.ipk$"
+  },
+  "tizen": {
+    "appId": "Ayushflix1.Ayushflix",
+    "packageId": "Ayushflix1",
+    "appIds": [
+      "Ayushflix1.Ayushflix",
+      "Ayushflix1",
+      "NuvioTV001.NuvioTV",
+      "NuvioTV001",
+      "NuvioTV001.Nuvio",
+      "Nuvio",
+      "NuvioTV.NuvioTV",
+      "NuvioTV"
+    ],
+    "assetPattern": "\\.wgt$"
+  }
+}

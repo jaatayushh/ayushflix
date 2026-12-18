@@ -1,3 +1,4 @@
+import { requestAppExit } from "../../navigation/appExit.js";
 import { MediaServerRepository } from "../../../data/mediaserver/mediaServerRepository.js";
 /* eslint-disable no-unused-vars */
 import * as internals from "./libraryScreen.js";
@@ -40,6 +41,7 @@ export function createLibraryScreenMethods07() {
         action === "gotoSearch" ||
         action === "gotoDiscover" ||
         action === "gotoLibrary" ||
+        action === "gotoCalendar" ||
         action === "gotoPlugin" ||
         action === "gotoSettings" ||
         action === "gotoAccount"
@@ -212,7 +214,7 @@ export function createLibraryScreenMethods07() {
           return;
         }
         if (this.focusZone === "sidebar") {
-          Platform.exitApp();
+          requestAppExit();
         } else {
           await this.focusSidebarNode();
         }

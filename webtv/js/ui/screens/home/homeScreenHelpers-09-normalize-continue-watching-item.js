@@ -182,6 +182,7 @@ import {
   formatContentTypeLabel,
   formatCatalogRowTitle,
   limitTextToWordCount,
+  looksLikeRawContentIdTitle,
   parseCssPx,
   prettyId,
   uniqueNonEmptyValues
@@ -217,8 +218,8 @@ export function normalizeContinueWatchingItem(item) {
     id: String(item.contentId || item.id || "").trim(),
     contentId: String(item.contentId || item.id || "").trim(),
     videoId: item.videoId || null,
-    season: Number.isFinite(Number(item.season)) ? Number(item.season) : null,
-    episode: Number.isFinite(Number(item.episode)) ? Number(item.episode) : null,
+    season: item.season != null && item.season !== "" && Number.isFinite(Number(item.season)) ? Number(item.season) : null,
+    episode: item.episode != null && item.episode !== "" && Number.isFinite(Number(item.episode)) ? Number(item.episode) : null,
     positionMs: Number(item.positionMs || 0) || 0,
     durationMs: continueWatchingDurationMs(item),
     type,
@@ -270,8 +271,15 @@ export function isCloudContinueWatchingItem(item = {}) {
 
 export function isRawContinueWatchingTitle(item) {
   const contentId = String(item?.contentId || item?.id || "").trim();
+  const videoId = String(item?.videoId || "").trim();
   const title = firstNonEmpty(item?.title, item?.name);
-  return Boolean(title) && Boolean(contentId) && title === prettyId(contentId);
+  if (!title) {
+    return true;
+  }
+  if (Boolean(contentId) && title === prettyId(contentId)) {
+    return true;
+  }
+  return looksLikeRawContentIdTitle(title, contentId, videoId);
 }
 
 export function hasContinueWatchingArtwork(item) {
@@ -416,8 +424,10 @@ export function continueWatchingEnrichmentCacheKey(item = {}) {
       .trim()
       .toLowerCase() || "movie";
   const contentId = String(item.contentId || item.id || "").trim();
-  const season = item.season == null ? "" : String(Number(item.season || 0));
-  const episode = item.episode == null ? "" : String(Number(item.episode || 0));
+  const hasSeason = item.season != null && item.season !== "" && Number.isFinite(Number(item.season));
+  const hasEpisode = item.episode != null && item.episode !== "" && Number.isFinite(Number(item.episode));
+  const season = hasSeason ? String(Number(item.season)) : "";
+  const episode = hasEpisode ? String(Number(item.episode)) : "";
   return contentId ? `${type}:${contentId}:${season}:${episode}` : "";
 }
 

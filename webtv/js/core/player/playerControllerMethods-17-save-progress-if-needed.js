@@ -2,11 +2,17 @@
 import * as internals from "./playerController.js";
 
 export function createPlayerControllerMethods17() {
-  const { isShortPlaceholderDuration, WATCH_PROGRESS_SAVE_THRESHOLD_MS } = internals;
+  const { isShortPlaceholderDuration, WATCH_PROGRESS_SAVE_THRESHOLD_MS, WatchProgressSyncService } = internals;
 
   return {
     saveProgressIfNeeded() {
-      if (this.currentPlaybackIsLive === true || !this.playbackSessionActive || !this.isPlaying || this.isWebOsExactSeekInFlight?.()) {
+      if (
+        this.currentPlaybackIsLive === true ||
+        this.isLivePlaybackItemType?.() === true ||
+        !this.playbackSessionActive ||
+        !this.isPlaying ||
+        this.isWebOsExactSeekInFlight?.()
+      ) {
         return false;
       }
 
@@ -27,9 +33,11 @@ export function createPlayerControllerMethods17() {
       void this.flushProgress(positionMs, durationMs, false, context, {
         allowCloudSync: false,
         syncRemote: false
-      }).catch((error) => {
-        console.warn("Watch progress local checkpoint failed", error);
-      });
+      })
+        .then((saved) => (saved ? WatchProgressSyncService.pushLatest() : false))
+        .catch((error) => {
+          console.warn("Watch progress local checkpoint failed", error);
+        });
       return true;
     },
     cancelProgressSyncAfterSeek() {

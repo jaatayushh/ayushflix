@@ -20,6 +20,7 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.plugin.mpp.TestExecutable
 import org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeSimulatorTest
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompilationTask
+import org.jetbrains.kotlin.gradle.tasks.KotlinJvmCompile
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.net.URI
@@ -196,7 +197,6 @@ abstract class GenerateRuntimeConfigsTask : DefaultTask() {
                 |
                 |object ImdbEpisodeRatingsConfig {
                 |    const val IMDB_RATINGS_API_BASE_URL = "${props.getProperty("IMDB_RATINGS_API_BASE_URL", "")}" 
-                |    const val IMDB_TAPFRAME_API_BASE_URL = "${props.getProperty("IMDB_TAPFRAME_API_BASE_URL", "")}" 
                 |}
                 """.trimMargin()
             )
@@ -499,6 +499,7 @@ val iosDistributionSourceDir = if (iosDistribution == "full") {
 }
 val iosFrameworkBundleId = "com.nuvio.media"
 val nuvioEngineAppleFramework = rootProject.file("../nuvio-engine/platform/apple/NuvioEngine.xcframework")
+val nuvioUsenetAppleFramework = rootProject.file("../nuvio-usenet-engine/build/ios/NuvioUsenet.xcframework")
 val fullCommonSourceDir = project.file("src/fullCommonMain/kotlin")
 val fullPluginSourceDir = fullCommonSourceDir.resolve("com/nuvio/app/features/plugins")
 val fullTrailerSourceDir = fullCommonSourceDir.resolve("com/nuvio/app/features/trailer")
@@ -665,6 +666,7 @@ val macosPlayerBridgeCommand = if (missingMacosPlayerBridgeInputs.isNotEmpty()) 
           -I${shellQuote(macosLibmpvHeaders.asFile.absolutePath)} \
           -L"${'$'}{SWIFT_LIB}" \
           -L/usr/lib/swift \
+          -framework UniformTypeIdentifiers \
           -framework AppKit \
           -framework IOKit \
           -framework OpenGL \
@@ -952,6 +954,68 @@ abstract class GenerateNativeRuntimeIndexTask : DefaultTask() {
     }
 }
 
+// Built-in Usenet starts the engine executable that NuvioMedia/nuvio-usenet-engine built, tested
+// and published for its source. It is downloaded during a build, never at configuration time, and
+// verified against these checksums before it is packaged.
+val usenetEngineRelease = "usenet-desktop-7aa1cabcf859a259"
+val usenetEngineSha256 = mapOf(
+    "windows-x64" to "5e475c328efb57213430f89d19da590d105f40e0a8ad0f45dd4abb2c2c19a1f6",
+    "linux-x64" to "e9afe46ed82743dda1976c0971f44d220573febda83e2fbd7dcf23740914e6c4",
+    "macos-arm64" to "78634a5a019e4063f96be39cb789e1208cb11a40800460aa0cb7d01ab9f4dd90",
+    "macos-x64" to "4a59200b0e5eccbba2ba269e12ac9270a892147b0f2a46ef5337da96cfe17d15",
+)
+val isX64Host = System.getProperty("os.arch").lowercase() in setOf("amd64", "x86_64", "x64")
+// The engine exists for Windows and Linux on x64 and for both macOS architectures; other builds go without it.
+val usenetEngineTarget: String? = when {
+    isWindowsHost && isX64Host -> "windows-x64"
+    isLinuxHost && isX64Host -> "linux-x64"
+    isMacHost -> if (macosPlayerBridgeArch == "arm64") "macos-arm64" else "macos-x64"
+    else -> null
+}
+val usenetEngineFileName = if (isWindowsHost) "nuvio-usenet.exe" else "nuvio-usenet"
+val downloadUsenetEngine = tasks.register<DownloadUsenetEngineTask>("downloadUsenetEngine") {
+    enabled = usenetEngineTarget != null
+    val target = usenetEngineTarget ?: "none"
+    val asset = "nuvio-usenet-$target" + if (isWindowsHost) ".exe" else ""
+    url.set("https://github.com/NuvioMedia/nuvio-usenet-engine/releases/download/$usenetEngineRelease/$asset")
+    sha256.set(usenetEngineSha256[target].orEmpty())
+    outputFile.set(layout.buildDirectory.file("usenet-engine/$usenetEngineRelease/$target/$usenetEngineFileName"))
+}
+// The engine's own license and its dependencies' notices, as the Android app ships them.
+val usenetEngineLicenses = rootProject.layout.projectDirectory.dir("native/usenet/licenses")
+
+abstract class DownloadUsenetEngineTask : DefaultTask() {
+    @get:Input
+    abstract val url: Property<String>
+
+    @get:Input
+    abstract val sha256: Property<String>
+
+    @get:OutputFile
+    abstract val outputFile: RegularFileProperty
+
+    @TaskAction
+    fun download() {
+        val binary = outputFile.get().asFile
+        binary.parentFile.mkdirs()
+        val partial = File(binary.path + ".part")
+        val source = URI(url.get())
+        try {
+            source.toURL().openConnection().apply {
+                connectTimeout = 30_000
+                readTimeout = 60_000
+            }.getInputStream().use { input -> partial.outputStream().use { input.copyTo(it) } }
+            val digest = MessageDigest.getInstance("SHA-256")
+                .digest(partial.readBytes()).joinToString("") { "%02x".format(it) }
+            check(digest == sha256.get()) { "Checksum mismatch for $source" }
+            partial.setExecutable(true, false)
+            Files.move(partial.toPath(), binary.toPath(), StandardCopyOption.REPLACE_EXISTING)
+        } finally {
+            partial.delete()
+        }
+    }
+}
+
 val prepareMacosPlayerRuntime = tasks.register<Sync>("prepareMacosPlayerRuntime") {
     enabled = isMacHost
     from(bundledMacosLibmpvRuntimeDir) {
@@ -968,6 +1032,10 @@ val prepareMacosPlayerAppResources = tasks.register<Sync>("prepareMacosPlayerApp
         include("*.dylib")
     }
     from(layout.projectDirectory.file("src/desktopMain/native/macos/engine/libnuvio_engine.dylib"))
+    // Packaging signs executable resources with the app, as notarization requires.
+    from(downloadUsenetEngine) {
+        filePermissions { unix("rwxr-xr-x") }
+    }
     into(macosPlayerAppResourcesRoot.map { it.dir("macos/native/macos") })
 }
 
@@ -983,6 +1051,11 @@ tasks.withType<Jar>().configureEach {
         from(layout.projectDirectory.file("src/desktopMain/native/windows/engine/nuvio_engine.dll")) {
             into("native/windows")
         }
+        if (usenetEngineTarget != null) {
+            from(downloadUsenetEngine) {
+                into("native/windows")
+            }
+        }
     }
     if (isLinuxHost && name == "desktopJar") {
         dependsOn(buildLinuxPlayerBridge)
@@ -991,6 +1064,16 @@ tasks.withType<Jar>().configureEach {
         }
         from(layout.projectDirectory.file("src/desktopMain/native/linux/engine/libnuvio_engine.so")) {
             into("native/linux")
+        }
+        if (usenetEngineTarget != null) {
+            from(downloadUsenetEngine) {
+                into("native/linux")
+            }
+        }
+    }
+    if (name == "desktopJar") {
+        from(usenetEngineLicenses) {
+            into("licenses/usenet-engine")
         }
     }
 }
@@ -1114,8 +1197,36 @@ val downloadDesktopAudioSyncRuntime = sherpaOnnxDesktopJars.map { (jarName, jarS
     }
 }
 
+val desktopLauncher = javaToolchains.launcherFor {
+    languageVersion.set(JavaLanguageVersion.of(25))
+}
+
+tasks.withType<KotlinJvmCompile>().matching { it.name.endsWith("KotlinDesktop") }.configureEach {
+    kotlinJavaToolchain.toolchain.use(desktopLauncher)
+}
+
+tasks.withType<JavaExec>().matching { it.name == "desktopRun" }.configureEach {
+    javaLauncher.set(desktopLauncher)
+}
+
 tasks.withType<org.gradle.api.tasks.testing.Test>().matching { it.name == "desktopTest" }.configureEach {
+    javaLauncher.set(desktopLauncher)
     jvmArgs("--add-opens=java.desktop/java.awt.event=ALL-UNNAMED")
+    doFirst {
+        val profile = Files.createTempDirectory(temporaryDir.toPath(), "profile-").toFile()
+        systemProperty("user.home", profile.absolutePath)
+        environment("HOME", profile.absolutePath)
+        environment("XDG_CONFIG_HOME", profile.resolve("config").absolutePath)
+        environment("XDG_CACHE_HOME", profile.resolve("cache").absolutePath)
+        environment("APPDATA", profile.resolve("Roaming").absolutePath)
+        environment("LOCALAPPDATA", profile.resolve("Local").absolutePath)
+    }
+    if (usenetEngineTarget != null) {
+        // The engine host test starts the engine this build packages.
+        val usenetEngine = downloadUsenetEngine.flatMap { it.outputFile }
+        dependsOn(downloadUsenetEngine)
+        doFirst { systemProperty("nuvio.usenet.engine", usenetEngine.get().asFile.absolutePath) }
+    }
 }
 
 kotlin {
@@ -1153,6 +1264,7 @@ kotlin {
             "ios-arm64_x86_64-simulator"
         }
         val nuvioEngineSliceDirectory = nuvioEngineAppleFramework.resolve(nuvioEngineSlice)
+        val nuvioUsenetSliceDirectory = nuvioUsenetAppleFramework.resolve(nuvioEngineSlice)
         iosTarget.compilations.getByName("main") {
             cinterops {
                 create("commoncrypto") {
@@ -1171,6 +1283,14 @@ kotlin {
                         defFile(project.file("src/nativeInterop/cinterop/nuvioengine.def"))
                         compilerOpts("-I${nuvioEngineSliceDirectory.resolve("Headers").absolutePath}")
                         extraOpts("-libraryPath", nuvioEngineSliceDirectory.absolutePath)
+                    }
+                    check(nuvioUsenetSliceDirectory.resolve("libnuvio_usenet.a").isFile) {
+                        "Run scripts/prepare-ios-dependencies.sh for the Usenet engine XCFramework before compiling iOS Full."
+                    }
+                    create("nuviousenet") {
+                        defFile(project.file("src/nativeInterop/cinterop/nuviousenet.def"))
+                        compilerOpts("-I${nuvioUsenetSliceDirectory.resolve("Headers").absolutePath}")
+                        extraOpts("-libraryPath", nuvioUsenetSliceDirectory.absolutePath)
                     }
                 }
                 configureEach {
@@ -1198,6 +1318,7 @@ kotlin {
             if (iosDistribution == "full") {
                 linkerOpts(
                     "-lc++",
+                    "-lresolv",
                     "-framework", "Security",
                     "-framework", "SystemConfiguration",
                     "-framework", "CoreFoundation",
@@ -1209,6 +1330,9 @@ kotlin {
             val testEntitlements = project.file("src/iosTest/resources/keychain-test.entitlements")
             iosTarget.binaries.withType<TestExecutable>().configureEach {
                 linkerOpts("-sectcreate", "__TEXT", "__entitlements", testEntitlements.absolutePath)
+                if (iosDistribution == "full") {
+                    linkerOpts("-framework", "Security", "-framework", "SystemConfiguration")
+                }
                 linkTaskProvider.configure { inputs.file(testEntitlements) }
             }
         }
@@ -1219,6 +1343,7 @@ kotlin {
             kotlin.srcDir(generatedRuntimeConfigDir)
         }
         androidMain {
+            kotlin.srcDir("src/jvmSharedMain/kotlin")
             kotlin.srcDir(project.file(androidDistributionSourceDir))
             if (androidDistribution == "full") {
                 kotlin.srcDir(fullCommonSourceDir)
@@ -1265,6 +1390,7 @@ kotlin {
             }
         }
         val desktopMain by getting {
+            kotlin.srcDir("src/jvmSharedMain/kotlin")
             kotlin.srcDir(fullPluginSourceDir)
             kotlin.srcDir(fullTrailerSourceDir)
             kotlin.srcDir(
@@ -1282,6 +1408,7 @@ kotlin {
                 }
                 implementation(libs.kotlinx.coroutines.swing)
                 implementation(libs.ktor.client.cio)
+                implementation("com.google.re2j:re2j:1.8")
                 implementation("com.squareup.okhttp3:okhttp:4.12.0")
                 implementation(libs.quickjs.kt)
                 implementation(libs.ksoup)
@@ -1289,7 +1416,7 @@ kotlin {
                 implementation(libs.jna)
                 implementation(libs.dbus.java.core)
                 implementation(libs.dbus.java.transport.native.unixsocket)
-                implementation(files("libs/nuvio-engine-jvm-0.1.7.jar"))
+                implementation(files("libs/nuvio-engine-jvm-0.1.9.jar"))
                 implementation(
                     files(downloadDesktopAudioSyncRuntime.map { task -> task.flatMap { it.outputFile } })
                         .builtBy(downloadDesktopAudioSyncRuntime),
@@ -1330,6 +1457,9 @@ kotlin {
             implementation(compose.materialIconsExtended)
             implementation(libs.compose.ui)
             implementation(libs.compose.components.resources)
+            implementation(libs.compottie.lite.get().copy()) {
+                exclude(group = "org.jetbrains.skiko", module = "skiko")
+            }
             implementation(libs.compose.uiToolingPreview)
             implementation(libs.androidx.lifecycle.viewmodelCompose)
             implementation(libs.androidx.lifecycle.runtimeCompose)
@@ -1369,6 +1499,7 @@ tasks.matching {
 
 compose.desktop {
     application {
+        javaHome = desktopLauncher.get().metadata.installationPath.asFile.absolutePath
         mainClass = "com.nuvio.app.MainKt"
         val smokePlayerUrl = providers.gradleProperty("nuvio.desktop.smokePlayerUrl").orNull
             ?: System.getenv("NUVIO_DESKTOP_SMOKE_PLAYER_URL")
@@ -1405,7 +1536,7 @@ compose.desktop {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Exe, TargetFormat.Deb, TargetFormat.Rpm, TargetFormat.AppImage)
             packageName = "Ayushflix"
             packageVersion = desktopReleasePackageVersion
-            vendor = "Ayushflix"
+            vendor = "Ayush"
             if (isMacHost) {
                 appResourcesRootDir.set(macosPlayerAppResourcesRoot)
             }
@@ -1433,6 +1564,7 @@ compose.desktop {
                                 <key>CFBundleURLSchemes</key>
                                 <array>
                                     <string>ayushflix</string>
+                                    <string>nuvio</string>
                                     <string>stremio</string>
                                 </array>
                             </dict>
@@ -1458,7 +1590,7 @@ compose.desktop {
                 }
             }
             windows {
-                iconFile.set(project.file("src/desktopMain/resources/icons/nuvio-app-icon-transparent.ico"))
+                iconFile.set(project.file("src/desktopMain/resources/icons/app-icon-original-transparent.ico"))
                 upgradeUuid = windowsMsiUpgradeUuid
                 shortcut = true
                 menu = true
@@ -1466,7 +1598,7 @@ compose.desktop {
             }
             linux {
                 iconFile.set(project.file("src/desktopMain/resources/icons/nuvio-app-icon-transparent.png"))
-                debMaintainer = "contact@nuvio.tv"
+                debMaintainer = "contact@ayushflix.app"
                 appRelease = "1"
                 shortcut = true
                 menuGroup = "Ayushflix"

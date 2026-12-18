@@ -1,5 +1,5 @@
+import { isPromotionalOrDonationStream } from "../../../core/streams/streamFilters.js";
 import { canResolveMediaServerStream } from "../../../data/mediaserver/mediaServerRepository.js";
-import { isDashStream, isPromotionalOrDonationStream } from "../../../core/streams/streamFilters.js";
 import { Router } from "../../navigation/routerState.js";
 
 import { ScreenUtils } from "../../navigation/screen.js";
@@ -27,6 +27,7 @@ import { orderSourceNames, orderStreamsByAddonOrder } from "../../../core/stream
 import { buildStreamResumeIdentity } from "../../../core/streams/streamResumeIdentity.js";
 
 import { DirectDebridResolver } from "../../../core/debrid/directDebridResolver.js";
+import { UsenetResolver } from "../../../core/usenet/usenetResolver.js";
 
 import { DirectDebridStreamPreparer, directDebridPreparationKey } from "../../../core/debrid/directDebridStreamPreparer.js";
 
@@ -123,6 +124,13 @@ export function flattenStreams(streamResult) {
         infoHash: stream.infoHash || null,
         fileIdx: stream.fileIdx ?? null,
         engineFs: stream.engineFs || stream.raw?.engineFs || null,
+        nzbUrl: stream.nzbUrl || stream.raw?.nzbUrl || null,
+        servers: Array.isArray(stream.servers) ? stream.servers : (Array.isArray(stream.raw?.servers) ? stream.raw.servers : []),
+        builtInUsenet: Boolean(stream.builtInUsenet || stream.raw?.builtInUsenet || stream.nzbUrl || stream.raw?.nzbUrl),
+        usenetSeason: stream.usenetSeason ?? stream.raw?.usenetSeason ?? null,
+        usenetEpisode: stream.usenetEpisode ?? stream.raw?.usenetEpisode ?? null,
+        fileMustInclude: stream.fileMustInclude || stream.raw?.fileMustInclude || null,
+        builtInUsenetRank: stream.builtInUsenetRank ?? stream.raw?.builtInUsenetRank ?? null,
         externalUrl: stream.externalUrl || null,
         behaviorHints: stream.behaviorHints || null,
         sources: Array.isArray(stream.sources) ? stream.sources : [],
@@ -152,10 +160,10 @@ export function flattenStreams(streamResult) {
         raw: stream
       };
       if (
-        !isDashStream(entry) &&
         !isPromotionalOrDonationStream(entry) &&
         (canResolveMediaServerStream(entry) ||
           DirectDebridResolver.shouldListStream(entry) ||
+          UsenetResolver.canResolveStream(entry) ||
           WebOsEngineFsResolver.canResolveStream(entry) ||
           TizenStreamingServerResolver.canResolveStream(entry))
       ) {
@@ -187,22 +195,6 @@ export function mergeStreamItems(existing = [], incoming = []) {
   (existing || []).forEach(push);
   (incoming || []).forEach(push);
   return order.map((key) => byKey.get(key));
-}
-
-export function getAddonBadgeLabel(name = "") {
-  const cleaned = String(name || "").trim();
-  if (!cleaned) {
-    return "A";
-  }
-  if (/torrentio|torbox|torrent/i.test(cleaned)) {
-    return "µ";
-  }
-  const letters = cleaned
-    .split(/\s+/)
-    .map((part) => part.charAt(0).toUpperCase())
-    .join("")
-    .slice(0, 2);
-  return letters || cleaned.charAt(0).toUpperCase();
 }
 
 export async function ensureAddonLogoImageProxyReady() {

@@ -3,6 +3,7 @@
 package com.nuvio.tv.ui.screens.stream
 
 import com.nuvio.tv.core.streams.StreamFilters
+import com.nuvio.tv.core.streams.StreamRecommendationEngine
 
 import com.nuvio.tv.ui.util.towardEnd
 import com.nuvio.tv.ui.util.isRtlLayout
@@ -501,6 +502,7 @@ fun StreamScreen(
                     resumeText = resumeText,
                     error = uiState.error,
                     streams = uiState.filteredStreams,
+                    recommendedStreamKey = uiState.recommendedStreamKey,
                     availableAddons = uiState.availableAddons,
                     sourceChips = uiState.sourceChips,
                     selectedAddonFilter = uiState.selectedAddonFilter,
@@ -811,6 +813,7 @@ private fun RightStreamSection(
     resumeText: String?,
     error: String?,
     streams: List<Stream>,
+    recommendedStreamKey: String? = null,
     availableAddons: List<String>,
     sourceChips: List<SourceChipItem>,
     selectedAddonFilter: String?,
@@ -1025,6 +1028,7 @@ private fun RightStreamSection(
                         else -> {
                             StreamsList(
                                 streams = streams,
+                                recommendedStreamKey = recommendedStreamKey,
                                 sharedStream = sharedStream,
                                 partySource = partySource,
                                 onSharedStreamSelected = onSharedStreamSelected,
@@ -1148,6 +1152,7 @@ private fun EmptyState() {
 @Composable
 private fun StreamsList(
     streams: List<Stream>,
+    recommendedStreamKey: String? = null,
     sharedStream: SharedStream?,
     partySource: PartySource?,
     onSharedStreamSelected: (Stream) -> Unit,
@@ -1359,12 +1364,15 @@ private fun StreamsList(
             ) {
                 StreamProviderHeader(streamProviderHeader(stream, streams.getOrNull(index - 1)))
                 val isPartySource = partySource?.matches(stream) == true
+                val isRecommended = !recommendedStreamKey.isNullOrBlank() &&
+                    StreamRecommendationEngine.recommendationKey(stream) == recommendedStreamKey
                 StreamCard(
                     stream = stream,
                     showFileSizeBadges = showFileSizeBadges,
                     showAddonLogo = showAddonLogo,
                     badgePlacement = badgePlacement,
                     reserveBadgeSpace = hasBadgeRules && stream.badges.isEmpty(),
+                    isRecommended = isRecommended,
                     label = partySourceLabel.takeIf { isPartySource },
                     onClick = { onStreamSelected(stream) },
                     focusRequester = when {
@@ -1408,6 +1416,7 @@ private fun StreamCard(
     onFocusChanged: ((Boolean) -> Unit)? = null,
     onUpKey: (() -> Unit)? = null,
     outlined: Boolean = false,
+    isRecommended: Boolean = false,
     label: String? = null
 ) {
     val context = LocalContext.current
@@ -1473,20 +1482,24 @@ private fun StreamCard(
                 } else false
             } else Modifier),
         colors = CardDefaults.colors(
-            containerColor = NuvioTheme.colors.BackgroundElevated,
-            focusedContainerColor = NuvioTheme.colors.BackgroundElevated
+            containerColor = if (isRecommended) Color(0xFF14532D).copy(alpha = 0.35f) else NuvioTheme.colors.BackgroundElevated,
+            focusedContainerColor = if (isRecommended) Color(0xFF14532D).copy(alpha = 0.50f) else NuvioTheme.colors.BackgroundElevated
         ),
         shape = CardDefaults.shape(shape = cardShape),
         border = if (hasGradientFocusRing) {
             CardDefaults.border(
-                border = outlineBorder(outlined, cardShape),
+                border = outlineBorder(outlined, isRecommended, cardShape),
                 focusedBorder = Border(
-                    border = NuvioTheme.focusRing.border(NuvioTheme.spacing.xxs),
+                    border = if (isRecommended) {
+                        BorderStroke(2.dp, Color(0xFF22C55E))
+                    } else {
+                        NuvioTheme.focusRing.border(NuvioTheme.spacing.xxs)
+                    },
                     shape = cardShape
                 )
             )
         } else {
-            CardDefaults.border(border = outlineBorder(outlined, cardShape))
+            CardDefaults.border(border = outlineBorder(outlined, isRecommended, cardShape))
         },
         scale = CardDefaults.scale(focusedScale = 1f)
     ) {
@@ -1529,6 +1542,23 @@ private fun StreamCard(
                         ),
                         color = NuvioTheme.colors.TextPrimary
                     )
+                    if (isRecommended) {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(Color(0xFF16A34A))
+                                .padding(horizontal = 10.dp, vertical = 3.dp)
+                        ) {
+                            Text(
+                                text = "Recommended",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontWeight = FontWeight.SemiBold
+                                ),
+                                color = Color.White,
+                                maxLines = 1
+                            )
+                        }
+                    }
                     if (label != null) {
                         Text(
                             text = label,
@@ -1572,14 +1602,17 @@ private fun StreamCard(
 }
 
 @Composable
-private fun outlineBorder(outlined: Boolean, shape: RoundedCornerShape): Border =
-    if (outlined) {
-        Border(
+private fun outlineBorder(outlined: Boolean, isRecommended: Boolean, shape: RoundedCornerShape): Border =
+    when {
+        isRecommended -> Border(
+            border = BorderStroke(2.dp, Color(0xFF22C55E)),
+            shape = shape
+        )
+        outlined -> Border(
             border = BorderStroke(NuvioTheme.spacing.hairline, NuvioTheme.colors.Primary.copy(alpha = 0.65f)),
             shape = shape
         )
-    } else {
-        Border.None
+        else -> Border.None
     }
 
 @Composable

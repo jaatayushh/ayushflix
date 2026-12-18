@@ -1,6 +1,9 @@
 /* Transport repairs for the vendored EngineFS proxy. ES5 for TV service runtimes. */
 module.exports = function patchPlaybackProxy(source) {
   source = require("./proxy-redirect-report-patch.cjs")(source);
+  source = require("./playback-user-agent-fallback-patch.cjs")(source);
+  source = require("./playback-http2-fallback-patch.cjs")(source);
+  source = require("./playback-connection-reuse-patch.cjs")(source);
   if (source.indexOf("/* NUVIO_FIX_PROXY */") !== -1) return source;
 
   function replaceOnce(target, replacement) {
@@ -12,9 +15,11 @@ module.exports = function patchPlaybackProxy(source) {
   }
 
   // node-fetch rejects an HTTPS agent for an HTTP destination, including redirects.
+  // Match Android PlayerPlaybackNetworking.kt's 15 s socket timeout so unreachable
+  // upstream hosts fail cleanly instead of hanging in SYN_SENT (~127 s).
   replaceOnce(
     'agent:httpsAgent,redirect:"manual"',
-    'agent:dest.protocol==="https:"?httpsAgent:void 0,redirect:"manual"'
+    'agent:dest.protocol==="https:"?httpsAgent:void 0,redirect:"manual",timeout:15000'
   );
 
   // Resolve every playlist URI against the final manifest, including ../ and query-only URIs.
@@ -74,5 +79,6 @@ module.exports = function patchPlaybackProxy(source) {
     "res.writeHead(result.status,responseHeaders)",
     'res.writeHead(result.status,Object.keys(responseHeaders).reduce(function(out,key){out[String(key).replace(/(^|-)([a-z])/g,function(_,dash,letter){return dash+letter.toUpperCase()})]=responseHeaders[key];return out},{}))'
   );
+  source = require("./playback-redirect-pinning-patch.cjs")(source);
   return source + "\n/* NUVIO_FIX_PROXY */\n";
 };

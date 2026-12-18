@@ -124,6 +124,20 @@ export function renderImageBadgeChip(badge = {}) {
   `;
 }
 
+function renderContainerLogoSvg(name) {
+  const key = String(name || "").trim().toUpperCase();
+  if (key === "DASH") {
+    return `<svg class="stream-badge-logo" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="9" width="2.6" height="5" rx="0.8" fill="currentColor"/><rect x="6.7" y="5.5" width="2.6" height="8.5" rx="0.8" fill="currentColor"/><rect x="11.4" y="2" width="2.6" height="12" rx="0.8" fill="currentColor"/></svg>`;
+  }
+  if (key === "MP4") {
+    return `<svg class="stream-badge-logo" viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="2.4" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M6.4 5.3L11.2 8L6.4 10.7Z" fill="currentColor"/></svg>`;
+  }
+  if (key === "MKV") {
+    return `<svg class="stream-badge-logo" viewBox="0 0 16 16" aria-hidden="true"><rect x="1.8" y="2.2" width="12.4" height="11.6" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M4.2 5.4V10.6M11.8 5.4V10.6M4.2 5.4L8 8.4L11.8 5.4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  }
+  return "";
+}
+
 export function renderLabelBadgeChip(badge = {}) {
   const name = String(badge?.name || "").trim();
   if (!name) {
@@ -133,7 +147,8 @@ export function renderLabelBadgeChip(badge = {}) {
   const outlineColor = normalizeStreamBadgeChipColor(badge.borderColor) || "#475569";
   const textColor = normalizeStreamBadgeChipColor(badge.textColor) || "#FFFFFF";
   const style = `background:${backgroundColor};border-color:${outlineColor};color:${textColor};`;
-  return `<span class="stream-route-stream-badge label" style="${escapeHtml(style)}">${escapeHtml(name)}</span>`;
+  const logoSvg = renderContainerLogoSvg(name);
+  return `<span class="stream-route-stream-badge label${logoSvg ? " with-logo" : ""}" style="${escapeHtml(style)}">${logoSvg}${escapeHtml(name)}</span>`;
 }
 
 export function renderImportedStreamBadgeChipContents(stream = {}, badges = [], showFileSizeBadges = true) {

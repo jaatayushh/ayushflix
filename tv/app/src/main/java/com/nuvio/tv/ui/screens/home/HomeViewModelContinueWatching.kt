@@ -503,7 +503,13 @@ internal fun HomeViewModel.loadContinueWatchingPipeline() {
                                     backdrop = cached.backdrop ?: progress.backdrop,
                                     poster = cached.poster ?: progress.poster,
                                     logo = cached.logo ?: progress.logo,
-                                    name = cached.name.takeIf { it.isNotBlank() } ?: progress.name,
+                                    name = cached.name.takeIf {
+                                        !com.nuvio.tv.data.repository.looksLikeRawContinueWatchingTitle(
+                                            it,
+                                            progress.contentId,
+                                            progress.videoId
+                                        )
+                                    } ?: progress.name,
                                     // The last shown title is the enriched one. A title from remote
                                     // progress (e.g. Trakt or Simkl) is never replaced by it, so
                                     // preferring that one swapped the title on every launch.
@@ -2049,8 +2055,22 @@ private suspend fun HomeViewModel.buildNextUpItem(
     }
     val seedMeta = resolveMetaForProgress(progress, cwMetaCache, debug)
 
-    val name = progress.name.trim().takeIf { it.isNotEmpty() }
-        ?: seedMeta?.name
+    val name = progress.name.trim().takeIf {
+        !com.nuvio.tv.data.repository.looksLikeRawContinueWatchingTitle(
+            it,
+            progress.contentId,
+            progress.videoId
+        )
+    }
+        ?: seedMeta?.name?.takeIf {
+            !com.nuvio.tv.data.repository.looksLikeRawContinueWatchingTitle(
+                it,
+                progress.contentId,
+                progress.videoId
+            )
+        }
+        ?: seedMeta?.name?.takeIf { it.isNotBlank() }
+        ?: progress.name.trim().takeIf { it.isNotEmpty() }
         ?: progress.contentId
     val releaseState = resolveNextUpReleaseState(
         seedProgress = progress,
@@ -2156,6 +2176,22 @@ private suspend fun HomeViewModel.enrichInProgressItem(
     } else null
 
     val settings = currentTmdbSettings
+    val resolvedName = (if (settings.useBasicInfo) tmdbData?.name ?: meta.name else meta.name)
+        .takeIf {
+            !com.nuvio.tv.data.repository.looksLikeRawContinueWatchingTitle(
+                it,
+                item.progress.contentId,
+                item.progress.videoId
+            )
+        }
+        ?: item.progress.name.takeIf {
+            !com.nuvio.tv.data.repository.looksLikeRawContinueWatchingTitle(
+                it,
+                item.progress.contentId,
+                item.progress.videoId
+            )
+        }
+        ?: if (settings.useBasicInfo) tmdbData?.name ?: meta.name else meta.name
     item.copy(
         progress = item.progress.copy(
             videoId = if (item.progress.source != WatchProgress.SOURCE_LOCAL && video != null) {
@@ -2163,7 +2199,7 @@ private suspend fun HomeViewModel.enrichInProgressItem(
             } else {
                 item.progress.videoId
             },
-            name = if (settings.useBasicInfo) tmdbData?.name ?: meta.name else meta.name,
+            name = resolvedName,
             poster = item.progress.poster ?: meta.poster.normalizeImageUrl() ?: if (settings.useArtwork) tmdbData?.poster.normalizeImageUrl() else null,
             backdrop = if (settings.useArtwork) tmdbData?.backdrop.normalizeImageUrl() ?: meta.backdropUrl.normalizeImageUrl() ?: item.progress.backdrop else meta.backdropUrl.normalizeImageUrl() ?: item.progress.backdrop,
             logo = if (settings.useArtwork) tmdbData?.logo.normalizeImageUrl() ?: meta.logo.normalizeImageUrl() ?: item.progress.logo else meta.logo.normalizeImageUrl() ?: item.progress.logo,
@@ -3571,7 +3607,9 @@ internal fun reusableNextUpOverlay(
  * title (e.g. the Simkl one) between the two. Episode fields are left to the new episode.
  */
 internal fun NextUpInfo.withSeriesFieldsFrom(source: NextUpInfo): NextUpInfo = copy(
-    name = source.name.takeIf { it.isNotBlank() } ?: name,
+    name = source.name.takeIf {
+        !com.nuvio.tv.data.repository.looksLikeRawContinueWatchingTitle(it, contentId, videoId)
+    } ?: name,
     poster = source.poster ?: poster,
     backdrop = source.backdrop ?: backdrop,
     logo = source.logo ?: logo,
@@ -3583,7 +3621,13 @@ internal fun NextUpInfo.withSeriesFieldsFrom(source: NextUpInfo): NextUpInfo = c
 
 /** [withSeriesFieldsFrom] for a card that was in progress, e.g. an episode marked watched mid-way. */
 internal fun NextUpInfo.withSeriesFieldsFrom(source: ContinueWatchingItem.InProgress): NextUpInfo = copy(
-    name = source.progress.name.takeIf { it.isNotBlank() } ?: name,
+    name = source.progress.name.takeIf {
+        !com.nuvio.tv.data.repository.looksLikeRawContinueWatchingTitle(
+            it,
+            source.progress.contentId,
+            source.progress.videoId
+        )
+    } ?: name,
     poster = source.progress.poster ?: poster,
     backdrop = source.progress.backdrop ?: backdrop,
     logo = source.progress.logo ?: logo,

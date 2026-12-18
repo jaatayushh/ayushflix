@@ -35,15 +35,33 @@ object MemberAccessRepository {
     private var verifiedAtMs = 0L
 
     fun ensureStarted() {
+        if (started) return
         started = true
-        _access.value = MemberAccess.None
+        hydrateCachedAccess()
+        scope.launch {
+            combine(AuthRepository.state, refreshGeneration) { auth, _ -> auth }
+                .collectLatest(::loadAccess)
+        }
+        scope.launch {
+            while (true) {
+                delay(VerificationIntervalMs)
+                refreshIfStale()
+            }
+        }
     }
 
     fun refresh() {
-        _access.value = MemberAccess.None
+        ensureStarted()
+        refreshGeneration.value += 1L
     }
 
-    fun refreshIfStale() = Unit
+    fun refreshIfStale() {
+        ensureStarted()
+        val auth = AuthRepository.state.value as? AuthState.Authenticated ?: return
+        if (auth.isAnonymous) return
+        val now = EpisodeReleaseDatePlatform.nowEpochMs()
+        if (verifiedUserId != auth.userId || now - verifiedAtMs >= VerificationIntervalMs) refresh()
+    }
 
     fun clearLocalState() {
         _access.value = MemberAccess.None

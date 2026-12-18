@@ -190,6 +190,7 @@ import {
 import {
   nextUpReleaseTimestamp,
   parseEpisodeReleaseDateForContinueWatching,
+  parseEpisodeReleaseCalendarDateForContinueWatching,
   buildNextUpAirDateStatus
 } from "./homeScreenHelpers-07-map-absolute-watched-episode-keys.js";
 import { t, resolveImdbRating } from "./homeScreenHelpers-01-modern-sidebar-pill-auto-collapse-ms.js";
@@ -256,8 +257,48 @@ export function shouldShowNextUpEpisodeForContinueWatching(candidate = {}, ancho
   return daysUntil <= CW_NEXT_UP_NEW_SEASON_UNAIRED_WINDOW_DAYS;
 }
 
+export function buildPremiereAirDateStatus(item = {}) {
+  const releaseValue = firstNonEmpty(item?.released, item?.releaseInfo);
+  const releaseDate = parseEpisodeReleaseCalendarDateForContinueWatching(releaseValue);
+  if (!releaseDate) {
+    return "";
+  }
+  const today = new Date();
+  const days = Math.round(
+    (Date.UTC(releaseDate.getFullYear(), releaseDate.getMonth(), releaseDate.getDate()) -
+      Date.UTC(today.getFullYear(), today.getMonth(), today.getDate())) /
+      (24 * 60 * 60 * 1000)
+  );
+  if (days === 0) {
+    return t("cw_premiere_today", {}, "Premieres Today");
+  }
+  if (days === 1) {
+    return t("cw_premiere_tomorrow", {}, "Premieres Tomorrow");
+  }
+  if (days > 1 && days <= 7) {
+    return t("cw_premiere_in_days", [days], "Premieres in %1$d Days");
+  }
+  const dateLabel = new Date(releaseValue);
+  return releaseValue
+    ? t(
+        "cw_premiere_date",
+        [
+          Number.isNaN(dateLabel.getTime())
+            ? String(releaseValue).match(/\b\d{4}-\d{2}-\d{2}\b/)?.[0] || String(releaseValue)
+            : dateLabel.toLocaleDateString(I18n.getLocale(), { month: "long", day: "numeric", year: "numeric" })
+        ],
+        "Premieres %1$s"
+      )
+    : "";
+}
+
 export function buildProgressStatus(item) {
   if (item?.isNextUp) {
+    if (item?.isPremiere) {
+      return item?.hasAired === false
+        ? buildPremiereAirDateStatus(item) || t("cw_premiere", {}, "Premiere")
+        : t("cw_premiere", {}, "Premiere");
+    }
     if (item?.isReleaseAlert) {
       return item?.isNewSeasonRelease ? t("cw_new_season", {}, "New Season") : t("cw_new_episode", {}, "New Episode");
     }
@@ -342,5 +383,27 @@ export function normalizeCatalogItem(item, fallbackType = "movie") {
     status: firstNonEmpty(item.status),
     language: firstNonEmpty(item.language),
     country: firstNonEmpty(item.country)
+  };
+}
+
+// The identity fields normalizeCatalogItem would produce (id, videoId,
+// contentId, title, name, type, apiType, season, episode), without copying the
+// whole item. buildHeroIdentity runs several times per D-pad press; on
+// webOS 3.x (Chromium 38) the object spread runs through core-js. Keep in step
+// with normalizeCatalogItem above.
+export function getCatalogItemIdentityFields(item, fallbackType = "movie") {
+  if (!item) {
+    return null;
+  }
+  return {
+    id: String(item.id || "").trim(),
+    videoId: item.videoId,
+    contentId: item.contentId,
+    title: item.title,
+    name: firstNonEmpty(item.name, item.title, prettyId(item.id)),
+    type: String(item.type || item.apiType || fallbackType || "movie").trim() || "movie",
+    apiType: String(item.apiType || item.type || fallbackType || "movie").trim() || "movie",
+    season: item.season,
+    episode: item.episode
   };
 }

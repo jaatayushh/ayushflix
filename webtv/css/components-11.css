@@ -237,6 +237,19 @@
   padding-bottom: 16px;
 }
 
+.library-type-section + .library-type-section {
+  margin-top: 48px;
+}
+
+.library-type-section-title {
+  margin: 0 0 24px;
+  padding: 0 4px;
+  font-size: 40px;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--text-color);
+}
+
 .library-grid {
   display: grid;
   /* Android TV uses GridCells.Adaptive(minSize = 126.dp): keep the poster
@@ -367,6 +380,29 @@
   display: block;
 }
 
+.title-library-badge {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 4;
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  background: var(--player-accent-gradient, var(--secondary-color));
+  color: var(--on-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 14px 24px rgba(0, 0, 0, 0.3);
+  pointer-events: none;
+}
+
+.title-library-badge-svg {
+  width: 24px;
+  height: 24px;
+  display: block;
+}
+
 .library-empty-state {
   min-height: 640px;
   display: flex;
@@ -453,7 +489,7 @@
 }
 
 .library-dialog {
-  width: min(1240px, calc(100vw - 96px));
+  width: min(878px, calc(100vw - 96px));
   max-height: min(88vh, 1520px);
   overflow-y: auto;
   border-radius: 32px;

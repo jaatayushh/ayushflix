@@ -73,6 +73,41 @@ import javax.inject.Singleton
 
 private const val REMOTE_PROGRESS_WRITE_DEDUP_WINDOW_MS = 5_000L
 
+private val RawImdbIdRegex = Regex("^tt\\d{5,}$", RegexOption.IGNORE_CASE)
+private val RawPrefixedIdRegex = Regex(
+    "^(imdb|tmdb|trakt|mal|kitsu|anilist|anidb|tvdb|yt_id|youtube|server|cloud|local|nuvio|http|https|urn):\\S+$",
+    RegexOption.IGNORE_CASE
+)
+private val RawColonNumericIdRegex = Regex("^[^\\s:]{2,}:\\d+(?::\\d+)*$")
+private val RawUuidRegex = Regex("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", RegexOption.IGNORE_CASE)
+private val RawHexIdRegex = Regex("^[0-9a-f]{8,}$", RegexOption.IGNORE_CASE)
+private val RawOpaqueTokenRegex = Regex("^(?=.*\\d)(?=.*[a-zA-Z])[a-zA-Z0-9_-]{9,}$")
+
+internal fun looksLikeRawContinueWatchingTitle(
+    candidate: String?,
+    contentId: String?,
+    videoId: String? = null
+): Boolean {
+    val trimmed = candidate?.trim().orEmpty()
+    if (trimmed.isEmpty()) return true
+    val cleanContentId = contentId?.trim().orEmpty()
+    if (cleanContentId.isNotEmpty()) {
+        if (trimmed.equals(cleanContentId, ignoreCase = true)) return true
+        if (':' in cleanContentId) {
+            val suffix = cleanContentId.substringAfterLast(':').trim()
+            if (suffix.isNotEmpty() && trimmed.equals(suffix, ignoreCase = true)) return true
+        }
+    }
+    val cleanVideoId = videoId?.trim().orEmpty()
+    if (cleanVideoId.isNotEmpty() && trimmed.equals(cleanVideoId, ignoreCase = true)) return true
+    return RawImdbIdRegex.matches(trimmed) ||
+        RawPrefixedIdRegex.matches(trimmed) ||
+        RawColonNumericIdRegex.matches(trimmed) ||
+        RawUuidRegex.matches(trimmed) ||
+        RawHexIdRegex.matches(trimmed) ||
+        RawOpaqueTokenRegex.matches(trimmed)
+}
+
 private data class RemoteProgressWriteKey(
     val profileId: Int,
     val progressKey: String
@@ -317,38 +352,45 @@ class WatchProgressRepositoryImpl @Inject constructor(
 
         val idCandidates = buildList {
             add(contentId)
-            if (contentId.startsWith("tmdb:")) add(contentId.substringAfter(':'))
-            if (contentId.startsWith("trakt:")) add(contentId.substringAfter(':'))
+            if (contentId.startsWith("tmdb:", ignoreCase = true)) add(contentId.substringAfter(':'))
+            if (contentId.startsWith("trakt:", ignoreCase = true)) add(contentId.substringAfter(':'))
+            if (contentId.startsWith("imdb:", ignoreCase = true)) add(contentId.substringAfter(':'))
         }.distinct()
 
-        for (type in typeCandidates) {
-            for (candidateId in idCandidates) {
-                val result = withTimeoutOrNull(3500) {
-                    metaRepository.getMetaFromPrimaryAddon(type = type, id = candidateId)
-                        .first { it !is NetworkResult.Loading }
-                } ?: continue
+        for (useAllAddons in listOf(false, true)) {
+            for (type in typeCandidates) {
+                for (candidateId in idCandidates) {
+                    val result = withTimeoutOrNull(3500) {
+                        val flow = if (useAllAddons) {
+                            metaRepository.getMetaFromAllAddons(type = type, id = candidateId)
+                        } else {
+                            metaRepository.getMetaFromPrimaryAddon(type = type, id = candidateId)
+                        }
+                        flow.first { it !is NetworkResult.Loading }
+                    } ?: continue
 
-                val meta = (result as? NetworkResult.Success)?.data ?: continue
-                val episodes = meta.videos
-                    .mapNotNull { video ->
-                        val season = video.season ?: return@mapNotNull null
-                        val episode = video.episode ?: return@mapNotNull null
-                        (season to episode) to EpisodeMetadata(
-                            title = video.title,
-                            thumbnail = video.thumbnail,
-                            runtimeMs = (video.runtime ?: 0).toLong() * 60_000L
-                        )
-                    }
-                    .toMap()
+                    val meta = (result as? NetworkResult.Success)?.data ?: continue
+                    val episodes = meta.videos
+                        .mapNotNull { video ->
+                            val season = video.season ?: return@mapNotNull null
+                            val episode = video.episode ?: return@mapNotNull null
+                            (season to episode) to EpisodeMetadata(
+                                title = video.title,
+                                thumbnail = video.thumbnail,
+                                runtimeMs = (video.runtime ?: 0).toLong() * 60_000L
+                            )
+                        }
+                        .toMap()
 
-                return ContentMetadata(
-                    name = meta.name,
-                    poster = meta.poster,
-                    backdrop = meta.backdropUrl,
-                    logo = meta.logo,
-                    episodes = episodes,
-                    runtimeMs = parseRuntimeToMs(meta.runtime)
-                )
+                    return ContentMetadata(
+                        name = meta.name,
+                        poster = meta.poster,
+                        backdrop = meta.backdropUrl,
+                        logo = meta.logo,
+                        episodes = episodes,
+                        runtimeMs = parseRuntimeToMs(meta.runtime)
+                    )
+                }
             }
         }
         return null
@@ -364,7 +406,9 @@ class WatchProgressRepositoryImpl @Inject constructor(
         } else {
             null
         }
-        val shouldOverrideName = progress.name.isBlank() || progress.name == progress.contentId
+        val safeMetadataName = metadata.name
+            ?.takeIf { it.isNotBlank() && !looksLikeRawContinueWatchingTitle(it, progress.contentId, progress.videoId) }
+        val shouldOverrideName = looksLikeRawContinueWatchingTitle(progress.name, progress.contentId, progress.videoId)
         val backdrop = progress.backdrop
             ?: metadata.backdrop
             ?: episodeMeta?.thumbnail
@@ -373,7 +417,7 @@ class WatchProgressRepositoryImpl @Inject constructor(
         val runtimeMs = episodeRuntimeMs.takeIf { it > 0 } ?: metadata.runtimeMs
 
         return progress.copy(
-            name = if (shouldOverrideName) metadata.name ?: progress.name else progress.name,
+            name = if (shouldOverrideName) safeMetadataName ?: progress.name else progress.name,
             poster = progress.poster ?: metadata.poster,
             backdrop = backdrop,
             logo = progress.logo ?: metadata.logo,
@@ -486,7 +530,8 @@ class WatchProgressRepositoryImpl @Inject constructor(
                         val needsMetadata = items.filter { progress ->
                             val key = ProfileContentKey(profileId, progress.contentId)
                             (progress.poster == null || progress.backdrop == null ||
-                                progress.episodeTitle == null) &&
+                                progress.episodeTitle == null ||
+                                looksLikeRawContinueWatchingTitle(progress.name, progress.contentId, progress.videoId)) &&
                                 synchronized(hydratedProgressKeys) { key !in hydratedProgressKeys } &&
                                 canAttemptMetadata(key)
                         }
@@ -497,7 +542,8 @@ class WatchProgressRepositoryImpl @Inject constructor(
                         .onEach { items ->
                             val needsArtwork = items.filter { progress ->
                                 val key = ProfileContentKey(profileId, progress.contentId)
-                                progress.poster == null && progress.backdrop == null &&
+                                ((progress.poster == null && progress.backdrop == null) ||
+                                    looksLikeRawContinueWatchingTitle(progress.name, progress.contentId, progress.videoId)) &&
                                     synchronized(hydratedProgressKeys) { key !in hydratedProgressKeys } &&
                                     canAttemptMetadata(key)
                             }
@@ -1440,16 +1486,19 @@ class WatchProgressRepositoryImpl @Inject constructor(
                     posterToSave = tmdbImages?.posterUrl
                 }
 
+                val safeMetadataName = metadata.name
+                    ?.takeIf { it.isNotBlank() && !looksLikeRawContinueWatchingTitle(it, progress.contentId, progress.videoId) }
+                val hasRawTitle = looksLikeRawContinueWatchingTitle(progress.name, progress.contentId, progress.videoId)
                 val hasNewData = posterToSave != null || backdropToSave != null
-                    || metadata.logo != null || durationMs > 0
+                    || metadata.logo != null || durationMs > 0 || (hasRawTitle && safeMetadataName != null)
                 if (hasNewData) {
                     watchProgressPreferences.saveProgress(
                         progress.copy(
                             poster = posterToSave,
                             backdrop = backdropToSave,
                             logo = progress.logo ?: metadata.logo,
-                            name = progress.name.takeIf { it.isNotBlank() && it != progress.contentId }
-                                ?: metadata.name ?: progress.name,
+                            name = progress.name.takeIf { !looksLikeRawContinueWatchingTitle(it, progress.contentId, progress.videoId) }
+                                ?: safeMetadataName ?: progress.name,
                             duration = if (durationMs > 0) durationMs else progress.duration
                         ),
                         profileId = profileId

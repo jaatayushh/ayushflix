@@ -299,26 +299,33 @@ export const SECTION_META = [
     labelKey: "settings.sections.appearance.label",
     subtitleKey: "settings.sections.appearance.subtitle"
   },
-  { id: "ambient", labelKey: "ambient_mode_title", subtitleKey: "ambient_mode_subtitle" },
   {
     id: "layout",
     labelKey: "settings.sections.layout.label",
     subtitleKey: "settings.sections.layout.subtitle"
   },
   {
-    id: "integration",
-    labelKey: "settings.sections.integration.label",
-    subtitleKey: "settings.sections.integration.subtitle"
+    id: "contentDiscovery",
+    labelKey: "settings.sections.contentDiscovery.label",
+    label: "Content & Discovery",
+    subtitleKey: "settings.sections.contentDiscovery.subtitle",
+    subtitle: "Add-ons, plugins, catalogs, and discovery sources"
   },
   {
-    id: "streams",
-    labelKey: "settings_stream_badges_section",
-    subtitleKey: "settings_stream_badges_description"
+    id: "plugins",
+    labelKey: "settings.sections.plugins.label",
+    subtitleKey: "settings.sections.plugins.subtitle",
+    hideFromNav: true
   },
   {
     id: "playback",
     labelKey: "settings.sections.playback.label",
     subtitleKey: "settings.sections.playback.subtitle"
+  },
+  {
+    id: "integration",
+    labelKey: "settings.sections.integration.label",
+    subtitleKey: "settings.sections.integration.subtitle"
   },
   {
     id: "trakt",
@@ -342,6 +349,7 @@ export const SECTION_ICONS = {
   profiles: "people",
   watchParty: "groups",
   appearance: "palette",
+  ambient: "tv",
   layout: "grid_view",
   contentDiscovery: "explore",
   plugins: "build",

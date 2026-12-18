@@ -1,7 +1,6 @@
 /* eslint-disable no-unused-vars */
 import * as internals from "./metaDetailsScreenContext.js";
 import { detachTrailerVideoSource } from "../../../core/media/trailerVideoSource.js";
-import { formatStreamQualityAndLanguage } from "../../../core/streams/streamFilters.js";
 
 export function createMetaDetailsScreenMethods20() {
   const {
@@ -181,21 +180,43 @@ export function createMetaDetailsScreenMethods20() {
 
       const addons = Array.from(new Set(pending.streams.map((stream) => stream.addonName).filter(Boolean)));
       const filtered = this.getFilteredEpisodeStreams();
-      const filterTabs = `<button class="series-stream-filter focusable selected" data-action="setStreamFilter" data-addon="all">All</button>`;
+      const filterTabs = [
+        `<button class="series-stream-filter focusable${pending.addonFilter === "all" ? " selected" : ""}" data-action="setStreamFilter" data-addon="all">All</button>`,
+        ...addons.map(
+          (addon) => `
+            <button class="series-stream-filter focusable${pending.addonFilter === addon ? " selected" : ""}" data-action="setStreamFilter" data-addon="${addon}">
+              ${addon}
+            </button>
+          `
+        )
+      ].join("");
 
       const streamCards = filtered.length
         ? filtered
-            .map((stream) => {
-              const formatted = formatStreamQualityAndLanguage(stream);
-              return `
+            .map(
+              (stream) => `
               <article class="series-stream-card focusable"
                        data-action="playEpisodeStream"
                        data-stream-id="${stream.id}">
-                <div class="series-stream-title" dir="${contentTextDirection(formatted.quality)}">${escapeHtml(formatted.quality)}</div>
-                ${formatted.language ? `<div class="series-stream-desc" dir="${contentTextDirection(formatted.language)}">${escapeHtml(formatted.language)}</div>` : ""}
+                <div class="series-stream-title" dir="${contentTextDirection(stream.label || "Stream")}">${stream.label || "Stream"}</div>
+                <div class="series-stream-desc" dir="${contentTextDirection(stream.description || "")}">${stream.description || ""}</div>
+                <div class="series-stream-meta">
+                  ${renderStreamAddonIcon(stream.addonName)}
+                  <span dir="${contentTextDirection(`${stream.addonName || "Addon"}${stream.sourceType ? ` - ${stream.sourceType}` : ""}`)}">${stream.addonName || "Addon"}${stream.sourceType ? ` - ${stream.sourceType}` : ""}</span>
+                </div>
+                <div class="series-stream-tags">
+                  <span class="series-stream-tag">${detectQuality(stream.label || stream.description || "")}</span>
+                  <span class="series-stream-tag">${
+                    String(stream.sourceType || "")
+                      .toLowerCase()
+                      .includes("torrent")
+                      ? "Torrent"
+                      : "Stream"
+                  }</span>
+                </div>
               </article>
-            `;
-            })
+            `
+            )
             .join("")
         : pending.loading
           ? `
@@ -239,21 +260,43 @@ export function createMetaDetailsScreenMethods20() {
 
       const addons = Array.from(new Set(pending.streams.map((stream) => stream.addonName).filter(Boolean)));
       const filtered = this.getFilteredEpisodeStreams();
-      const filterTabs = `<button class="series-stream-filter focusable selected" data-action="setStreamFilter" data-addon="all">All</button>`;
+      const filterTabs = [
+        `<button class="series-stream-filter focusable${pending.addonFilter === "all" ? " selected" : ""}" data-action="setStreamFilter" data-addon="all">All</button>`,
+        ...addons.map(
+          (addon) => `
+            <button class="series-stream-filter focusable${pending.addonFilter === addon ? " selected" : ""}" data-action="setStreamFilter" data-addon="${addon}">
+              ${addon}
+            </button>
+          `
+        )
+      ].join("");
 
       const streamCards = filtered.length
         ? filtered
-            .map((stream) => {
-              const formatted = formatStreamQualityAndLanguage(stream);
-              return `
+            .map(
+              (stream) => `
               <article class="series-stream-card focusable"
                        data-action="playPendingStream"
                        data-stream-id="${stream.id}">
-                <div class="series-stream-title" dir="${contentTextDirection(formatted.quality)}">${escapeHtml(formatted.quality)}</div>
-                ${formatted.language ? `<div class="series-stream-desc" dir="${contentTextDirection(formatted.language)}">${escapeHtml(formatted.language)}</div>` : ""}
+                <div class="series-stream-title" dir="${contentTextDirection(stream.label || "Stream")}">${stream.label || "Stream"}</div>
+                <div class="series-stream-desc" dir="${contentTextDirection(stream.description || "")}">${stream.description || ""}</div>
+                <div class="series-stream-meta">
+                  ${renderStreamAddonIcon(stream.addonName)}
+                  <span dir="${contentTextDirection(`${stream.addonName || "Addon"}${stream.sourceType ? ` - ${stream.sourceType}` : ""}`)}">${stream.addonName || "Addon"}${stream.sourceType ? ` - ${stream.sourceType}` : ""}</span>
+                </div>
+                <div class="series-stream-tags">
+                  <span class="series-stream-tag">${detectQuality(stream.label || stream.description || "")}</span>
+                  <span class="series-stream-tag">${
+                    String(stream.sourceType || "")
+                      .toLowerCase()
+                      .includes("torrent")
+                      ? "Torrent"
+                      : "Stream"
+                  }</span>
+                </div>
               </article>
-            `;
-            })
+            `
+            )
             .join("")
         : pending.loading
           ? `

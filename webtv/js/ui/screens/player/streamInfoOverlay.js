@@ -1,6 +1,14 @@
 import { PlayerController } from "../../../core/player/playerController.js";
 import { I18n } from "../../../i18n/index.js";
 import { resolveStreamFilename } from "./streamFilename.js";
+import {
+  findDolbyVisionConfigInMp4,
+  formatDolbyVisionStreamInfoLabel,
+  inspectDolbyVisionRpuInSample,
+  parseDolbyVisionBlSignalCompatibilityId,
+  parseDolbyVisionConfigBox,
+  parseDolbyVisionRpu
+} from "../../../core/player/dolbyVisionMetadata.js";
 const t = (key) => I18n.t(key);
 const text = (value) =>
   String(value ?? "")
@@ -30,10 +38,71 @@ export function buildStreamInfo(screen, controller = PlayerController) {
   const dimensions = controller.isUsingAvPlay?.() ? controller.getAvPlayVideoDimensions?.() : null;
   const video = controller.video;
   const size = positive(hint.videoSize || stream.videoSize || raw.videoSize);
+  const videoCodec = stream.videoCodec || raw.videoCodec;
+  const videoMimeType = stream.videoMimeType || raw.videoMimeType || raw.mimeType || null;
+  const configBytes =
+    stream.dolbyVisionConfigBytes ?? raw.dolbyVisionConfigBytes ?? null;
+  const configBox =
+    parseDolbyVisionConfigBox(configBytes) ||
+    findDolbyVisionConfigInMp4(
+      stream.dolbyVisionMp4HeaderBytes ?? raw.dolbyVisionMp4HeaderBytes ?? null
+    );
+  const rpuBytes =
+    stream.dolbyVisionRpuBytes ??
+    raw.dolbyVisionRpuBytes ??
+    stream.dolbyVisionRpuSample ??
+    raw.dolbyVisionRpuSample ??
+    null;
+  const rpuMetadata =
+    stream.dolbyVisionRpuMetadata ??
+    raw.dolbyVisionRpuMetadata ??
+    (rpuBytes
+      ? stream.dolbyVisionRpuNalFormat != null || raw.dolbyVisionRpuNalFormat != null
+        ? inspectDolbyVisionRpuInSample(
+            rpuBytes instanceof Uint8Array ? rpuBytes : new Uint8Array(rpuBytes),
+            {
+              nalFormat: Number(stream.dolbyVisionRpuNalFormat ?? raw.dolbyVisionRpuNalFormat ?? 0),
+              nalLengthFieldLength: Number(
+                stream.dolbyVisionRpuNalLengthFieldLength ??
+                  raw.dolbyVisionRpuNalLengthFieldLength ??
+                  4
+              )
+            }
+          )
+        : parseDolbyVisionRpu(rpuBytes)
+      : null);
+  const sourceProfile =
+    positive(
+      stream.dolbyVisionProfile ??
+        raw.dolbyVisionProfile ??
+        stream.dvProfile ??
+        raw.dvProfile ??
+        configBox?.profile
+    ) || null;
+  const blCompat =
+    stream.dolbyVisionBlSignalCompatibilityId ??
+    raw.dolbyVisionBlSignalCompatibilityId ??
+    configBox?.blSignalCompatibilityId ??
+    parseDolbyVisionBlSignalCompatibilityId(configBytes);
+  const videoDolbyVisionInfo = formatDolbyVisionStreamInfoLabel({
+    rpuMetadata,
+    sourceProfile,
+    blSignalCompatibilityId: blCompat,
+    activeVideoMimeType: videoMimeType,
+    activeVideoCodecs: videoCodec,
+    colorTransfer: stream.colorTransfer ?? raw.colorTransfer ?? null,
+    convertedToDv81: Boolean(stream.convertedToDv81 ?? raw.convertedToDv81),
+    playingBaseLayerFallback: Boolean(
+      stream.playingBaseLayerFallback ?? raw.playingBaseLayerFallback
+    ),
+    conversionMode: stream.conversionMode ?? raw.conversionMode ?? null,
+    activeVideoDecoderName:
+      stream.videoDecoderName ?? raw.videoDecoderName ?? controller.currentVideoDecoderName ?? null
+  });
   return {
-    addonName: "",
-    streamName: "",
-    streamDescription: "",
+    addonName: stream.addonName || raw.addonName,
+    streamName: stream.name || stream.title,
+    streamDescription: stream.description || raw.description,
     filename: resolveStreamFilename(
       stream,
       screen.initialFilenameStreamCandidate,
@@ -42,7 +111,8 @@ export function buildStreamInfo(screen, controller = PlayerController) {
     fileSize: size,
     videoWidth: positive(dimensions?.width || video?.videoWidth),
     videoHeight: positive(dimensions?.height || video?.videoHeight),
-    videoCodec: stream.videoCodec || raw.videoCodec,
+    videoCodec,
+    videoDolbyVisionInfo,
     videoFrameRate: positive(stream.frameRate || raw.frameRate),
     fileBitrate: size && video?.duration > 0 ? (size * 8) / video.duration : null,
     audioName: audio?.label,
@@ -95,6 +165,7 @@ export function renderStreamInfo(data) {
     section(
       "stream_info_section_video",
       row("stream_info_codec", data.videoCodec) +
+        row("stream_info_dolby_vision", data.videoDolbyVisionInfo) +
         row(
           "stream_info_resolution",
           data.videoWidth && data.videoHeight ? `${data.videoWidth} × ${data.videoHeight}` : null
@@ -154,13 +225,48 @@ export const StreamInfoMethods = {
     this.container.appendChild(overlay);
     this.streamInfoOverlay = overlay;
     overlay.addEventListener("click", () => this.closeStreamInfo());
+    // Android StreamInfoOverlay: with the Advanced stats setting on, a HUD button holds the focus
+    // and OK turns the stats HUD on and off; without it OK closes the overlay.
+    if (this.isPlayerStatsHudButtonAvailable?.()) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "player-stream-info-hud focused";
+      button.addEventListener("click", (event) => {
+        event.stopPropagation();
+        this.togglePlayerStatsHud();
+        this.renderStreamInfoHudButton();
+      });
+      overlay.appendChild(button);
+      this.streamInfoHudButton = button;
+      this.renderStreamInfoHudButton();
+    } else {
+      this.streamInfoHudButton = null;
+    }
     overlay.focus();
+  },
+  renderStreamInfoHudButton() {
+    const button = this.streamInfoHudButton;
+    if (!button) return;
+    const enabled = Boolean(this.isPlayerStatsHudEnabled?.());
+    button.classList.toggle("is-on", enabled);
+    button.innerHTML = `<span class="player-stream-info-hud-dot"></span><span>${text(t("stream_info_hud"))}: ${text(
+      t(enabled ? "diag_value_on" : "diag_value_off")
+    )}</span>`;
+  },
+  handleStreamInfoSelect() {
+    if (!this.streamInfoHudButton) {
+      this.closeStreamInfo();
+      return;
+    }
+    this.togglePlayerStatsHud();
+    this.renderStreamInfoHudButton();
   },
   closeStreamInfo({ restore = true } = {}) {
     if (!this.streamInfoVisible) return;
     this.streamInfoVisible = false;
     this.streamInfoOverlay?.remove();
     this.streamInfoOverlay = null;
+    this.streamInfoHudButton = null;
     const state = this.streamInfoRestore;
     this.streamInfoRestore = null;
     if (!restore) return;

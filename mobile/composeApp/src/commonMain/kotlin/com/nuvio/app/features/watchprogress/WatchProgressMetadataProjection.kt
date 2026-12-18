@@ -15,6 +15,41 @@ internal fun WatchProgressEntry.metadataKey(): WatchProgressMetadataKey = WatchP
     metaType = parentMetaType.ifBlank { contentType },
 )
 
+private val RawImdbIdRegex = Regex("^tt\\d{5,}$", RegexOption.IGNORE_CASE)
+private val RawPrefixedIdRegex = Regex(
+    "^(imdb|tmdb|trakt|mal|kitsu|anilist|anidb|tvdb|yt_id|youtube|server|cloud|local|nuvio|http|https|urn):\\S+$",
+    RegexOption.IGNORE_CASE,
+)
+private val RawColonNumericIdRegex = Regex("^[^\\s:]{2,}:\\d+(?::\\d+)*$")
+private val RawUuidRegex = Regex("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", RegexOption.IGNORE_CASE)
+private val RawHexIdRegex = Regex("^[0-9a-f]{8,}$", RegexOption.IGNORE_CASE)
+private val RawOpaqueTokenRegex = Regex("^(?=.*\\d)(?=.*[a-zA-Z])[a-zA-Z0-9_-]{9,}$")
+
+internal fun looksLikeRawContentIdTitle(
+    candidate: String?,
+    contentId: String?,
+    videoId: String? = null,
+): Boolean {
+    val trimmed = candidate?.trim().orEmpty()
+    if (trimmed.isEmpty()) return true
+    val cleanContentId = contentId?.trim().orEmpty()
+    if (cleanContentId.isNotEmpty()) {
+        if (trimmed.equals(cleanContentId, ignoreCase = true)) return true
+        if (':' in cleanContentId) {
+            val suffix = cleanContentId.substringAfterLast(':').trim()
+            if (suffix.isNotEmpty() && trimmed.equals(suffix, ignoreCase = true)) return true
+        }
+    }
+    val cleanVideoId = videoId?.trim().orEmpty()
+    if (cleanVideoId.isNotEmpty() && trimmed.equals(cleanVideoId, ignoreCase = true)) return true
+    return RawImdbIdRegex.matches(trimmed) ||
+        RawPrefixedIdRegex.matches(trimmed) ||
+        RawColonNumericIdRegex.matches(trimmed) ||
+        RawUuidRegex.matches(trimmed) ||
+        RawHexIdRegex.matches(trimmed) ||
+        RawOpaqueTokenRegex.matches(trimmed)
+}
+
 internal fun enrichWatchProgressEntry(
     current: WatchProgressEntry,
     meta: MetaDetails,
@@ -26,13 +61,17 @@ internal fun enrichWatchProgressEntry(
     } else {
         null
     }
+    val resolvedTitle = meta.name
+        .takeIf { it.isNotBlank() && !looksLikeRawContentIdTitle(it, current.parentMetaId, current.videoId) }
+        ?: meta.name.takeIf { it.isNotBlank() && current.title.isBlank() }
+        ?: current.title
     return current.copy(
         videoId = if (current.source != WatchProgressSourceLocal && episodeVideo != null) {
             episodeVideo.id.takeIf(String::isNotBlank) ?: current.videoId
         } else {
             current.videoId
         },
-        title = meta.name.takeIf(String::isNotBlank) ?: current.title,
+        title = resolvedTitle,
         poster = meta.poster?.takeIf(String::isNotBlank) ?: current.poster,
         background = meta.background?.takeIf(String::isNotBlank) ?: current.background,
         logo = meta.logo?.takeIf(String::isNotBlank) ?: current.logo,
@@ -45,8 +84,7 @@ internal fun enrichWatchProgressEntry(
 }
 
 internal fun WatchProgressEntry.needsRemoteMetadataEnrichment(): Boolean =
-    title.isBlank() ||
-        title.equals(parentMetaId, ignoreCase = true) ||
+    looksLikeRawContentIdTitle(title, parentMetaId, videoId) ||
         poster.isNullOrBlank() ||
         background.isNullOrBlank()
 

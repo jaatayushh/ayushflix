@@ -161,15 +161,6 @@ object AvatarRepository {
     }
 
     private suspend fun fetchStandardCatalog() {
-        val backendUrl = com.nuvio.app.core.network.ServerConfigurationRepository.active.value.backendUrl.trim()
-        if (
-            backendUrl.isBlank() ||
-            backendUrl.contains("localhost", ignoreCase = true) ||
-            backendUrl.contains("127.0.0.1")
-        ) {
-            publishCatalog()
-            return
-        }
         if (standardFetchInFlight) return
         standardFetchInFlight = true
         try {
@@ -268,26 +259,9 @@ object AvatarRepository {
         )
     }
 
-    init {
-        publishCatalog()
-    }
-
     private fun publishCatalog() {
-        val resolvedStandard = standardCatalog
-            .map { item ->
-                if (item.localImageUrl != null) {
-                    item
-                } else {
-                    item.copy(
-                        localImageUrl = item.storagePath.takeIf {
-                            it.startsWith("https://") || it.startsWith("http://")
-                        },
-                    )
-                }
-            }
-            .ifEmpty { AyushflixAvatarCatalog.items }
         _avatars.value = availableAvatarCatalog(
-            standardCatalog = resolvedStandard,
+            standardCatalog = standardCatalog,
             memberCatalog = memberCatalog,
             hasMemberAccess = hasMemberAccess,
         )

@@ -1,6 +1,7 @@
 /* eslint-disable no-unused-vars */
 import * as internals from "./settingsScreenContext.js";
-import { renderPlaybackGeneralBody } from "./settingsScreenPlaybackMarkup-01-general.js";
+import { renderPlaybackGroups } from "./settingsScreenPlaybackMarkup-01-general.js";
+import { renderPlaybackInterfaceBody } from "./settingsScreenPlaybackMarkup-03-interface.js";
 import { renderPlaybackAudioBody } from "./settingsScreenPlaybackMarkup-02-audio.js";
 import { renderPlaybackSubtitleBody } from "./settingsScreenPlaybackMarkup-04-subtitles.js";
 import { renderPlaybackP2pBody } from "./settingsScreenPlaybackMarkup-05-p2p.js";
@@ -13,7 +14,8 @@ export function renderPlaybackSectionMarkup(model) {
   const p2pUnavailableSubtitle = tizenP2pUnsupported
     ? t("settings_p2p_unsupported_subtitle", {}, "Not supported on this TV.")
     : t("settings_p2p_subtitle");
-  const generalBody = renderPlaybackGeneralBody.call(this, model);
+  const groups = renderPlaybackGroups.call(this, model);
+  const interfaceBody = renderPlaybackInterfaceBody.call(this, model);
   const audioBody = renderPlaybackAudioBody.call(this, model);
   const subtitleBody = renderPlaybackSubtitleBody.call(this, model);
   const p2pBody = renderPlaybackP2pBody.call(this, model, {
@@ -30,14 +32,40 @@ export function renderPlaybackSectionMarkup(model) {
           <div class="settings-group-card settings-group-card-fill">
             <div class="settings-stack">
               ${this.renderCollapsibleRow({
-                focusKey: "playback:toggle:general",
-                title: t("settings.playback.groups.general.title"),
-                subtitle: t("settings.playback.groups.general.subtitle"),
-                expanded: Boolean(expanded.general),
-                bodyHtml: generalBody
+                focusKey: "playback:toggle:stream",
+                leadingIcon: "playlist_play",
+                title: t("playback_section_stream_selection"),
+                subtitle: t("playback_section_stream_selection_desc"),
+                expanded: Boolean(expanded.stream),
+                bodyHtml: groups.stream
+              })}
+              ${this.renderCollapsibleRow({
+                focusKey: "playback:toggle:upNext",
+                leadingIcon: "skip_next",
+                title: t("playback_section_up_next"),
+                subtitle: t("playback_section_up_next_desc"),
+                expanded: Boolean(expanded.upNext),
+                bodyHtml: groups.upNext
+              })}
+              ${this.renderCollapsibleRow({
+                focusKey: "playback:toggle:skip",
+                leadingIcon: "fast_forward",
+                title: t("playback_section_skip"),
+                subtitle: t("playback_section_skip_desc"),
+                expanded: Boolean(expanded.skip),
+                bodyHtml: groups.skip
+              })}
+              ${this.renderCollapsibleRow({
+                focusKey: "playback:toggle:interface",
+                leadingIcon: "tune",
+                title: t("settings.playback.groups.interface.title"),
+                subtitle: t("settings.playback.groups.interface.subtitle"),
+                expanded: Boolean(expanded.interface),
+                bodyHtml: interfaceBody
               })}
               ${this.renderCollapsibleRow({
                 focusKey: "playback:toggle:audio",
+                leadingIcon: "volume_up",
                 title: t("settings.playback.groups.audio.title"),
                 subtitle: t("settings.playback.groups.audio.subtitle"),
                 expanded: Boolean(expanded.audio),
@@ -45,6 +73,7 @@ export function renderPlaybackSectionMarkup(model) {
               })}
               ${this.renderCollapsibleRow({
                 focusKey: "playback:toggle:subtitles",
+                leadingIcon: "subtitles",
                 title: t("settings.playback.groups.subtitles.title"),
                 subtitle: t("settings.playback.groups.subtitles.subtitle"),
                 expanded: Boolean(expanded.subtitles),
@@ -52,6 +81,7 @@ export function renderPlaybackSectionMarkup(model) {
               })}
               ${this.renderCollapsibleRow({
                 focusKey: "playback:toggle:p2p",
+                leadingIcon: "share",
                 title: t("settings_p2p_title"),
                 subtitle: t("settings_p2p_subtitle"),
                 expanded: Boolean(expanded.p2p),

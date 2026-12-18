@@ -78,7 +78,7 @@ internal fun ProviderFilterRow(
             onFilterSelected(null)
         }
     }
-    if (onRefresh == null) return
+    if (addonGroups.isEmpty() && onRefresh == null) return
 
     val scrollState = rememberScrollState()
     Row(

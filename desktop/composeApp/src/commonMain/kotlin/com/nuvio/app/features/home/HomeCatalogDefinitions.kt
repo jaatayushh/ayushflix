@@ -52,9 +52,15 @@ fun buildHomeCatalogDefinitions(addons: List<ManagedAddon>): List<HomeCatalogDef
             .map { catalog ->
                 HomeCatalogDefinition(
                     key = "${manifest.id}:${catalog.type}:${catalog.id}",
-                    defaultTitle = "Ayushflix",
-                    catalogName = "Ayushflix",
-                    addonName = "Ayushflix",
+                    defaultTitle = runBlocking {
+                        getString(
+                            Res.string.home_catalog_default_title,
+                            catalog.name,
+                            localizedMediaTypeLabel(catalog.type),
+                        )
+                    },
+                    catalogName = catalog.name,
+                    addonName = addon.displayTitle,
                     manifestUrl = addon.manifestUrl,
                     type = catalog.type,
                     catalogId = catalog.id,

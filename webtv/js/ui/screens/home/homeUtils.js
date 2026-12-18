@@ -58,6 +58,9 @@ export function formatContentTypeLabel(type, fallback = "") {
   if (normalized === "anime") {
     return I18n.t("profile_avatar_category_anime", {}, { fallback: "Anime" });
   }
+  if (normalized === "other") {
+    return "Ayushflix";
+  }
   return fallbackLabel;
 }
 
@@ -73,13 +76,22 @@ export function isMediaServerResumeRow(rowData) {
   );
 }
 
-export function formatCatalogRowTitle(
-  catalogName,
-  addonName,
-  type = "movie",
-  showTypeSuffix = true
-) {
-  return "Ayushflix";
+export function formatCatalogRowTitle(catalogName, type, showTypeSuffix = true) {
+  const rawBase = String(catalogName || "").trim();
+  const base = rawBase ? rawBase.charAt(0).toUpperCase() + rawBase.slice(1) : "";
+  const typeLabel = formatContentTypeLabel(type || "movie", "movie");
+  if (!base) {
+    return typeLabel;
+  }
+  if (!showTypeSuffix) {
+    return base;
+  }
+  const rawTypeLabel = toTitleCase(type || "movie") || "Movie";
+  const suffixPattern = new RegExp(
+    `\\b(${escapeRegExp(typeLabel)}|${escapeRegExp(rawTypeLabel)})$`,
+    "i"
+  );
+  return suffixPattern.test(base) ? base : `${base} - ${typeLabel}`;
 }
 
 export function prettyId(value) {
@@ -91,6 +103,60 @@ export function prettyId(value) {
     return raw.split(":").pop() || raw;
   }
   return raw;
+}
+
+const RAW_IMDB_ID_RE = /^tt\d{5,}$/i;
+const RAW_PREFIXED_ID_RE = /^(imdb|tmdb|trakt|mal|kitsu|anilist|anidb|tvdb|yt_id|youtube|server|cloud|local|nuvio|http|https|urn):\S+$/i;
+const RAW_COLON_NUMERIC_ID_RE = /^[^\s:]{2,}:\d+(?::\d+)*$/;
+const RAW_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const RAW_HEX_ID_RE = /^[0-9a-f]{8,}$/i;
+const RAW_OPAQUE_TOKEN_RE = /^(?=.*\d)(?=.*[a-zA-Z])[a-zA-Z0-9_-]{9,}$/;
+
+export function looksLikeRawContentIdTitle(candidate, contentId = "", videoId = "") {
+  const trimmed = String(candidate || "").trim();
+  if (!trimmed) {
+    return true;
+  }
+  const cleanContentId = String(contentId || "").trim();
+  if (cleanContentId) {
+    if (trimmed.toLowerCase() === cleanContentId.toLowerCase()) {
+      return true;
+    }
+    if (cleanContentId.includes(":")) {
+      const suffix = cleanContentId.split(":").pop().trim();
+      if (suffix && trimmed.toLowerCase() === suffix.toLowerCase()) {
+        return true;
+      }
+    }
+  }
+  const cleanVideoId = String(videoId || "").trim();
+  if (cleanVideoId && trimmed.toLowerCase() === cleanVideoId.toLowerCase()) {
+    return true;
+  }
+  return (
+    RAW_IMDB_ID_RE.test(trimmed) ||
+    RAW_PREFIXED_ID_RE.test(trimmed) ||
+    RAW_COLON_NUMERIC_ID_RE.test(trimmed) ||
+    RAW_UUID_RE.test(trimmed) ||
+    RAW_HEX_ID_RE.test(trimmed) ||
+    RAW_OPAQUE_TOKEN_RE.test(trimmed)
+  );
+}
+
+export function formatContinueWatchingDisplayTitle(item = {}) {
+  const contentId = String(item?.contentId || item?.id || "").trim();
+  const videoId = String(item?.videoId || "").trim();
+  const candidate = firstNonEmpty(item?.title, item?.name);
+  if (!looksLikeRawContentIdTitle(candidate, contentId, videoId)) {
+    return candidate;
+  }
+  const episodeFallback = firstNonEmpty(item?.episodeTitle, item?.subtitle);
+  if (episodeFallback && !looksLikeRawContentIdTitle(episodeFallback, contentId, videoId)) {
+    return episodeFallback;
+  }
+  const mediaType =
+    firstNonEmpty(item?.contentType, item?.type) || (item?.season != null ? "series" : "movie");
+  return formatContentTypeLabel(mediaType, item?.season != null ? "series" : "movie");
 }
 
 export function firstNonEmpty(...values) {

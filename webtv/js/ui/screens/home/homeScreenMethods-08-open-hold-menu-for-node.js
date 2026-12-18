@@ -304,6 +304,12 @@ export function createHomeScreenMethods08() {
             resumeVideoId: normalized.videoId || null,
             resumeSeason: normalized.season ?? null,
             resumeEpisode: normalized.episode ?? null,
+            ...(normalized.isNextUp
+              ? {
+                  preferredSeason: normalized.season ?? null,
+                  preferredEpisode: normalized.episode ?? null
+                }
+              : {}),
             resumeStreamIdentity: normalized.streamIdentity || null
           })
       });
@@ -335,6 +341,7 @@ export function createHomeScreenMethods08() {
       this.nextUpProgressCandidates = Array.isArray(this.nextUpProgressCandidates)
         ? this.nextUpProgressCandidates.filter((entry) => !matchesItem(entry))
         : [];
+      this.olderNextUpItems = Array.isArray(this.olderNextUpItems) ? this.olderNextUpItems.filter((entry) => !matchesItem(entry)) : [];
       this.continueWatchingLoading = false;
       if (this.layoutMode === "modern") {
         this.heroItem = this.pickInitialHero();

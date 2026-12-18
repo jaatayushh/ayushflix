@@ -16,6 +16,11 @@ const UI_TICK_MIN_INTERVAL_MS = 250;
 // repeat events are firing, releasing commits much faster.
 const SEEK_PREVIEW_COMMIT_DELAY_MS = 650;
 const SEEK_PREVIEW_REPEAT_COMMIT_DELAY_MS = 250;
+// Safety bound for commit-on-release seek previews (Left/Right): if a TV
+// remote drops keyup or focus leaves the progress zone without a release
+// event, expire the unscheduled preview so the progress bar cannot freeze or
+// seek backward on a later Pause/Play.
+const SEEK_PREVIEW_RELEASE_STALE_MS = 2000;
 
 function uiTickNow() {
   return typeof performance !== "undefined" && typeof performance.now === "function" ? performance.now() : Date.now();
@@ -77,6 +82,7 @@ export function createPlayerScreenMethods32() {
         this.lastSlowUiTickAt = tickNow;
         this.lastSlowUiTickStateKey = slowTickStateKey;
       }
+      const playerSettings = runSlowTick ? PlayerSettingsStore.getSnapshot() : null;
       if (this.playerRouteActive) MediaServerScrobbleService.update(this.buildScrobbleContext());
       if (this.isExternalFrameMode()) {
         return;
@@ -86,7 +92,7 @@ export function createPlayerScreenMethods32() {
       this.syncStartupGateAndParentalGuide?.();
       if (
         runSlowTick &&
-        (PlayerSettingsStore.get().skipIntroEnabled || PlayerSettingsStore.get().chaptersEnabled === true) &&
+        (playerSettings.skipIntroEnabled || playerSettings.chaptersEnabled === true) &&
         !this.chapterSkipIntervalsLoaded &&
         !this.chaptersFetchInFlight &&
         this.hasPresentedPlaybackFrame &&
@@ -107,6 +113,7 @@ export function createPlayerScreenMethods32() {
       this.uiRefs?.progressShell?.classList.toggle("hidden", isLivePlayback);
       if (isLivePlayback && this.seekPreviewSeconds != null) this.cancelSeekPreview();
       if (isLivePlayback && this.controlFocusZone === "progress") this.focusFirstControl();
+      this.expireStaleSeekPreviewIfNeeded();
       if (runSlowTick) {
         this.ensureNextEpisodeStreamsPrefetch();
         this.shouldShowNextEpisodeCard();
@@ -306,6 +313,8 @@ export function createPlayerScreenMethods32() {
       }
 
       this.seekPreviewSeconds = next;
+      this.seekPreviewCommitOnRelease = Boolean(commitOnRelease);
+      this.seekPreviewLastInputAt = Date.now();
       this.seekOverlayVisible = !this.controlsVisible;
       this.renderSeekOverlay();
 
@@ -321,7 +330,21 @@ export function createPlayerScreenMethods32() {
         this.scheduleSeekPreviewCommit(isRepeat ? SEEK_PREVIEW_REPEAT_COMMIT_DELAY_MS : SEEK_PREVIEW_COMMIT_DELAY_MS);
       }
     },
+    expireStaleSeekPreviewIfNeeded(now = Date.now()) {
+      if (this.seekPreviewSeconds == null || this.seekCommitTimer != null || !this.seekPreviewCommitOnRelease) {
+        return false;
+      }
+      const leftProgressZone = Boolean(this.controlsVisible && this.controlFocusZone !== "progress");
+      const lastInputAt = Number(this.seekPreviewLastInputAt || 0);
+      const releaseTimedOut = lastInputAt > 0 && now - lastInputAt >= SEEK_PREVIEW_RELEASE_STALE_MS;
+      if (!leftProgressZone && !releaseTimedOut) {
+        return false;
+      }
+      this.cancelSeekPreview({ commit: false });
+      return true;
+    },
     scheduleSeekPreviewCommit(delayMs = SEEK_PREVIEW_COMMIT_DELAY_MS) {
+      this.seekPreviewCommitOnRelease = false;
       if (this.seekCommitTimer) {
         clearTimeout(this.seekCommitTimer);
       }
@@ -333,6 +356,11 @@ export function createPlayerScreenMethods32() {
       }, normalizedDelayMs);
     },
     commitSeekPreview() {
+      if (this.expireStaleSeekPreviewIfNeeded()) {
+        return;
+      }
+      this.seekPreviewCommitOnRelease = false;
+      this.seekPreviewLastInputAt = 0;
       if (this.isLivePlayback()) {
         this.cancelSeekPreview();
         return;
@@ -369,6 +397,8 @@ export function createPlayerScreenMethods32() {
       }
 
       this.seekPreviewSeconds = null;
+      this.seekPreviewCommitOnRelease = false;
+      this.seekPreviewLastInputAt = 0;
       this.seekRepeatCount = 0;
       if (this.seekCommitTimer) {
         clearTimeout(this.seekCommitTimer);
@@ -414,6 +444,8 @@ export function createPlayerScreenMethods32() {
       }
 
       this.seekPreviewSeconds = null;
+      this.seekPreviewCommitOnRelease = false;
+      this.seekPreviewLastInputAt = 0;
       this.seekPreviewDirection = 0;
       this.seekRepeatCount = 0;
       this.seekOverlayVisible = false;
@@ -422,6 +454,7 @@ export function createPlayerScreenMethods32() {
       this.renderSeekOverlay();
     },
     togglePause({ focusControls = true } = {}) {
+      this.expireStaleSeekPreviewIfNeeded();
       const preserveProgressFocus = this.controlFocusZone === "progress";
       if (this.isExternalFrameMode()) {
         return;
@@ -450,6 +483,14 @@ export function createPlayerScreenMethods32() {
           return;
         }
         this.paused = false;
+        // A pause during the resume seek can leave the restore unconfirmed.
+        // Re-issue it now instead of resuming from the native position (0).
+        if (this.pendingPlaybackRestore) {
+          this.pendingPlaybackRestore.lastAttemptAt = Math.max(Date.now(), Number(PlayerController.avplaySeekSettledAt || 0) + 1);
+          if (!PlayerController.avplaySeekInFlight) {
+            this.attemptPendingPlaybackRestore?.({ force: true });
+          }
+        }
         this.updateMediaSessionPlaybackState();
         this.setControlsVisible(true, { focus: false });
         if (preserveProgressFocus) {

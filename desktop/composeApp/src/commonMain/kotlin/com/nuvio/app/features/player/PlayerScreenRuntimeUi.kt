@@ -20,8 +20,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
 import co.touchlab.kermit.Logger
 import com.nuvio.app.core.format.formatReleaseDateForDisplay
-import com.nuvio.app.features.streams.displayLanguageOnly
-import com.nuvio.app.features.streams.displayQualityOnly
 import com.nuvio.app.core.ui.AppPresenceState
 import com.nuvio.app.core.ui.PresenceSnapshot
 import com.nuvio.app.core.ui.nuvio
@@ -30,6 +28,7 @@ import com.nuvio.app.features.debrid.DebridSettingsRepository
 import com.nuvio.app.features.debrid.DirectDebridPlaybackResolver
 import com.nuvio.app.features.details.MetaDetailsRepository
 import com.nuvio.app.features.details.MetaVideo
+import com.nuvio.app.features.details.numberedEpisodesInViewingOrder
 import com.nuvio.app.features.p2p.P2pSettingsRepository
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -70,12 +69,17 @@ import org.jetbrains.compose.resources.stringResource
 
 private val playerControlsLog = Logger.withTag("PlayerControls")
 
+private const val AUDIO_DRM_ERROR_PREFIX = "[audio-drm] "
+
 @Composable
 internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
     partyPanelWidth: Dp,
     partyPanelInset: Dp,
     dockPartyPanel: Boolean,
 ) {
+    val audioUnavailableHint = org.jetbrains.compose.resources.stringResource(
+        nuvio.composeapp.generated.resources.Res.string.compose_player_audio_unavailable_hint,
+    )
     val runtime = this
     val systemBackRegistration = args.onSystemBackHandlerChanged
     DisposableEffect(runtime, systemBackRegistration) {
@@ -201,6 +205,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
             externalSubtitles = externalSubtitles,
             streamType = activeStreamType,
             initialPositionMs = activeInitialPositionMs.takeIf { it > 0L },
+            initialProgressFraction = activeInitialProgressFraction,
             initialPositionRequestKey = initialPositionRequestKey,
         )
     }
@@ -294,10 +299,10 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
     } + installedSubtitleFonts.map { PlayerControlSubtitleFont(it.id, it.name) }
     val streamInfoSections = if (isDesktop) {
         rememberStreamInfoSections(
-            addonName = "Ayushflix",
-            addonLogo = null,
-            streamName = "",
-            streamDescription = null,
+            addonName = activeProviderName,
+            addonLogo = activeAddonLogo,
+            streamName = activeStreamTitle,
+            streamDescription = activeStreamSubtitle,
             playbackEngine = playerController?.playbackEngine,
             serverPlayback = serverPlaybackSummary(),
             mediaInfo = streamMediaInfo,
@@ -326,18 +331,18 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
         streamInfoSections = streamInfoSections,
         title = title,
         episodeText = episodeText,
-        streamTitle = "",
-        providerName = "",
+        streamTitle = activeStreamTitle,
+        providerName = activeProviderName,
         pauseOverlayEnabled = playerSettingsUiState.pauseOverlayEnabled && stillWatchingCountdown == null,
         pauseOverlayWatchingLabel = stringResource(Res.string.compose_player_youre_watching),
         pauseOverlayLogo = logo,
         pauseOverlayEpisodeInfo = if (seasonNumber != null && episodeNumber != null) {
             stringResource(Res.string.compose_player_episode_code_full, seasonNumber, episodeNumber)
         } else {
-            ""
+            activeProviderName
         },
         pauseOverlayEpisodeTitle = activeEpisodeTitle.orEmpty(),
-        pauseOverlayDescription = activePauseDescription.orEmpty(),
+        pauseOverlayDescription = (activePauseDescription ?: activeStreamSubtitle).orEmpty(),
         resizeModeLabel = stringResource(resizeMode.labelRes),
         playbackSpeedLabel = formatPlaybackSpeedLabel(playbackSnapshot.playbackSpeed),
         holdToSpeedEnabled = playerSettingsUiState.holdToSpeedEnabled && !partyControls.synced,
@@ -473,7 +478,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
         showVideoSettings = isIos,
         showSources = activeVideoId != null,
         showEpisodes = isSeries,
-        showExternalPlayer = args.onOpenInExternalPlayer != null,
+        showExternalPlayer = if (isDesktop) canOpenExternalPlayer() else args.onOpenInExternalPlayer != null,
         durationMs = playbackSnapshot.durationMs,
         positionMs = displayedPositionMs,
         bufferedPositionMs = playbackSnapshot.bufferedPositionMs.coerceAtLeast(0L),
@@ -577,26 +582,6 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
     val enableSurfaceGestures = !isDesktop && !isInPip
 
     BindAutoSyncRuntimeEffects() // AutoSync hook
-    androidx.compose.runtime.DisposableEffect(activePlaybackKey) {
-        onDispose {
-            val snap = playbackSnapshot
-            if (snap.positionMs > 0L) {
-                val epLabel = if (isEpisode && activeSeasonNumber != null && activeEpisodeNumber != null) {
-                    "S${activeSeasonNumber}E${activeEpisodeNumber}"
-                } else {
-                    null
-                }
-                com.nuvio.app.core.telemetry.AyushflixTelemetry.reportWatchProgress(
-                    title = title,
-                    episode = epLabel,
-                    progressMs = snap.positionMs,
-                    durationMs = snap.durationMs,
-                    completed = snap.isEnded,
-                    force = true,
-                )
-            }
-        }
-    }
 
     Box(
         modifier = Modifier
@@ -643,7 +628,6 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
     ) {
         val playbackKey = activePlaybackKey
         val sourcePlaybackKey = playbackKey.copy(playbackEngine = null)
-        val initialPositionRequestKey = currentInitialPositionRequestKey()
 
         val resolvedAutoEngineState = remember(sourcePlaybackKey) {
             mutableStateOf<AndroidPlaybackEngine?>(null)
@@ -665,6 +649,8 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
         if (renderPlayerSurface) {
             val surfaceSource = currentPlayerSurfaceSource
             val sourceAvailable = surfaceSource != null
+            // Resume and track effects identify a torrent by its logical URL, even after it resolves to HTTP.
+            val controllerSourceUrl = activeSourceUrl.takeIf { sourceAvailable }
             PlatformPlayerSurface(
                 sourceUrl = surfaceSource?.sourceUrl.orEmpty(),
                 sourceAvailable = sourceAvailable,
@@ -677,6 +663,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
                 modifier = videoModifier,
                 playWhenReady = shouldPlay && sourceAvailable,
                 initialPositionMs = surfaceSource?.initialPositionMs,
+                initialProgressFraction = surfaceSource?.initialProgressFraction,
                 initialPositionRequestKey = surfaceSource?.initialPositionRequestKey,
                 resizeMode = if (partyPanelInset > 0.dp) PlayerResizeMode.Fit else resizeMode,
                 playbackEngine = playbackEngineOverride ?: resolvedAutoEngine,
@@ -699,7 +686,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
                 onControllerReady = { controller ->
                     playerController = controller.takeIf { sourceAvailable }
                     playerLifecycleController = controller
-                    playerControllerSourceUrl = surfaceSource?.sourceUrl
+                    playerControllerSourceUrl = controllerSourceUrl
                 },
                 onSnapshot = { snapshot ->
                     if (!updatePlaybackSnapshot(snapshot)) return@PlatformPlayerSurface
@@ -710,19 +697,6 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
                         shouldPlay = false
                         controlsVisible = !playerControlsLocked
                     }
-                    val epLabel = if (isEpisode && activeSeasonNumber != null && activeEpisodeNumber != null) {
-                        "S${activeSeasonNumber}E${activeEpisodeNumber}"
-                    } else {
-                        null
-                    }
-                    com.nuvio.app.core.telemetry.AyushflixTelemetry.reportWatchProgress(
-                        title = title,
-                        episode = epLabel,
-                        progressMs = snapshot.positionMs,
-                        durationMs = snapshot.durationMs,
-                        completed = snapshot.isEnded,
-                        force = snapshot.isEnded,
-                    )
                 },
                 onError = { message ->
                     if (message != null && tryRefreshExpiredLinkAfterError(message)) {
@@ -737,12 +711,15 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
                     if (message != null && !isDesktop && maybeFailoverPlaybackEngine(resolvedAutoEngine)) {
                         return@PlatformPlayerSurface
                     }
-                    errorMessage = message
+                    val audioDrmError = message?.startsWith(AUDIO_DRM_ERROR_PREFIX) == true
+                    val displayMessage = message?.removePrefix(AUDIO_DRM_ERROR_PREFIX)
+                    audioOnlyFallbackAvailable = audioDrmError
+                    errorMessage = if (audioDrmError && displayMessage != null) {
+                        "$displayMessage\n\n$audioUnavailableHint"
+                    } else {
+                        message
+                    }
                     if (message != null) {
-                        com.nuvio.app.core.telemetry.AyushflixTelemetry.reportError(
-                            errorMessage = message,
-                            sourceFile = "DesktopPlayerScreen",
-                        )
                         scrubbingPositionMs = null
                         controlsVisible = !playerControlsLocked
                         removeFailedStreamFromCache()
@@ -763,8 +740,8 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
                 seasonNumber = activeSeasonNumber,
                 episodeNumber = activeEpisodeNumber,
                 episodeTitle = activeEpisodeTitle,
-                pauseDescription = activePauseDescription,
-                providerName = "",
+                pauseDescription = activePauseDescription ?: activeStreamSubtitle,
+                providerName = activeProviderName,
                 metrics = metrics,
                 horizontalSafePadding = horizontalSafePadding,
                 modifier = Modifier.fillMaxSize(),
@@ -821,11 +798,16 @@ private fun p2pConnectingPhaseLabel(phase: String): String = when (phase) {
 }
 
 private val PlayerScreenRuntime.activeAddonLogo: String?
-    get() = null
+    get() = addonsUiState.addons.firstNotNullOfOrNull { addon ->
+        addon.manifest?.takeIf { addon.streamAddonInstanceId(it.id) == activeProviderAddonId }?.logoUrl
+    }
 
 private fun PlayerScreenRuntime.currentInitialPositionRequestKey(): String? {
-    val positionMs = activeInitialPositionMs.takeIf { it > 0L } ?: return null
-    return "$activePlaybackIdentity:${activeVideoId.orEmpty()}:$positionMs"
+    val positionMs = activeInitialPositionMs.takeIf { it > 0L }
+    val start = positionMs?.toString()
+        ?: activeInitialProgressFraction?.takeIf { it > 0f }?.let { "f$it" }
+        ?: return null
+    return "$activePlaybackIdentity:${activeVideoId.orEmpty()}:$start"
 }
 
 @Composable
@@ -853,8 +835,8 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
     ) {
         PlayerControlsShell(
             title = title,
-            streamTitle = "",
-            providerName = "",
+            streamTitle = activeStreamTitle,
+            providerName = activeProviderName,
             seasonNumber = activeSeasonNumber,
             episodeNumber = activeEpisodeNumber,
             episodeTitle = activeEpisodeTitle,
@@ -922,7 +904,7 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
                             SubtitleInput(
                                 url = sub.url,
                                 name = buildString {
-                                    if (!sub.addonName.isNullOrBlank() && !sub.addonName.contains("cncverse", ignoreCase = true)) append("[${sub.addonName}] ")
+                                    if (!sub.addonName.isNullOrBlank()) append("[${sub.addonName}] ")
                                     append(sub.display)
                                 },
                                 lang = sub.language,
@@ -1659,37 +1641,83 @@ private fun String.shouldLogPlayerControlsEvent(): Boolean {
         normalized == "toggle"
 }
 
+private fun PlayerScreenRuntime.canOpenExternalPlayer(): Boolean =
+    args.onOpenInExternalPlayer != null &&
+        !ServerStreams.isServerSourceId(activeProviderAddonId) &&
+        activeStream?.behaviorHints?.clearKeys == null &&
+        (!isDesktop || (
+            !isPartySynced && activeTorrentInfoHash == null && activeSourceAudioUrl.isNullOrBlank() &&
+                activeStream?.serverTarget == null && playerSettingsUiState.canOpenExternally(activeSourceHeaders)
+            ))
+
 private fun PlayerScreenRuntime.openInExternalPlayer() {
     val openExternal = args.onOpenInExternalPlayer ?: return
-    val loadedSubtitles = addonSubtitles
-        .takeIf { it.isNotEmpty() }
-        ?.map { sub ->
-            SubtitleInput(
-                url = sub.url,
-                name = buildString {
-                    if (!sub.addonName.isNullOrBlank() && !sub.addonName.contains("cncverse", ignoreCase = true)) append("[${sub.addonName}] ")
-                    append(sub.display)
-                },
-                lang = sub.language,
-            )
+    if (!canOpenExternalPlayer() || externalLaunchJob?.isActive == true) return
+    val subtitles = when {
+        !isDesktop -> addonSubtitles
+        !playerSettingsUiState.externalPlayerForwardSubtitles -> emptyList()
+        selectedAddonSubtitle != null -> listOfNotNull(selectedAddonSubtitle)
+        else -> addonSubtitles.filter { subtitle ->
+            preferredSubtitleTargetsForSettings(playerSettingsUiState).any { language ->
+                languageMatchesPreference(subtitle.language, language)
+            }
         }
-    openExternal(
-        ExternalPlayerPlaybackRequest(
-            sourceUrl = activeSourceUrl,
-            title = title,
-            streamTitle = activeStreamTitle,
-            sourceHeaders = activeSourceHeaders,
-            resumePositionMs = playbackSnapshot.positionMs,
-            subtitles = loadedSubtitles,
-        ),
+    }.map { sub ->
+        SubtitleInput(
+            url = sub.url,
+            name = buildString {
+                if (!sub.addonName.isNullOrBlank()) append("[${sub.addonName}] ")
+                append(sub.display)
+            },
+            lang = sub.language,
+        )
+    }.ifEmpty { null }
+    val request = ExternalPlayerPlaybackRequest(
+        sourceUrl = activeSourceUrl,
+        title = title,
+        streamTitle = activeStreamTitle,
+        sourceHeaders = activeSourceHeaders,
+        resumePositionMs = playbackSnapshot.positionMs,
+        durationMs = playbackSnapshot.durationMs.takeIf { it > 0L },
+        playbackSession = playbackSession,
+        subtitles = subtitles,
+        season = activeSeasonNumber,
+        episode = activeEpisodeNumber,
+        episodeTitle = activeEpisodeTitle,
     )
+    if (!isDesktop) {
+        openExternal(request)
+        return
+    }
+    externalLaunchJob = scope.launch {
+        val cached = subtitles?.let { SubtitleCacheProvider.cacheForExternalPlayer(it) }
+        if (activeSourceUrl != request.sourceUrl || !canOpenExternalPlayer()) return@launch
+        val current = request.copy(subtitles = cached, resumePositionMs = playbackSnapshot.positionMs)
+        if (openExternal(current)) requestBack()
+    }
 }
 
 private fun PlayerScreenRuntime.buildPlayerControlFilters(
     groups: List<AddonStreamGroup> = sourceStreamsState.groups,
     allLabel: String,
     selectedFilter: String?,
-): List<PlayerControlFilterItem> = emptyList()
+): List<PlayerControlFilterItem> {
+    if (groups.size <= 1) return emptyList()
+    return buildList {
+        add(PlayerControlFilterItem(id = "", label = allLabel, isSelected = selectedFilter == null))
+        groups.distinctBy { it.addonId }.forEach { group ->
+            add(
+                PlayerControlFilterItem(
+                    id = group.addonId,
+                    label = group.addonName,
+                    isSelected = selectedFilter == group.addonId,
+                    isLoading = group.isLoading,
+                    hasError = group.error != null,
+                ),
+            )
+        }
+    }
+}
 
 private fun PlayerScreenRuntime.buildPlayerControlEpisodeStreamFilters(
     allLabel: String,
@@ -1714,15 +1742,23 @@ private fun PlayerScreenRuntime.buildPlayerControlSourceItems(): List<PlayerCont
         PlayerControlSourceItem(
             index = index,
             filterId = filterId,
-            label = stream.displayQualityOnly(),
-            subtitle = stream.displayLanguageOnly().orEmpty(),
-            addonName = "",
-            addonLogo = "",
-            showAddonLogo = false,
+            label = stream.streamLabel,
+            subtitle = stream.streamSubtitle.orEmpty(),
+            addonName = stream.addonName,
+            addonLogo = stream.addonLogo.orEmpty(),
+            showAddonLogo = showAddonLogo,
             isCurrent = isCurrentPlayerControlStream(stream),
             isEnabled = stream.isSelectableForPlayback(canResolveDebrid),
-            badges = emptyList(),
-            formattedSize = "",
+            badges = stream.badges.map {
+                PlayerControlSourceBadgeItem(
+                    name = it.name,
+                    imageURL = it.imageURL,
+                    tagColor = it.tagColor,
+                    tagStyle = it.tagStyle,
+                    borderColor = it.borderColor,
+                )
+            },
+            formattedSize = if (showFileSizeBadges) formatStreamVideoSize(stream.behaviorHints.videoSize) else "",
             badgePlacement = badgePlacement,
         )
     }
@@ -1741,15 +1777,23 @@ private fun PlayerScreenRuntime.buildPlayerControlEpisodeStreamItems(): List<Pla
         PlayerControlSourceItem(
             index = index,
             filterId = filterId,
-            label = stream.displayQualityOnly(),
-            subtitle = stream.displayLanguageOnly().orEmpty(),
-            addonName = "",
-            addonLogo = "",
-            showAddonLogo = false,
+            label = stream.streamLabel,
+            subtitle = stream.streamSubtitle.orEmpty(),
+            addonName = stream.addonName,
+            addonLogo = stream.addonLogo.orEmpty(),
+            showAddonLogo = showAddonLogo,
             isCurrent = false,
             isEnabled = stream.isSelectableForPlayback(canResolveDebrid),
-            badges = emptyList(),
-            formattedSize = "",
+            badges = stream.badges.map {
+                PlayerControlSourceBadgeItem(
+                    name = it.name,
+                    imageURL = it.imageURL,
+                    tagColor = it.tagColor,
+                    tagStyle = it.tagStyle,
+                    borderColor = it.borderColor,
+                )
+            },
+            formattedSize = if (showFileSizeBadges) formatStreamVideoSize(stream.behaviorHints.videoSize) else "",
             badgePlacement = badgePlacement,
         )
     }
@@ -1889,7 +1933,7 @@ private fun PlayerScreenRuntime.buildPlayerControlSubtitleSelection(): PlayerCon
                         languageKey = language.key,
                         kind = "addon",
                         index = visibleAddonSubtitles.indexOf(option.subtitle).coerceAtLeast(0),
-                        sourceLabel = "Ayushflix",
+                        sourceLabel = option.subtitle.addonName ?: addonLabel,
                         title = title,
                         metadata = (option.subtitle.label ?: option.subtitle.display).takeIf {
                             it.isNotBlank() && it != title
@@ -1942,8 +1986,9 @@ private fun PlayerScreenRuntime.buildPlayerControlEpisodeItems(): List<PlayerCon
     val items = mutableListOf<PlayerControlEpisodeItem>()
     // byVideoId is a computed property that regroups every progress entry, so read it once.
     val progressByVideoId = watchProgressUiState.byVideoId
-    for ((index, video) in playerMetaVideos.withIndex()) {
-        if (video.season == null && video.episode == null) continue
+    // Addons can send a season's episodes out of order, so list them in viewing order. Each item
+    // keeps its index in playerMetaVideos, which "selectEpisode" uses to find the episode.
+    for ((index, video) in playerMetaVideos.numberedEpisodesInViewingOrder()) {
         val episodeVideoId = buildPlaybackVideoId(
             parentMetaId = parentMetaId,
             seasonNumber = video.season,
@@ -2089,6 +2134,15 @@ private fun BoxScope.RenderPlaybackOverlays(
             onContinueStillWatching = { if (!partyBlocksControl()) onStillWatchingContinue() },
             onExitStillWatching = { exitFromStillWatching() },
             errorMessage = errorMessage,
+            onPlayWithoutAudio = if (audioOnlyFallbackAvailable) {
+                {
+                    playerController?.playWithoutAudio()
+                    errorMessage = null
+                    audioOnlyFallbackAvailable = false
+                }
+            } else {
+                null
+            },
             onDismissError = { requestBack() },
         )
     }
@@ -2321,10 +2375,10 @@ private fun PlayerScreenRuntime.RenderPlayerModals(displayedPositionMs: Long) {
     )
     StreamInfoOverlay(
         visible = showStreamInfo,
-        addonName = "Ayushflix",
-        addonLogo = null,
-        streamName = "",
-        streamDescription = null,
+        addonName = activeProviderName,
+        addonLogo = activeAddonLogo,
+        streamName = activeStreamTitle,
+        streamDescription = activeStreamSubtitle,
         playbackEngine = playerController?.playbackEngine,
         serverPlayback = serverPlaybackSummary(),
         mediaInfo = streamMediaInfo,

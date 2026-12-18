@@ -33,10 +33,7 @@ object StreamParser {
             val title = obj.string("title")
             val description = obj.string("description") ?: title
 
-            if (
-                isPromotionalOrDonationStream(name, title, description, url, externalUrl) ||
-                isDashStream(name, title, description, url)
-            ) {
+            if (isPromotionalOrDonationStream(name, title, description, url, externalUrl)) {
                 return@mapNotNull null
             }
 

@@ -1,5 +1,7 @@
 /* eslint-disable no-unused-vars */
 import * as internals from "./playerScreenContext.js";
+import { autoSubtitleRenderMode } from "./playerScreenHelpers-04-format-subtitle-codec-label.js";
+import { subtitleFontIds } from "../../../core/player/subtitleFonts.js";
 import {
   HDR_BRIGHTNESS_STEP,
   isEditingHdrSubtitleStyle,
@@ -27,6 +29,7 @@ export function createPlayerScreenMethods53() {
     SUBTITLE_VERTICAL_OFFSET_STEP,
     getEmbeddedSubtitleSupportState,
     isTizenEmbeddedTextSubtitleFallbackTrack,
+    isTizenEmbeddedTextExtractorTrack,
     canUseEmbeddedBitmapSubtitles,
     clamp,
     normalizeSubtitleFontSize
@@ -63,8 +66,9 @@ export function createPlayerScreenMethods53() {
         this.subtitleDelayMs = 0;
       } else if (controlId === "font" && delta !== 0) {
         // Android cycles the fonts both ways.
-        const fonts = SubtitleAppearance.SUBTITLE_BUILT_IN_FONTS;
-        const index = Math.max(0, fonts.indexOf(SubtitleAppearance.normalizeSubtitleFontId(style.fontId)));
+        const fonts = subtitleFontIds();
+        const normalizedFontId = SubtitleAppearance.normalizeSubtitleFontId(style.fontId);
+        const index = Math.max(0, fonts.includes(normalizedFontId) ? fonts.indexOf(normalizedFontId) : 0);
         style.fontId = fonts[(index + delta + fonts.length) % fonts.length];
       } else if (controlId === "backgroundColor" && delta !== 0) {
         const presets = SubtitleAppearance.SUBTITLE_BACKGROUND_COLOR_PRESETS;
@@ -178,6 +182,7 @@ export function createPlayerScreenMethods53() {
       this.hideSubtitleDelayOverlay({ scheduleControls: false });
       this.syncTrackState();
       this.subtitleDialogVisible = true;
+      this.clearSubtitleHoldTimers?.();
       this.beginSubtitleDialogSession();
       this.audioDialogVisible = false;
       this.speedDialogVisible = false;
@@ -204,6 +209,8 @@ export function createPlayerScreenMethods53() {
     closeSubtitleDialog() {
       this.flushPersistPlayerPresentationSettings();
       this.subtitleDialogVisible = false;
+      this.clearSubtitleHoldTimers?.();
+      this.closeSubtitleSyncPanel?.();
       this.subtitleFocusedRail = "language";
       this.subtitleFocusedLanguageKey = SUBTITLE_LANGUAGE_OFF_KEY;
       this.subtitleStyleControlSide = "minus";
@@ -265,13 +272,20 @@ export function createPlayerScreenMethods53() {
       this.clearBitmapSubtitleOverlay({ dispose: true });
 
       let applied = false;
-      const useTizenEmbeddedTextHtmlFallback = isTizenEmbeddedTextSubtitleFallbackTrack(embeddedTrack);
+      const avplaySubtitleTracks =
+        typeof PlayerController.getAvPlaySubtitleTracks === "function" ? PlayerController.getAvPlaySubtitleTracks() : [];
+      // AVPlay exposes no TEXT entry for ASS/SSA. When it reports no text
+      // tracks at all, the container extractor is the only selectable source.
+      const useTizenExtractorOnly =
+        Environment.isTizen() && isTizenEmbeddedTextExtractorTrack(embeddedTrack) && avplaySubtitleTracks.length === 0;
+      const useTizenEmbeddedTextHtmlFallback = useTizenExtractorOnly || isTizenEmbeddedTextSubtitleFallbackTrack(embeddedTrack);
       if (Environment.isTizen() && typeof PlayerController.isUsingAvPlay === "function" && PlayerController.isUsingAvPlay()) {
         const nativeTrackIndex = Number(embeddedTrack?.nativeTrackIndex);
-        applied =
-          typeof PlayerController.setAvPlaySubtitleTrack === "function" && Number.isFinite(nativeTrackIndex)
+        applied = useTizenExtractorOnly
+          ? typeof PlayerController.setAvPlaySubtitleTrack === "function" && PlayerController.setAvPlaySubtitleTrack(-1)
+          : typeof PlayerController.setAvPlaySubtitleTrack === "function" && Number.isFinite(nativeTrackIndex)
             ? PlayerController.setAvPlaySubtitleTrack(nativeTrackIndex, {
-                renderMode: useTizenEmbeddedTextHtmlFallback ? "html" : this.subtitleRenderMode
+                renderMode: useTizenEmbeddedTextHtmlFallback ? "html" : autoSubtitleRenderMode(embeddedTrack)
               })
             : false;
       } else {
@@ -287,6 +301,10 @@ export function createPlayerScreenMethods53() {
       }
 
       this.selectedEmbeddedSubtitleTrackIndex = Number.isFinite(targetTrackIndex) ? targetTrackIndex : -1;
+      if (useTizenExtractorOnly) {
+        // syncTrackState reads the embedded selection from the controller.
+        PlayerController.selectedWebOsEmbeddedSubtitleTrackIndex = this.selectedEmbeddedSubtitleTrackIndex;
+      }
       this.selectedSubtitleTrackIndex = -1;
       this.selectedAddonSubtitleId = null;
       this.selectedManifestSubtitleTrackId = null;

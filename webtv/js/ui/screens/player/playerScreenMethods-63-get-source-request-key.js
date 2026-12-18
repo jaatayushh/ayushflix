@@ -1,6 +1,5 @@
 /* eslint-disable no-unused-vars */
 import * as internals from "./playerScreenContext.js";
-import { formatStreamQualityAndLanguage } from "../../../core/streams/streamFilters.js";
 
 export function createPlayerScreenMethods63() {
   const {
@@ -244,22 +243,36 @@ export function createPlayerScreenMethods63() {
                       const badges = renderPlayerSourceBadges(stream, badgeSettings);
                       const topBadges = badgePlacement === "TOP" ? badges : "";
                       const bottomBadges = badgePlacement === "BOTTOM" ? badges : "";
+                      const addonLogoUrl = showAddonLogo
+                        ? getPlayerSourceLogoDisplayUrl(stream.addonLogo, () => this.scheduleSourceLogoRender())
+                        : "";
                       const playingMarker = isCurrent
                         ? `<div class="player-source-playing">${escapeHtml(t("sources_playing", {}, "Playing"))}</div>`
                         : "";
-                      const formatted = formatStreamQualityAndLanguage(stream);
-                      const sourceLabel = formatted.quality;
-                      const sourceDescription = formatted.language || "";
+                      const sourceLabel = stream.label || "Stream";
+                      const sourceDescription = stream.description || stream.addonName || "";
+                      const sourceAddonName = stream.addonName || t("nav_addons", {}, "Addon");
                       const sourceTitle = `<div class="player-source-title" dir="${contentTextDirection(sourceLabel)}">${escapeHtml(sourceLabel)}</div>`;
-                      const mainTitle = playingMarker
-                        ? `<div class="player-source-title-row">${sourceTitle}${playingMarker}</div>`
-                        : sourceTitle;
+                      const mainTitle =
+                        !showAddonLogo && playingMarker
+                          ? `<div class="player-source-title-row">${sourceTitle}${playingMarker}</div>`
+                          : sourceTitle;
+                      const sourceSide = showAddonLogo
+                        ? `<div class="player-source-side">
+                      ${addonLogoUrl ? `<img class="player-source-logo" src="${escapeAttribute(addonLogoUrl)}" alt="" decoding="async" loading="lazy" referrerpolicy="no-referrer" />` : ""}
+                      <div class="player-source-addon" dir="${contentTextDirection(sourceAddonName)}">${escapeHtml(sourceAddonName)}</div>
+                      ${playingMarker}
+                    </div>`
+                        : "";
                       return `
-                  <article class="player-source-card no-side focusable${focused ? " focused" : ""}${isCurrent ? " selected" : ""}" data-sources-zone="list" data-sources-index="${index}">
+                  <article class="player-source-card${sourceSide ? "" : " no-side"} focusable${focused ? " focused" : ""}${isCurrent ? " selected" : ""}" data-sources-zone="list" data-sources-index="${index}">
                     <div class="player-source-main">
+                      ${topBadges}
                       ${mainTitle}
-                      ${sourceDescription ? `<div class="player-source-desc" dir="${contentTextDirection(sourceDescription)}">${escapeHtml(sourceDescription)}</div>` : ""}
+                      <div class="player-source-desc" dir="${contentTextDirection(sourceDescription)}">${escapeHtml(sourceDescription)}</div>
+                      ${bottomBadges}
                     </div>
+                    ${sourceSide}
                   </article>
                 `;
                     })

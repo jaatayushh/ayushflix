@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import vm from "node:vm";
+import { isLiveContinueWatchingItem } from "./liveContinueWatching.js";
 
 function stripModule(source) {
   return source
@@ -53,6 +54,7 @@ test("Home CW and Hero TMDB fetchEnrichment callers pass includeCredits: false",
     earliestUpcomingReleaseMs: () => null,
     isNoNextUpStillConfirmed: () => false,
     noNextUpRecheckAt: () => 0,
+    isLiveContinueWatchingItem,
     internals: {
       watchProgressRepository: {},
       ContinueWatchingPreferences: { getDismissedNextUpKeys: () => [] },
@@ -114,6 +116,7 @@ test("Home CW and Hero TMDB fetchEnrichment callers pass includeCredits: false",
     dedupeContinueWatchingInProgress: (items) => items,
     isServerContentId: () => false,
     resolveContinueWatchingSeriesContentId: (id) => id,
+    isLiveContinueWatchingItem,
     internals: {
       Router: { getCurrent: () => "home" },
       mapWithConcurrency: async (items, _c, fn) => Promise.all(items.map(fn)),
@@ -187,6 +190,7 @@ test("CW and Next Up enrichment skip eager episode rating lookups at boot while 
     dedupeContinueWatchingInProgress: (items) => items,
     isServerContentId: () => false,
     resolveContinueWatchingSeriesContentId: (id) => id,
+    isLiveContinueWatchingItem,
     internals: {
       Router: { getCurrent: () => "home" },
       mapWithConcurrency: async (items, _c, fn) => Promise.all(items.map(fn)),
@@ -311,6 +315,7 @@ test("CW and Next Up enrichment skip eager episode rating lookups at boot while 
     earliestUpcomingReleaseMs: () => null,
     isNoNextUpStillConfirmed: () => false,
     noNextUpRecheckAt: () => 0,
+    isLiveContinueWatchingItem,
     internals: {
       watchProgressRepository: {
         isHiddenForContinueWatching: () => false,
@@ -418,6 +423,7 @@ test("on-demand ensureContinueWatchingHeroEpisodeRating resolves, deduplicates, 
     dedupeContinueWatchingInProgress: (items) => items,
     isServerContentId: () => false,
     resolveContinueWatchingSeriesContentId: (id) => id,
+    isLiveContinueWatchingItem,
     internals: {
       Router: { getCurrent: () => currentRoute },
       mapWithConcurrency: async (items, _c, fn) => Promise.all(items.map(fn)),
@@ -463,6 +469,7 @@ test("on-demand ensureContinueWatchingHeroEpisodeRating resolves, deduplicates, 
     homeLoadToken: 7,
     heroItem: cwSeriesHero,
     continueWatchingDisplay: [cwSeriesHero],
+    continueWatchingRenderedItems: [cwSeriesHero],
     applyHeroToDom: () => {
       applyHeroCalls += 1;
     }
@@ -478,6 +485,7 @@ test("on-demand ensureContinueWatchingHeroEpisodeRating resolves, deduplicates, 
   assert.equal(ratingLookups, 1, "concurrent hero rating lookups must deduplicate");
   assert.equal(screen.heroItem.episodeImdbRating, 9.1);
   assert.equal(screen.continueWatchingDisplay[0].episodeImdbRating, 9.1);
+  assert.equal(screen.continueWatchingRenderedItems[0].episodeImdbRating, 9.1);
   assert.equal(applyHeroCalls, 1);
   assert.equal(saved.length, 1);
 
@@ -485,6 +493,21 @@ test("on-demand ensureContinueWatchingHeroEpisodeRating resolves, deduplicates, 
   const r3 = await screen.ensureContinueWatchingHeroEpisodeRating(screen.heroItem);
   assert.equal(r3, 9.1);
   assert.equal(ratingLookups, 1);
+
+  // 2b. Navigating back through a stale rendered card reuses the cached rating
+  // and restores it on the hero, display, and rendered row without a new lookup.
+  const staleRenderedCard = { ...cwSeriesHero };
+  screen.continueWatchingRenderedItems = [staleRenderedCard];
+  screen.continueWatchingDisplay = [staleRenderedCard];
+  screen.heroItem = staleRenderedCard;
+  const cachedRating = await screen.ensureContinueWatchingHeroEpisodeRating(staleRenderedCard);
+  assert.equal(cachedRating, 9.1);
+  assert.equal(ratingLookups, 1, "cached hero rating must not refetch");
+  assert.equal(screen.heroItem.episodeImdbRating, 9.1);
+  assert.equal(screen.continueWatchingDisplay[0].episodeImdbRating, 9.1);
+  assert.equal(screen.continueWatchingRenderedItems[0].episodeImdbRating, 9.1);
+  assert.equal(applyHeroCalls, 2);
+  const applyHeroCallsBeforeStaleLoad = applyHeroCalls;
 
   // 3. Stale load token does not mutate heroItem or call applyHeroToDom.
   const staleHero = {
@@ -509,7 +532,7 @@ test("on-demand ensureContinueWatchingHeroEpisodeRating resolves, deduplicates, 
     null,
     "stale lookup must not mutate hero after homeLoadToken change"
   );
-  assert.equal(applyHeroCalls, 1);
+  assert.equal(applyHeroCalls, applyHeroCallsBeforeStaleLoad);
 
   // 4. A new Home load starts from an empty memo, so a previously failed lookup can resolve again.
   const repeatHero = {

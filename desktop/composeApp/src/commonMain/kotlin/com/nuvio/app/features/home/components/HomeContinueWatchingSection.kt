@@ -1,5 +1,6 @@
 package com.nuvio.app.features.home.components
 
+import com.nuvio.app.core.ui.localizedContinueWatchingTitle
 import com.nuvio.app.core.ui.rememberAnimatedArtworkAnimation
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -74,6 +75,7 @@ import com.nuvio.app.features.watchprogress.WatchProgressCompletionPercentThresh
 import com.nuvio.app.features.watchprogress.continueWatchingItemKey
 import com.nuvio.app.features.watchprogress.CurrentDateProvider
 import com.nuvio.app.features.watchprogress.computeAirDateBadgeText
+import com.nuvio.app.features.watchprogress.computePremiereBadgeText
 import com.nuvio.app.isDesktop
 import kotlin.math.roundToInt
 import nuvio.composeapp.generated.resources.*
@@ -82,7 +84,8 @@ import com.nuvio.app.core.i18n.localizedEpisodeTitle
 
 private val ContinueWatchingStatusBadgeShape = RoundedCornerShape(4.dp)
 private val ContinueWatchingNewEpisodeBadgeColor = Color(0xFF1D4ED8)
-private val ContinueWatchingNewSeasonBadgeColor = Color(0xFFB45309)
+internal val ContinueWatchingNewSeasonBadgeColor = Color(0xFFB45309)
+internal val ContinueWatchingPremiereBadgeColor = Color(0xFF7C3AED)
 private const val ContinueWatchingLandscapeCardScale = 1.2f
 internal val HomeContinueWatchingSectionBottomPadding = 12.dp
 
@@ -266,6 +269,7 @@ internal fun ContinueWatchingItem.shouldBlurContinueWatchingArtwork(
 ): Boolean {
     if (!blurUnwatchedEpisodes || !useEpisodeThumbnails || isWatched) return false
     val thumbnail = episodeThumbnail?.trim()?.takeIf { it.isNotBlank() } ?: return false
+    if (listOf(background, poster).any { it?.trim() == thumbnail }) return false
     val artwork = artworkUrl?.trim()?.takeIf { it.isNotBlank() } ?: return false
     val isUnwatched = isNextUp || progressFraction < WatchProgressCompletionPercentThreshold / 100f
     return isUnwatched && artwork == thumbnail
@@ -689,7 +693,9 @@ private fun ContinueWatchingCard(
         )
     }
     val todayIsoDate = CurrentDateProvider.todayIsoDate()
-    val airDateText = if (item.progressFraction <= 0f && item.seasonNumber != null && item.episodeNumber != null) {
+    val airDateText = if (item.isPremiere) {
+        computePremiereBadgeText(item.released, todayIsoDate)
+    } else if (item.progressFraction <= 0f && item.seasonNumber != null && item.episodeNumber != null) {
         computeAirDateBadgeText(item.released, todayIsoDate)
     } else {
         null
@@ -709,6 +715,7 @@ private fun ContinueWatchingCard(
     } else {
         null
     }
+    val displayTitle = localizedContinueWatchingTitle(item)
     val episodeTitle = localizedEpisodeTitle(item.episodeTitle, item.episodeNumber) ?: airDateText
     val badgeText = continueWatchingCardBadgeText(item = item, airDateText = airDateText)
     val backgroundColor = MaterialTheme.colorScheme.background
@@ -740,7 +747,7 @@ private fun ContinueWatchingCard(
             )
             AsyncImage(
                 model = cwImageModel,
-                contentDescription = item.title,
+                contentDescription = displayTitle,
                 modifier = Modifier
                     .fillMaxSize()
                     .then(if (shouldBlurArtwork) Modifier.blur(18.dp) else Modifier)
@@ -790,7 +797,7 @@ private fun ContinueWatchingCard(
                 )
             }
             Text(
-                text = item.title,
+                text = displayTitle,
                 style = MaterialTheme.typography.titleSmall.copy(
                     fontSize = cardMetrics.titleTextSize,
                     fontWeight = FontWeight.SemiBold,
@@ -886,6 +893,7 @@ private fun continueWatchingCardBadgeText(
     }
 
     return when {
+        item.isPremiere -> airDateText ?: stringResource(Res.string.cw_premiere)
         item.isReleaseAlert && item.isNewSeasonRelease -> stringResource(Res.string.cw_new_season)
         item.isReleaseAlert -> stringResource(Res.string.cw_new_episode)
         airDateText != null -> airDateText
@@ -946,6 +954,7 @@ private fun ContinueWatchingWideCard(
             val isCompact = layout.wideCardWidth < 350.dp
             val wideMetaLine = localizedContinueWatchingMetaLine(item)
             val episodeTitle = localizedEpisodeTitle(item.episodeTitle, item.episodeNumber)
+            val displayTitle = localizedContinueWatchingTitle(item)
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -953,7 +962,7 @@ private fun ContinueWatchingWideCard(
                     verticalAlignment = Alignment.Top,
                 ) {
                     Text(
-                        text = item.title,
+                        text = displayTitle,
                         modifier = Modifier.weight(1f),
                         style = MaterialTheme.typography.titleMedium.copy(
                             fontSize = layout.wideTitleSize,
@@ -967,6 +976,10 @@ private fun ContinueWatchingWideCard(
                     if (item.progressFraction <= 0f && item.seasonNumber != null && item.episodeNumber != null) {
                         val todayIsoDate = CurrentDateProvider.todayIsoDate()
                         val badgeText = when {
+                            item.isPremiere -> {
+                                computePremiereBadgeText(item.released, todayIsoDate)
+                                    ?: stringResource(Res.string.cw_premiere)
+                            }
                             item.isReleaseAlert -> {
                                 if (item.isNewSeasonRelease) stringResource(Res.string.cw_new_season)
                                 else stringResource(Res.string.cw_new_episode)
@@ -1077,7 +1090,7 @@ private fun ContinueWatchingPosterCard(
                 )
                 AsyncImage(
                     model = cwImageModel,
-                    contentDescription = item.title,
+                    contentDescription = localizedContinueWatchingTitle(item),
                     modifier = Modifier
                         .fillMaxSize()
                         .then(if (shouldBlurArtwork) Modifier.blur(18.dp) else Modifier),
@@ -1095,12 +1108,16 @@ private fun ContinueWatchingPosterCard(
                 ) {
                     val todayIsoDate = CurrentDateProvider.todayIsoDate()
                     val badgeText = when {
+                        item.isPremiere -> {
+                            computePremiereBadgeText(item.released, todayIsoDate)
+                                ?: stringResource(Res.string.cw_premiere)
+                        }
                         item.isReleaseAlert -> {
                             if (item.isNewSeasonRelease) stringResource(Res.string.cw_new_season)
                             else stringResource(Res.string.cw_new_episode)
                         }
                         else -> {
-                            computeAirDateBadgeText(item.released, todayIsoDate)
+                            computeAirDateBadgeText(item.released, todayIsoDate, short = true)
                                 ?: stringResource(Res.string.home_continue_watching_up_next)
                         }
                     }
@@ -1139,7 +1156,7 @@ private fun ContinueWatchingPosterCard(
                     .height(layout.posterTitleBlockHeight),
             ) {
                 Text(
-                    text = item.title,
+                    text = localizedContinueWatchingTitle(item),
                     modifier = Modifier.fillMaxWidth(),
                     style = MaterialTheme.typography.bodyMedium.copy(
                         fontSize = layout.posterTitleSize,
@@ -1205,6 +1222,7 @@ private fun ArtworkPanel(
 
 @Composable
 private fun continueWatchingBadgeBackground(item: ContinueWatchingItem): Color = when {
+    item.isPremiere -> ContinueWatchingPremiereBadgeColor
     item.isNewSeasonRelease -> ContinueWatchingNewSeasonBadgeColor
     item.isReleaseAlert -> ContinueWatchingNewEpisodeBadgeColor
     else -> MaterialTheme.colorScheme.background.copy(alpha = 0.80f)

@@ -1,4 +1,3 @@
-import { cleanMediaTitle, isJunkHeroTag } from "../../../core/util/titleCleaner.js";
 import { continueWatchingRating } from "./continueWatchingRating.js";
 import { renderHeroMdbListRatings } from "./homeMdbListRatings.js";
 /* eslint-disable no-unused-vars */
@@ -77,6 +76,7 @@ import { TMDB_API_KEY, YOUTUBE_PROXY_URL } from "../../../config.js";
 import { I18n } from "../../../i18n/index.js";
 
 import { localizedGenreLabel } from "../../../i18n/genreLabels.js";
+import { cleanMediaTitle } from "../../../core/util/titleCleaner.js";
 
 import { buildWatchedTitleIdSet, isTitleItemWatched, renderTitleWatchedBadge } from "../../components/watchedTitleBadge.js";
 
@@ -183,6 +183,7 @@ import {
   escapeHtml,
   firstNonEmpty,
   formatContentTypeLabel,
+  formatContinueWatchingDisplayTitle,
   formatCatalogRowTitle,
   limitTextToWordCount,
   parseCssPx,
@@ -220,10 +221,11 @@ export function buildHeroDisplayModel(hero, layoutMode, layoutPrefs = null) {
       : hero?.heroSource === "continueWatching"
         ? continueWatchingRating(hero, prefs?.detailImdbRatingsVisibility)
         : resolveImdbRating(hero);
-  const genres = Array.isArray(hero?.genres) ? hero.genres.filter((g) => !isJunkHeroTag(g)).filter(Boolean).slice(0, 3).map(localizedGenreLabel) : [];
-  const rawHeroType = String(hero?.type || hero?.apiType || "movie").trim().toLowerCase();
-  const typeLabel = rawHeroType === "other" ? "Ayushflix" : formatContentTypeLabel(rawHeroType, "movie");
+  const genres = Array.isArray(hero?.genres) ? hero.genres.filter(Boolean).slice(0, 3).map(localizedGenreLabel) : [];
+  const typeLabel = formatContentTypeLabel(hero?.type || hero?.apiType || "movie", "movie");
   const isContinueWatchingHero = hero?.heroSource === "continueWatching";
+  const heroTitleSource = isContinueWatchingHero ? formatContinueWatchingDisplayTitle(hero) : hero?.name;
+  const cleanHeroTitle = cleanMediaTitle(heroTitleSource) || "Untitled";
   const metaPrimary = [];
   const metaSecondary = [];
   let chips = [];
@@ -244,18 +246,41 @@ export function buildHeroDisplayModel(hero, layoutMode, layoutPrefs = null) {
       chips = [];
     }
   } else {
-    if (imdb) {
+    // Android HeroCarousel (Classic and Grid): type and genre, runtime, year in the first row; age
+    // rating and status badges, IMDb and up to three MDBList ratings share the second row. IMDb stays
+    // in the first row only without a badge, and MDBList ratings replace it.
+    const presentation = buildModernHeroPresentation(hero, prefs);
+    const leadingText = (presentation?.leadingMeta || []).filter(Boolean).join(" • ");
+    const badges = isContinueWatchingHero ? [] : presentation?.badges || [];
+    metaPrimary.push(leadingText, ...(presentation?.trailingMeta || []));
+    if (imdb && !badges.length) {
       metaPrimary.push({ imdb });
     }
-    if (year) {
-      metaPrimary.push(year);
+    if (badges.length) {
+      metaSecondary.push({ badges });
+      if (imdb) {
+        metaSecondary.push({ imdb });
+      }
     }
-    chips = genres;
+    if (mdbListMarkup) {
+      metaSecondary.push({ html: mdbListMarkup });
+    }
+    return {
+      mdbListMarkup: "",
+      title: cleanHeroTitle,
+      description: firstNonEmpty(hero?.description) || " ",
+      logo: firstNonEmpty(hero?.logo),
+      backdrop: buildHeroBackdropSources(hero)[0] || "",
+      backdropFallbacks: buildHeroBackdropSources(hero).slice(1),
+      metaPrimary: metaPrimary.filter(Boolean),
+      metaSecondary,
+      chips: []
+    };
   }
 
   return {
     mdbListMarkup,
-    title: cleanMediaTitle(hero?.name) || "Untitled",
+    title: cleanHeroTitle,
     description: firstNonEmpty(hero?.description) || " ",
     logo: firstNonEmpty(hero?.logo),
     backdrop: buildHeroBackdropSources(hero)[0] || "",
@@ -296,9 +321,12 @@ export function buildModernHeroPresentation(hero, layoutPrefs = null) {
 
   const prefs = layoutPrefs || LayoutPreferences.get();
   const isSeries = String(normalized.type || normalized.apiType || "").toLowerCase() === "series";
-  const genres = Array.isArray(normalized.genres) ? normalized.genres.filter((g) => !isJunkHeroTag(g)).filter(Boolean).map(localizedGenreLabel) : [];
-  const rawNormType = String(normalized.type || normalized.apiType || "movie").trim().toLowerCase();
-  const contentTypeText = rawNormType === "other" ? "Ayushflix" : formatContentTypeLabel(rawNormType, "movie");
+  const genres = Array.isArray(normalized.genres) ? normalized.genres.filter(Boolean).map(localizedGenreLabel) : [];
+  const contentTypeText = formatContentTypeLabel(normalized.type || normalized.apiType || "movie", "movie");
+  const normalizedTitleSource = isContinueWatchingHero
+    ? formatContinueWatchingDisplayTitle(normalized)
+    : normalized.name;
+  const normalizedTitle = cleanMediaTitle(normalizedTitleSource) || "Untitled";
   const runtimeText = formatRuntimeText(normalized);
   const yearText = extractReleaseDateText(normalized);
   const mdbListMarkup = renderHeroMdbListRatings(normalized, "modern", prefs);
@@ -339,7 +367,7 @@ export function buildModernHeroPresentation(hero, layoutPrefs = null) {
 
   return {
     mdbListMarkup,
-    title: cleanMediaTitle(normalized.name) || "Untitled",
+    title: isContinueWatchingHero ? normalizedTitle : normalized.name || "Untitled",
     logo: firstNonEmpty(normalized.logo),
     description: firstNonEmpty(isContinueWatchingHero ? normalized.episodeDescription : null, normalized.description) || "",
     backdrop: buildHeroBackdropSources(normalized)[0] || "",
@@ -407,6 +435,12 @@ export function renderModernHeroSecondary(display) {
 export function renderMetaTokens(tokens = []) {
   return tokens
     .map((token) => {
+      if (token && typeof token === "object" && Array.isArray(token.badges)) {
+        return renderModernHeroBadges(token.badges, escapeHtml);
+      }
+      if (token && typeof token === "object" && typeof token.html === "string") {
+        return token.html;
+      }
       if (token && typeof token === "object" && token.imdb) {
         return `
         <span class="home-hero-imdb">

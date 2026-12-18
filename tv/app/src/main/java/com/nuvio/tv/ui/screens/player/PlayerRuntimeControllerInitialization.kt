@@ -205,7 +205,10 @@ internal fun PlayerRuntimeController.initializePlayer(
         try {
             if (allowEngineFailover) {
                 startupEngineFailoverTriggered = false
+                hasSwitchedToMpvForMidPlaybackError = false
             }
+            pendingExoSeekTargetMs = null
+            pendingExoSeekSettleUntilElapsedMs = 0L
             autoSubtitleSelected = false
             hasScannedTextTracksOnce = false
             lastPlaybackDiagnosticsForReport = LastPlaybackDiagnostics.EMPTY
@@ -1298,11 +1301,21 @@ internal fun PlayerRuntimeController.initializePlayer(
                             playbackAnalyticsDiagnostics.onRebufferEnded(this@apply, rebufferTotalMs, lastRebufferMs)
                         }
 
-                        if (isScrubbingModeActive) {
+                        if (isScrubbingModeActive && (playbackState == Player.STATE_READY || playbackState == Player.STATE_ENDED)) {
                             isScrubbingModeActive = false
                             _exoPlayer?.setScrubbingModeParameters(
                                 ScrubbingModeParameters.Builder().build()
                             )
+                        }
+                        if (playbackState == Player.STATE_ENDED || playbackState == Player.STATE_IDLE) {
+                            pendingExoSeekTargetMs = null
+                            pendingExoSeekSettleUntilElapsedMs = 0L
+                        } else if (playbackState == Player.STATE_READY) {
+                            val pendingTarget = pendingExoSeekTargetMs
+                            if (pendingTarget != null && kotlin.math.abs(currentPosition - pendingTarget) <= 2_500L) {
+                                pendingExoSeekTargetMs = null
+                                pendingExoSeekSettleUntilElapsedMs = 0L
+                            }
                         }
 
                         if (playbackState == Player.STATE_BUFFERING && !hasRenderedFirstFrame) {
@@ -1746,6 +1759,21 @@ internal fun PlayerRuntimeController.initializePlayer(
                             return
                         }
                         if (attemptAutoRetry(error, detailedError)) {
+                            return
+                        }
+                        if (!permanentUsenetFailure &&
+                            allowEngineFailover &&
+                            !hasSwitchedToMpvForMidPlaybackError &&
+                            !clearKeysNeedExoPlayer &&
+                            currentInternalPlayerEngine != InternalPlayerEngine.MVP_PLAYER &&
+                            isMpvRuntimeSupported()
+                        ) {
+                            hasSwitchedToMpvForMidPlaybackError = true
+                            Log.w(PlayerRuntimeController.TAG, "Mid-playback ExoPlayer error; failing over to libmpv at $currentPosition ms: $detailedError")
+                            switchToInternalPlayerEngine(
+                                targetEngine = InternalPlayerEngine.MVP_PLAYER,
+                                reason = "mid-playback-error-failover"
+                            )
                             return
                         }
                         if (tryServerFallback()) {

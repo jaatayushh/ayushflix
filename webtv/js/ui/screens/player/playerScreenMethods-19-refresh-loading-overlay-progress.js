@@ -249,6 +249,8 @@ export function createPlayerScreenMethods19() {
         backdropUrl,
         logoUrl,
         cast: extractPauseOverlayCast({
+          directors: (resolvedMeta?.app_extras || resolvedMeta?.appExtras)?.directors,
+          writers: (resolvedMeta?.app_extras || resolvedMeta?.appExtras)?.writers,
           castItems: this.params?.castItems,
           castMembers: this.params?.castMembers || resolvedMeta?.castMembers,
           cast: this.params?.cast || resolvedMeta?.cast,
@@ -362,7 +364,7 @@ export function createPlayerScreenMethods19() {
     },
     canShowPauseOverlay() {
       return (
-        PlayerSettingsStore.get().pauseOverlayEnabled !== false &&
+        PlayerSettingsStore.getSnapshot().pauseOverlayEnabled !== false &&
         !this.isExternalFrameMode() &&
         this.paused &&
         !this.isBufferingForPauseOverlay() &&

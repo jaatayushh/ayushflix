@@ -147,7 +147,7 @@ const FORMAT_BADGE_SPECS = [
   [/\bweb[\s._-]*rip\b/i, "WEBRip", "#0F172A", "#38BDF8", "#E0F2FE"],
   [/\b(?:dolby[\s._-]*atmos|atmos)\b/i, "Atmos", "#064E3B", "#10B981", "#D1FAE5"],
   [/\btrue[\s._-]*hd\b/i, "TrueHD", "#064E3B", "#10B981", "#D1FAE5"],
-  [/\b(?:ddp[\s._+\-]*5\.?1|eac3|dd\+)\b/i, "DD+ 5.1", "#134E4A", "#14B8A6", "#CCFBF1"]
+  [/\b(?:ddp[\s._+-]*5\.?1|eac3|dd\+)\b/i, "DD+ 5.1", "#134E4A", "#14B8A6", "#CCFBF1"]
 ];
 
 export function extractBuiltInStreamBadges(stream = {}) {
@@ -177,6 +177,29 @@ export function extractBuiltInStreamBadges(stream = {}) {
     if (re.test(combined)) {
       badges.push({ name: label, tagColor, borderColor, textColor, tagStyle: "label" });
     }
+  }
+
+  const containerSource = [
+    stream?.url,
+    stream?.externalUrl,
+    stream?.mimeType,
+    stream?.type,
+    stream?.sourceType,
+    stream?.source,
+    filename,
+    stream?.name,
+    stream?.title,
+    stream?.description,
+    stream?.label
+  ].filter(Boolean).join(" ");
+  if (isDashStream(stream)) {
+    badges.push({ name: "DASH", tagColor: "#7C2D12", borderColor: "#F97316", textColor: "#FFEDD5", tagStyle: "label" });
+  }
+  if (/\.mkv(?:$|[/?#&])|\bmkv\b|matroska/i.test(containerSource)) {
+    badges.push({ name: "MKV", tagColor: "#4C1D95", borderColor: "#A78BFA", textColor: "#EDE9FE", tagStyle: "label" });
+  }
+  if (/\.mp4(?:$|[/?#&])|\bmp4\b|video\/mp4|mpeg4/i.test(containerSource)) {
+    badges.push({ name: "MP4", tagColor: "#0C4A6E", borderColor: "#38BDF8", textColor: "#E0F2FE", tagStyle: "label" });
   }
 
   const rawMeta = [stream?.title, stream?.description, stream?.name].filter(Boolean).join("\n");

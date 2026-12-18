@@ -198,20 +198,33 @@ export function createHomeScreenMethods02() {
       const max = getContainerMaxScroll(container, axis);
       const nextValue = Math.max(0, Math.min(max, Math.round(targetValue)));
       const key = axis === "y" ? "y" : "x";
-      if (this.shouldUseImmediateFocusScroll()) {
+      const immediateScroll = this.shouldUseImmediateFocusScroll();
+      // Constrained TVs keep horizontal snaps and held fast-scroll, but the
+      // vertical camera still moves: a bounded tween keeps the outgoing row
+      // visible without the unbounded spring this profile cannot sustain.
+      const constrainedVerticalTween = immediateScroll && axis === "y";
+      if (immediateScroll && !constrainedVerticalTween) {
         // Camera-follow callers must honor the same immediate policy as focus moves.
         this.cancelScrollAnimation(container, axis);
         container[property] = nextValue;
+        if (axis === "y") {
+          this.onHomeViewportVerticalScrollFrame?.(container, nextValue);
+        }
         return;
       }
       const startValue = Number(container[property] || 0);
       if (Math.abs(startValue - nextValue) <= 1) {
         this.cancelScrollAnimation(container, axis);
         container[property] = nextValue;
+        if (axis === "y") {
+          this.onHomeViewportVerticalScrollFrame?.(container, nextValue);
+        }
         return;
       }
       const prefersReducedMotion = globalThis?.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
-      const effectiveDuration = Math.max(0, Number(duration || 0));
+      const effectiveDuration = constrainedVerticalTween
+        ? Math.max(Number(duration || 0), MODERN_HOME_CONSTANTS.constrainedVerticalScrollDurationMs)
+        : Math.max(0, Number(duration || 0));
       const springMap = this.springScrollAnimations || (this.springScrollAnimations = new WeakMap());
       const springState = springMap.get(container);
       if (springState?.[key]?.raf) {
@@ -222,6 +235,9 @@ export function createHomeScreenMethods02() {
       if (prefersReducedMotion || effectiveDuration <= 0) {
         this.cancelScrollAnimation(container, axis);
         container[property] = nextValue;
+        if (axis === "y") {
+          this.onHomeViewportVerticalScrollFrame?.(container, nextValue);
+        }
         return;
       }
 
@@ -248,6 +264,9 @@ export function createHomeScreenMethods02() {
         if (nextRounded !== lastWrittenPosition) {
           container[property] = nextRounded;
           lastWrittenPosition = nextRounded;
+          if (axis === "y") {
+            this.onHomeViewportVerticalScrollFrame?.(container, nextRounded);
+          }
         }
         if (progress < 1) {
           existing[key] = requestAnimationFrame(tick);
@@ -275,6 +294,10 @@ export function createHomeScreenMethods02() {
       const key = axis === "y" ? "y" : "x";
       if (this.shouldUseImmediateFocusScroll()) {
         this.cancelScrollAnimation(container, axis);
+        if (axis === "y") {
+          this.animateScroll(container, "y", nextValue, MODERN_HOME_CONSTANTS.constrainedVerticalScrollDurationMs);
+          return;
+        }
         container[property] = nextValue;
         return;
       }
@@ -282,6 +305,9 @@ export function createHomeScreenMethods02() {
       if (prefersReducedMotion) {
         this.cancelScrollAnimation(container, axis);
         container[property] = nextValue;
+        if (axis === "y") {
+          this.onHomeViewportVerticalScrollFrame?.(container, nextValue);
+        }
         return;
       }
 
@@ -364,6 +390,9 @@ export function createHomeScreenMethods02() {
             container[property] = targetPos;
             state.lastWrittenPosition = targetPos;
           }
+          if (axis === "y") {
+            this.onHomeViewportVerticalScrollFrame?.(container, targetPos);
+          }
           existing[key] = null;
           springMap.set(container, existing);
           this.untrackScrollContainerIfIdle?.(container);
@@ -374,6 +403,9 @@ export function createHomeScreenMethods02() {
         if (nextRounded !== state.lastWrittenPosition) {
           container[property] = nextRounded;
           state.lastWrittenPosition = nextRounded;
+          if (axis === "y") {
+            this.onHomeViewportVerticalScrollFrame?.(container, nextRounded);
+          }
         }
 
         state.raf = requestAnimationFrame(tick);

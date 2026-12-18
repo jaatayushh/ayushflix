@@ -36,7 +36,9 @@ object StreamsRepository {
     val uiState: StateFlow<StreamsUiState> = _uiState.asStateFlow()
 
     private var activeJob: Job? = null
+    private var recommendationJob: Job? = null
     private var activeRequestKey: String? = null
+    private var deferredBadges: DeferredStreamBadges? = null
 
     init {
         // A release that just failed for good, or played, is relabelled and moved in the list on screen.
@@ -107,11 +109,16 @@ object StreamsRepository {
             (currentState.groups.isNotEmpty() || currentState.emptyStateReason != null || currentState.isAnyLoading)
         ) {
             log.d { "Skipping stream reload for unchanged request type=$type id=$videoId" }
+            // Playback paused the badges of the streams shown; back on the list, they carry on.
+            deferredBadges?.resume()
             return
         }
 
         activeRequestKey = requestKey
         activeJob?.cancel()
+        recommendationJob?.cancel()
+        deferredBadges?.cancel()
+        deferredBadges = null
         _uiState.value = StreamsUiState(requestToken = requestToken)
 
         PlayerSettingsRepository.ensureLoaded()
@@ -173,6 +180,7 @@ object StreamsRepository {
                 activeAddonIds = setOf("embedded"),
                 isAnyLoading = false,
             )
+            scheduleRecommendationEvaluation(requestToken)
             return
         }
 
@@ -272,6 +280,14 @@ object StreamsRepository {
             autoPlayDecided = true,
             showDirectAutoPlayOverlay = isDirectAutoPlayFlow,
         )
+
+        val badges = DeferredStreamBadges(scope, streamBadgeRules) { matched ->
+            _uiState.update { current ->
+                val groups = StreamBadgePresentation.merge(current.groups, matched)
+                if (groups === current.groups) current else current.copy(groups = groups)
+            }
+        }
+        deferredBadges = badges
 
         activeJob = scope.launch {
             val pluginRemainingByAddonId = pluginProviderGroups
@@ -383,10 +399,9 @@ object StreamsRepository {
             fun presentStreamGroup(group: AddonStreamGroup): AddonStreamGroup {
                 // Results held from earlier predate releases tried since: label and arrange them again.
                 val arrangedGroup = UsenetPlayback.arrangeOutcomes(group)
-                val badgeGroup = StreamBadgePresentation.apply(
-                    groups = listOf(arrangedGroup),
-                    rules = streamBadgeRules,
-                ).firstOrNull() ?: arrangedGroup
+                val badgeGroup = badges.present(arrangedGroup) { stream ->
+                    DebridStreamPresentation.rendersBadges(stream, debridSettings)
+                }
                 return DebridStreamPresentation.apply(
                     groups = listOf(badgeGroup),
                     settings = debridSettings,
@@ -517,6 +532,7 @@ object StreamsRepository {
 
             // A search dropped before it finished leaves its remaining sources without a result.
             _uiState.update { it.withoutPendingGroups() }
+            scheduleRecommendationEvaluation(requestToken)
 
             launch {
                 DirectDebridStreamPreparer.prepare(
@@ -590,6 +606,10 @@ object StreamsRepository {
         PluginRepository.setLocalPluginSearchPaused(true)
         activeJob?.cancel()
         activeJob = null
+        recommendationJob?.cancel()
+        recommendationJob = null
+        // This hands over to playback: badges wait so they don't slow its start.
+        deferredBadges?.pause()
         _uiState.update { current ->
             if (!current.isAnyLoading && current.groups.none { it.isLoading }) {
                 current
@@ -608,14 +628,43 @@ object StreamsRepository {
                 )
             }
         }
+        val token = _uiState.value.requestToken
+        if (token != null && _uiState.value.hasAnyStreams) {
+            scheduleRecommendationEvaluation(token)
+        }
     }
 
     fun clear() {
         PluginRepository.setLocalPluginSearchPaused(true)
         activeJob?.cancel()
         activeJob = null
+        recommendationJob?.cancel()
+        recommendationJob = null
+        deferredBadges?.cancel()
+        deferredBadges = null
         activeRequestKey = null
         _uiState.value = StreamsUiState()
+    }
+
+    private fun scheduleRecommendationEvaluation(requestToken: String) {
+        recommendationJob?.cancel()
+        recommendationJob = scope.launch {
+            val groups = _uiState.value.groups
+            if (groups.none { it.streams.isNotEmpty() }) return@launch
+            val bestKey = runCatching {
+                StreamRecommendationEngine.selectRecommendedStreamKey(groups)
+            }.getOrNull() ?: return@launch
+            _uiState.update { current ->
+                if (current.requestToken != requestToken || !current.hasAnyStreams) {
+                    current
+                } else {
+                    current.copy(
+                        groups = StreamRecommendationEngine.promoteRecommendedStream(current.groups, bestKey),
+                        recommendedStreamKey = bestKey,
+                    )
+                }
+            }
+        }
     }
 
     fun setOverlayVisible(visible: Boolean, message: String? = null) {

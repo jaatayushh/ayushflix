@@ -43,6 +43,8 @@ export function createPlayerControllerMethods09() {
         this.configureAvPlayBuffering();
       } catch (error) {
         this.lastPlaybackErrorCode = this.mapAvPlayErrorToMediaCode([error?.name, error?.message].filter(Boolean).join(": ") || error);
+        this.cancelProxyRedirectObservation?.();
+        this.cancelProxyRedirectObservation = null;
         this.teardownAvPlay();
         this.playbackEngine = "none";
         return false;
@@ -153,11 +155,15 @@ export function createPlayerControllerMethods09() {
               this.avplayCurrentTimeMs = Math.max(Number(this.avplayCurrentTimeMs || 0), completedDurationMs);
             }
             this.emitVideoEvent("ended", { playbackEngine: this.playbackEngine });
-            try {
-              avplay.stop?.();
-            } catch (_) {
-              // Ignore stream-complete stop failures.
-            }
+            this.avplayReady = false;
+            this.avplayPlaybackStarted = false;
+            this.avplayPreparedHandled = false;
+            this.cancelProxyRedirectObservation?.();
+            this.cancelProxyRedirectObservation = null;
+            // Close the native session on completion so the TV leaves HDR while
+            // post-play is shown; the final frame is not retained without
+            // setVideoStillMode().
+            this.closeNativeAvPlaySession(avplay, { clearListener: false });
           },
           onsubtitlechange: (duration, subtitles, type, attributes) => {
             if (!this.isPlaybackRequestActive(playToken, requestUrl)) {
@@ -202,6 +208,7 @@ export function createPlayerControllerMethods09() {
             this.clearAvPlaySeekTimeout();
             if (this.avplaySeekInFlight) {
               this.avplaySeekInFlight = false;
+              this.avplayPauseAfterSeek = false;
               this.avplaySeekRequestToken = Number(this.avplaySeekRequestToken || 0) + 1;
             }
             this.avplayReady = false;
@@ -211,6 +218,16 @@ export function createPlayerControllerMethods09() {
             this.avplayBufferingStartedAt = 0;
             this.lastPlaybackErrorCode = this.mapAvPlayErrorToMediaCode(errorValue);
             this.stopAvPlayTickTimer();
+            // A startup error can precede a successful play on Samsung
+            // firmware (see startPreparedAvPlayPlayback); closing there would
+            // destroy the session the startup flow is still waiting for.
+            if (this.avplayPlaybackStarted) {
+              this.avplayPlaybackStarted = false;
+              this.avplayPreparedHandled = false;
+              this.cancelProxyRedirectObservation?.();
+              this.cancelProxyRedirectObservation = null;
+              this.closeNativeAvPlaySession(avplay, { clearListener: false });
+            }
             this.emitVideoEvent("error", {
               playbackEngine: this.playbackEngine,
               mediaErrorCode: this.lastPlaybackErrorCode,
@@ -289,6 +306,8 @@ export function createPlayerControllerMethods09() {
         this.lastPlaybackErrorCode = this.mapAvPlayErrorToMediaCode(errorValue);
         this.isPlaying = false;
         this.syncPlaybackKeepAwake();
+        this.cancelProxyRedirectObservation?.();
+        this.cancelProxyRedirectObservation = null;
         this.teardownAvPlay();
         this.playbackEngine = "none";
         this.emitVideoEvent("error", {

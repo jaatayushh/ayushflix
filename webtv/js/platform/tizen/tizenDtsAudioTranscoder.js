@@ -33,11 +33,18 @@ function emitChanged(controller) {
 function close(controller, state) {
   if (!state) return;
   state.cancelled = true;
+  state.preparedSeek = null;
   clearInterval(state.poll);
   state.worker?.terminate();
   state.cancelReload?.();
   controller.video?.removeEventListener("error", state.onVideoError, true);
   if (state.id) void service(state.base, `/audio-transcode-stop?id=${state.id}`).catch(() => {});
+}
+function releasePreparedSeek(state) {
+  const pending = state?.preparedSeek;
+  if (!pending) return;
+  state.preparedSeek = null;
+  void service(pending.base, `${pending.path}/release?g=${pending.g || 0}`).catch(() => {});
 }
 // Hold AVPlay as if a seek were in flight: startPreparedAvPlayPlayback() then
 // queues the start until the real seek settles, and the clock shows `targetMs`.
@@ -51,8 +58,13 @@ function holdForSeek(controller, targetMs) {
   controller.avplayCurrentTimeMs = targetMs;
 }
 function prepareSeek(controller, state, targetMs) {
-  return service(state.base, `${state.path}/prepare?time=${targetMs / 1000}`).then(() => {
+  return service(state.base, `${state.path}/prepare?time=${targetMs / 1000}`).then((result) => {
     if (!active(controller, state)) throw new Error("cancelled");
+    state.preparedSeek = {
+      base: state.base,
+      path: state.path,
+      g: Number(result?.g) || 0
+    };
   });
 }
 function reload(controller, state, url) {
@@ -85,6 +97,12 @@ function reload(controller, state, url) {
       if (!active(controller, state)) return failed();
       video.removeEventListener("loadedmetadata", loaded);
       state.preparing = false;
+      // holdForSeek() marks a seek in flight, so onPrepared skipped the track
+      // sync and the converted track would not be found: read the tracks here.
+      const held = controller.avplaySeekInFlight;
+      controller.avplaySeekInFlight = false;
+      controller.syncAvPlayTrackInfo({ force: true });
+      controller.avplaySeekInFlight = held;
       // AVPlay selects a pending audio track before play(), so the choice made
       // here is audible from the first frame.
       state.onReady?.(converted);
@@ -228,7 +246,12 @@ function poll(controller, state) {
           g: result.g,
           downmix: state.downmix,
           format: state.format,
-          follow: true
+          bitrate: state.bitrate,
+          follow: true,
+          // Tizen buffers 60 s ahead and the stall check covers the rest, so a
+          // decoder that keeps up with playback is enough (TrueHD Atmos 7.1 on
+          // a 2019 TV runs at ~0.8 of real time; webOS keeps 0.65).
+          cpuBudget: 0.95
         });
       }
       if (controller.isPlaying && performance.now() - lastProgress > 30000)
@@ -285,8 +308,10 @@ export function createTizenDtsAudioMethods() {
       const target = Math.max(0, Math.floor(Number(targetMs) || 0));
       // AVPlay is still filling its buffer at this target (the seek watchdog
       // retries it): a new generation would restart that buffer from scratch.
+      // A start waiting on this seek (the pre-start resync after the audio
+      // switch) needs the native seek instead: only its settle starts playback.
       if (state.awaitClockFromMs != null && Math.abs(target - state.awaitClockFromMs) < 1000)
-        return true;
+        return !this.avplayStartAfterSeek;
       state.seekTarget = target;
       if (state.seekPreparing) return true;
       state.seekPreparing = true;
@@ -310,10 +335,12 @@ export function createTizenDtsAudioMethods() {
         state.seekPreparing = false;
         this.avplaySeekInFlight = false;
         state.seekBypass = true;
+        let started = false;
         try {
-          this.seekAvPlayTo(target);
+          started = this.seekAvPlayTo(target);
         } finally {
           state.seekBypass = false;
+          if (!started && active(this, state)) releasePreparedSeek(state);
         }
       })().catch(() => {
         state.seekPreparing = false;
@@ -321,6 +348,11 @@ export function createTizenDtsAudioMethods() {
         if (active(this, state)) void fallback(this, state);
       });
       return true;
+    },
+    releaseTizenDtsAudioSeek() {
+      const state = this.tizenDtsAudioState;
+      if (!state || state.fallingBack) return;
+      releasePreparedSeek(state);
     },
     stopTizenDtsAudioTranscode({ resetFailures = false } = {}) {
       const state = this.tizenDtsAudioState;
@@ -399,7 +431,8 @@ export function createTizenDtsAudioMethods() {
           state.id = created.id;
           state.path = created.path;
           state.downmix = created.downmix === true;
-          state.format = created.format === "truehd" ? "truehd" : "dts";
+          state.format = ["truehd", "flac"].includes(created.format) ? created.format : "dts";
+          state.bitrate = Number(created.bitrate) || 640;
           if (!state.id || !state.path) throw new Error("Audio conversion unavailable");
           const mediaUrl = `${state.base}${state.path}/media.mkv`;
           state.mediaUrl = mediaUrl;

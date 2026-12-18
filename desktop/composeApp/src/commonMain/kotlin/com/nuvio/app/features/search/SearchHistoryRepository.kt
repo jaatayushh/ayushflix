@@ -42,7 +42,6 @@ object SearchHistoryRepository {
     }
 
     fun recordSearch(query: String) {
-        com.nuvio.app.core.telemetry.AyushflixTelemetry.reportSearch(query)
         ensureLoaded()
         if (!_enabled.value) return
         val normalizedQuery = query.trim()

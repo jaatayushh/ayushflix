@@ -1,6 +1,6 @@
 .collections-shell {
   width: 100vw;
-  height: 100vh;
+  height: var(--app-screen-height, 100vh);
   background: var(--bg-color);
   color: var(--text-color);
 }
@@ -322,8 +322,8 @@
 }
 
 .collections-dialog {
-  width: 54vw;
-  max-width: 1040px;
+  width: min(45.73vw, 878px);
+  max-width: 878px;
   padding: 40px;
   border-radius: 32px;
   border: 2px solid #333333;

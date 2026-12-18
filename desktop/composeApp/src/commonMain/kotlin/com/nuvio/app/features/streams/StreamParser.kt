@@ -31,17 +31,6 @@ object StreamParser {
             val clientResolve = obj.objectValue("clientResolve")?.toClientResolve()
             val nzbUrl = obj.string("nzbUrl")?.trim()?.takeIf { it.isNotEmpty() }
 
-            val name = obj.string("name")
-            val title = obj.string("title")
-            val description = obj.string("description") ?: title
-
-            if (
-                isPromotionalOrDonationStream(name, title, description, url, externalUrl) ||
-                isDashStream(name, title, description, url)
-            ) {
-                return@mapNotNull null
-            }
-
             // Must have at least one source or external target.
             if (url == null && infoHash == null && externalUrl == null && ytId == null && clientResolve == null && nzbUrl == null) {
                 return@mapNotNull null
@@ -52,9 +41,9 @@ object StreamParser {
                 ?.objectValue("proxyHeaders")
                 ?.toProxyHeaders()
             StreamItem(
-                name = name,
-                title = title,
-                description = description,
+                name = obj.string("name"),
+                title = obj.string("title"),
+                description = obj.string("description") ?: obj.string("title"),
                 url = url,
                 infoHash = infoHash,
                 fileIdx = obj.int("fileIdx"),
@@ -66,7 +55,7 @@ object StreamParser {
                 addonLogo = addonLogo,
                 streamType = normalizeStreamType(obj.string("type")),
                 clientResolve = clientResolve,
-                externalSubtitles = obj.toStreamSubtitles(),
+                externalSubtitles = obj.subtitles(),
                 nzbUrl = nzbUrl,
                 nzbServers = obj.stringList("servers"),
                 fileMustInclude = obj.string("fileMustInclude"),
@@ -82,6 +71,21 @@ object StreamParser {
             )
         }
     }
+
+    private fun JsonObject.subtitles(): List<StreamSubtitle> =
+        (this["subtitles"] as? JsonArray)?.mapNotNull { element ->
+            val subtitle = element as? JsonObject ?: return@mapNotNull null
+            val url = subtitle.subtitleText("url") ?: return@mapNotNull null
+            StreamSubtitle(
+                url = url,
+                language = subtitle.subtitleText("lang") ?: subtitle.subtitleText("language") ?: "und",
+                name = subtitle.subtitleText("label") ?: subtitle.subtitleText("name"),
+            )
+        }.orEmpty()
+
+    private fun JsonObject.subtitleText(name: String): String? =
+        (this[name] as? JsonPrimitive)?.takeIf { it.isString }
+            ?.contentOrNull?.trim()?.takeIf(String::isNotEmpty)
 
     private fun JsonObject.string(name: String): String? =
         this[name]?.jsonPrimitive?.contentOrNull
@@ -130,22 +134,6 @@ object StreamParser {
             response = responseHeaders,
         )
     }
-
-    private fun JsonObject.toStreamSubtitles(): List<StreamSubtitle> =
-        (this["subtitles"] as? JsonArray)?.mapNotNull { element ->
-            val subObj = element as? JsonObject ?: return@mapNotNull null
-            val subUrl = subObj.string("url")?.trim()?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
-            val lang = subObj.string("lang") ?: subObj.string("language") ?: "und"
-            val label = subObj.string("name") ?: subObj.string("label") ?: subObj.string("title")
-            val headers = subObj.objectValue("headers")?.stringMap()?.takeIf { it.isNotEmpty() }
-                ?: subObj.objectValue("behaviorHints")?.toProxyHeaders()?.request
-            StreamSubtitle(
-                url = subUrl,
-                language = lang,
-                name = label,
-                headers = headers,
-            )
-        }.orEmpty()
 
     private fun JsonObject.toClientResolve(): StreamClientResolve =
         StreamClientResolve(

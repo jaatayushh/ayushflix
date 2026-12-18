@@ -73,6 +73,39 @@ export function parseWebosPackage(release, tag) {
   return { url, sha256: digest[1].toLowerCase() };
 }
 
+// The release's unsigned Tizen WGT: Tizen self-update reads its files with
+// HTTP Range requests and checks each one against the update.json inside it.
+export function parseTizenPackage(release, tag) {
+  const names = new Set([
+    `Ayushflix-Tizen-${normalizeAppVersion(tag)}.wgt`,
+    `Ayushflix-Tizen-${String(tag || "").trim()}.wgt`
+  ]);
+  const assets = Array.isArray(release?.assets) ? release.assets : [];
+  const asset = assets.find((item) => names.has(item?.name));
+  if (!asset || !/^v?\d+\.\d+\.\d+$/i.test(tag)) return null;
+  const base = "https://github.com/jaatayushh/ayushflix/releases/download/" + tag + "/";
+  function verifiedAsset(item, limit) {
+    const size = Number(item?.size);
+    const digest = /^sha256:([a-f0-9]{64})$/i.exec(item?.digest || "");
+    if (
+      !digest ||
+      !Number.isSafeInteger(size) ||
+      size <= 0 ||
+      size > limit ||
+      item.browser_download_url !== base + item.name
+    )
+      return null;
+    return { url: item.browser_download_url, size, sha256: digest[1].toLowerCase() };
+  }
+  const wgt = verifiedAsset(asset, 64 * 1024 * 1024);
+  if (!wgt) return null;
+  const manifest = verifiedAsset(
+    assets.find((item) => item.name === asset.name + ".json"),
+    256 * 1024
+  );
+  return { ...wgt, manifest };
+}
+
 export function parseLatestRelease(release) {
   if (!release || release.draft || release.prerelease) {
     return null;
@@ -88,7 +121,8 @@ export function parseLatestRelease(release) {
     title: String(release.name || tag).trim() || tag,
     notes: String(release.body || "").trim(),
     releaseUrl: String(release.html_url || "").trim() || null,
-    webosPackage: parseWebosPackage(release, tag)
+    webosPackage: parseWebosPackage(release, tag),
+    tizenPackage: parseTizenPackage(release, tag)
   };
 }
 

@@ -1,8 +1,13 @@
 .home-screen-shell .home-continue-subtitle {
-  margin-top: 2px;
+  margin-top: 0;
   color: rgba(255, 255, 255, 0.72);
-  font-size: 13px;
-  line-height: 1.33;
+  font-size: 24px; /* ATV bodySmall 12sp -> 24px */
+  font-weight: 400;
+  line-height: 32px; /* ATV bodySmall lineHeight 16sp -> 32px */
+  letter-spacing: 0.8px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .home-screen-shell .home-continue-progress {
@@ -235,7 +240,8 @@
 }
 
 .home-screen-shell.home-layout-classic .home-hero-meta-secondary {
-  display: none;
+  margin-top: 6px;
+  color: rgba(255, 255, 255, 0.92);
 }
 
 .home-screen-shell.home-layout-classic .home-hero-chip-row {
@@ -269,22 +275,25 @@
 .home-screen-shell.home-layout-classic .home-poster-copy,
 .home-screen-shell.home-layout-grid .home-poster-copy {
   display: block;
-  padding-top: 10px;
+  padding-top: 16px; /* ATV spacing.sm 8dp -> 16px */
 }
 
 .home-screen-shell.home-layout-classic .home-poster-title,
 .home-screen-shell.home-layout-grid .home-poster-title {
-  font-size: 16px;
+  font-size: 32px; /* ATV titleMedium 16sp -> 32px */
   font-weight: 500;
-  line-height: 1.25;
+  line-height: 48px; /* ATV titleMedium lineHeight 24sp -> 48px */
+  letter-spacing: 0.3px;
 }
 
 .home-screen-shell.home-layout-classic .home-poster-subtitle,
 .home-screen-shell.home-layout-grid .home-poster-subtitle {
-  margin-top: 4px;
+  margin-top: 4px; /* ATV 2dp -> 4px */
   color: rgba(255, 255, 255, 0.72);
-  font-size: 12px;
-  line-height: 1.25;
+  font-size: 24px; /* ATV labelMedium 12sp -> 24px */
+  font-weight: 500;
+  line-height: 32px; /* ATV labelMedium lineHeight 16sp -> 32px */
+  letter-spacing: 1px;
 }
 
 .home-screen-shell.home-layout-classic .home-content-card.focused,
@@ -357,7 +366,8 @@
 }
 
 .home-screen-shell.home-layout-grid .home-hero-meta-secondary {
-  display: none;
+  margin-top: 6px;
+  color: rgba(255, 255, 255, 0.92);
 }
 
 .home-screen-shell.home-layout-grid .home-hero-indicators {
@@ -406,9 +416,10 @@
 .home-screen-shell.home-layout-grid .home-grid-section-divider {
   margin: 0 0 12px;
   color: #fff;
-  font-size: 24px;
+  font-size: 48px; /* ATV headlineMedium 24sp -> 48px */
   font-weight: 600;
-  letter-spacing: -0.02em;
+  line-height: 64px; /* ATV headlineMedium lineHeight 32sp -> 64px */
+  letter-spacing: 0;
 }
 
 .home-screen-shell.home-layout-grid .home-grid-track {
@@ -456,6 +467,159 @@
 }
 
 .home-screen-shell.home-layout-grid .home-grid-track .home-seeall-label {
-  font-size: 16px;
-  line-height: 1.25;
+  font-size: 28px; /* ATV titleSmall 14sp -> 28px */
+  line-height: 40px; /* ATV titleSmall lineHeight 20sp -> 40px */
+  letter-spacing: 0.2px;
+}
+
+/* Android HeroCarousel badges: same outlined age rating and status as the Modern hero, at the
+   size of the Classic metadata row. */
+.home-screen-shell.home-layout-classic .home-modern-hero-badge,
+.home-screen-shell.home-layout-grid .home-modern-hero-badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 26px;
+  padding: 0 10px;
+  border: 1px solid rgba(var(--focus-color-rgb-legacy), 0.55);
+  border-radius: 8px;
+  color: var(--text-color);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.03em;
+}
+
+.home-screen-shell.home-layout-classic .home-modern-hero-badge-combined,
+.home-screen-shell.home-layout-grid .home-modern-hero-badge-combined {
+  gap: 10px;
+}
+
+.home-screen-shell.home-layout-classic .home-modern-hero-badge-divider,
+.home-screen-shell.home-layout-grid .home-modern-hero-badge-divider {
+  width: 1px;
+  height: 14px;
+  background: rgba(var(--focus-color-rgb-legacy), 0.55);
+}
+
+/* Android ContentCard: a focused Classic poster expands to a 16:9 backdrop of the same height,
+   with the title logo over it and the trailer inside the card. */
+.home-screen-shell.home-layout-classic {
+  --home-poster-expanded-width: calc(var(--home-poster-width) * 1.5 * 16 / 9);
+}
+
+.home-screen-shell.home-layout-classic .home-poster-card {
+  transition:
+    transform 160ms cubic-bezier(0.2, 0, 0, 1),
+    flex-basis 180ms ease-out,
+    min-width 180ms ease-out,
+    max-width 180ms ease-out !important;
+}
+
+.home-screen-shell.home-layout-classic .home-poster-card.is-expanded {
+  flex-basis: var(--home-poster-expanded-width);
+  min-width: var(--home-poster-expanded-width);
+  max-width: var(--home-poster-expanded-width);
+}
+
+.home-screen-shell.home-layout-classic .home-poster-card.is-expanded .home-poster-frame {
+  aspect-ratio: auto;
+  height: calc(var(--home-poster-width) * 1.5);
+}
+
+.home-screen-shell.home-layout-classic
+  .home-poster-card.is-expanded
+  .home-poster-expanded-backdrop {
+  opacity: 0;
+}
+
+.home-screen-shell.home-layout-classic
+  .home-poster-card.is-expanded.is-expanded-backdrop-ready
+  .content-poster {
+  opacity: 0;
+}
+
+.home-screen-shell.home-layout-classic
+  .home-poster-card.is-expanded.is-expanded-backdrop-ready
+  .home-poster-expanded-backdrop {
+  opacity: 1;
+}
+
+.home-screen-shell.home-layout-classic .home-poster-card.is-expanded .home-poster-expanded-gradient,
+.home-screen-shell.home-layout-classic .home-poster-card.is-expanded .home-poster-expanded-brand {
+  display: block;
+}
+
+.home-screen-shell.home-layout-classic
+  .home-poster-card.is-trailer-active
+  .home-poster-trailer-layer {
+  position: absolute;
+  inset: 0;
+  display: block;
+  z-index: 1;
+  opacity: 1;
+  background: #000;
+}
+
+.home-screen-shell.home-layout-classic.home-poster-expand-enabled .home-poster-copy {
+  min-height: 136px; /* ATV labels column reserves 68dp = 136px */
+  box-sizing: border-box;
+}
+
+.home-screen-shell.home-layout-classic .home-poster-copy.has-expanded-copy .home-poster-title,
+.home-screen-shell.home-layout-classic .home-poster-copy.has-expanded-copy .home-poster-subtitle {
+  display: none;
+}
+
+.home-screen-shell.home-layout-classic .home-poster-expanded-meta {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  color: rgba(255, 255, 255, 0.72);
+  font-size: 24px; /* ATV labelMedium 12sp -> 24px */
+  font-weight: 500;
+  line-height: 32px; /* ATV labelMedium lineHeight 16sp -> 32px */
+  letter-spacing: 1px;
+  white-space: pre;
+}
+
+.home-screen-shell.home-layout-classic .home-poster-expanded-meta-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.home-screen-shell.home-layout-classic .home-poster-expanded-age {
+  flex: 0 0 auto;
+  padding: 4px 16px; /* ATV 2dp/8dp -> 4px/16px */
+  border: 2px solid rgba(255, 255, 255, 0.4); /* ATV hairline 1dp -> 2px */
+  border-radius: 8px; /* ATV 4dp -> 8px */
+  font-size: 20px; /* ATV labelSmall 10sp -> 20px */
+  font-weight: 600;
+  line-height: 28px; /* ATV labelSmall lineHeight 14sp -> 28px */
+  letter-spacing: 1px;
+}
+
+.home-screen-shell.home-layout-classic .home-poster-expanded-description {
+  margin: 8px 0 0; /* ATV spacing.xs 4dp -> 8px */
+  color: #fff;
+  font-size: 24px; /* ATV bodySmall 12sp -> 24px */
+  line-height: 32px; /* ATV bodySmall lineHeight 16sp -> 32px */
+  letter-spacing: 0.8px;
+  max-height: 64px;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.home-screen-shell.home-layout-classic
+  .home-poster-expanded-description.hero-description-autoscroll {
+  display: block;
+  -webkit-line-clamp: unset;
+  height: 64px;
+}
+
+.home-screen-shell.home-layout-classic .home-poster-expanded-description .hero-description-track {
+  display: block;
+  will-change: transform;
 }

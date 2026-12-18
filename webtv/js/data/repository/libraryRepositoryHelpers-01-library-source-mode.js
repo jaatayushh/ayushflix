@@ -21,6 +21,7 @@ import { TraktLibrarySourceMode, TraktSettingsStore } from "../local/traktSettin
 import { SimklAuthService } from "./simklAuthService.js";
 
 import { SimklSyncService } from "./simklSyncService.js";
+import { invalidateLibraryBadgeIndex } from "../../core/tracking/libraryBadgeIndex.js";
 
 export const LibrarySourceMode = {
   MDBLIST: "mdblist",
@@ -134,6 +135,7 @@ export function createEmptyRemoteState() {
   return {
     nextListId: 1,
     syncedAt: 0,
+    activityMarker: "",
     watchlist: [],
     lists: [],
     listItems: {}
@@ -144,6 +146,7 @@ export function cloneState(state) {
   return {
     nextListId: Number(state?.nextListId || 1),
     syncedAt: Number(state?.syncedAt || 0),
+    activityMarker: String(state?.activityMarker || ""),
     watchlist: Array.isArray(state?.watchlist) ? state.watchlist.map((entry) => ({ ...entry })) : [],
     lists: Array.isArray(state?.lists) ? state.lists.map((entry) => ({ ...entry })) : [],
     listItems: Object.fromEntries(
@@ -161,6 +164,8 @@ export async function readRemoteState() {
 export async function writeRemoteState(state) {
   const key = await resolveRemoteStoreKey();
   LocalStore.set(key, cloneState(state));
+  const profileId = key.split(":").pop();
+  invalidateLibraryBadgeIndex(profileId);
 }
 
 export function makeTypeLabel(type) {

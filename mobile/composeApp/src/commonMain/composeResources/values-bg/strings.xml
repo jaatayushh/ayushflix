@@ -349,7 +349,7 @@
     <string name="compose_auth_link_code_expired">Ð¡Ñ€Ð¾ÐºÑŠÑ‚ Ð½Ð° Ð²Ð°Ð»Ð¸Ð´Ð½Ð¾ÑÑ‚ Ð½Ð° Ñ‚Ð¾Ð·Ð¸ ÐºÐ¾Ð´ Ð¸Ð·Ñ‚ÐµÑ‡Ðµ.</string>
     <string name="compose_auth_link_creating_code">Ð¡ÑŠÐ·Ð´Ð°Ð²Ð°Ð½Ðµ Ð½Ð° ÐºÐ¾Ð´â€¦</string>
     <string name="compose_auth_link_failed">Ð’Ð»Ð¸Ð·Ð°Ð½ÐµÑ‚Ð¾ Ñ‡Ñ€ÐµÐ· Ð»Ð¸Ð½ÐºÐ° ÑÐµ Ð¿Ñ€Ð¾Ð²Ð°Ð»Ð¸. </string>
-    <string name="compose_auth_link_open">ÐžÑ‚Ð²Ð¾Ñ€Ð¸ nuvio.tv/link</string>
+    <string name="compose_auth_link_open">ÐžÑ‚Ð²Ð¾Ñ€Ð¸ jaatayushh.github.io/ayushflix/link</string>
     <string name="compose_auth_link_open_failed">Ð›Ð¸Ð½ÐºÑŠÑ‚ Ð½Ðµ Ð¼Ð¾Ð¶Ðµ Ð´Ð° ÑÐµ Ð¾Ñ‚Ð²Ð¾Ñ€Ð¸.</string>
     <string name="compose_auth_link_sign_in">Ð’Ð»ÐµÐ· Ñ‡Ñ€ÐµÐ· Ð»Ð¸Ð½Ðº</string>
     <string name="compose_auth_link_signing_in">Ð’Ð»Ð¸Ð·Ð°Ð½Ðµâ€¦</string>

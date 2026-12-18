@@ -6,7 +6,10 @@ import { watchedItemsRepository } from "../../data/repository/watchedItemsReposi
 import { watchedTitleStateRepository } from "../../data/repository/watchedTitleStateRepository.js";
 import { watchProgressRepository } from "../../data/repository/watchProgressRepository.js";
 import { watchedSeriesReconciliationService } from "../../data/repository/watchedSeriesReconciliationService.js";
-import { supportsMembershipFor } from "../../core/tracking/trackingLibraryMembership.js";
+import {
+  supportsMembershipFor,
+  toggleMembershipSelection
+} from "../../core/tracking/trackingLibraryMembership.js";
 import { NuvioDialog } from "./nuvioDialog.js";
 import { buildWatchedTitleIdSet, isTitleItemWatched } from "./watchedTitleBadge.js";
 
@@ -63,8 +66,12 @@ function toLibraryItem(item = {}) {
   };
 }
 
-function isInMembership(snapshot) {
-  return Object.values(snapshot?.listMembership || {}).some(Boolean);
+function membershipHasSourceItem(membership = {}, sourceMode = "") {
+  const local = sourceMode === LibrarySourceMode.LOCAL;
+  return Object.entries(membership || {}).some(
+    ([key, selected]) =>
+      selected === true && String(key).startsWith("local:status:") === local
+  );
 }
 
 export async function createPosterOptionsState(item, options = {}) {
@@ -80,8 +87,8 @@ export async function createPosterOptionsState(item, options = {}) {
   const sourceMode = await libraryRepository.getSourceMode().catch(() => LibrarySourceMode.LOCAL);
   const libraryItem = toLibraryItem(item);
   const membershipSnapshot = await libraryRepository
-    .getMembershipSnapshot(libraryItem)
-    .catch(() => ({ listMembership: {} }));
+    .getMembershipSnapshot(libraryItem, { sourceMode })
+    .catch(() => null);
   return {
     item: {
       ...item,
@@ -90,10 +97,10 @@ export async function createPosterOptionsState(item, options = {}) {
       title: String(item.title || item.name || item.id || "Untitled").trim() || "Untitled"
     },
     sourceMode,
-    membership: membershipSnapshot.listMembership || {},
-    isSaved:
-      isInMembership(membershipSnapshot) ||
-      (await savedLibraryRepository.isSaved(item.id).catch(() => false)),
+    membership: membershipSnapshot?.listMembership || {},
+    isSaved: membershipSnapshot
+      ? membershipHasSourceItem(membershipSnapshot.listMembership, sourceMode)
+      : await savedLibraryRepository.isSaved(item.id).catch(() => false),
     isWatched: isTitleItemWatched(item, buildWatchedTitleIdSet(projectedWatchedItems)),
     optionIndex: 0,
     focusKey: options.focusKey || "",
@@ -111,17 +118,14 @@ export function getPosterOptions(state, options = {}) {
     options.includeWatched !== false && (isMovieType(item.type) || isSeriesType(item.type));
   const actions = [{ action: "details", label: t("cw_action_go_to_details", {}, "Go to details") }];
   if (includeLibrary) {
+    // Android PosterOptionsDialog: add/remove plus "Manage Lists", in every library source.
     actions.push({
       action: "toggleLibrary",
-      label:
-        state.sourceMode === LibrarySourceMode.TRAKT
-          ? t("library_manage_lists", {}, "Manage Lists")
-          : state.sourceMode === LibrarySourceMode.SIMKL
-            ? "Manage Simkl Status"
-            : state.isSaved
-              ? t("detail.removeFromLibrary", {}, "Remove from Library")
-              : t("detail.addToLibrary", {}, "Add to Library")
+      label: state.isSaved
+        ? t("detail.removeFromLibrary", {}, "Remove from Library")
+        : t("detail.addToLibrary", {}, "Add to Library")
     });
+    actions.push({ action: "manageLists", label: t("library_manage_lists", {}, "Manage Lists") });
   }
   if (includeWatched) {
     actions.push({
@@ -142,18 +146,15 @@ export async function activatePosterOption(state, action, _options = {}) {
   if (action === "details") {
     return { type: "details", item };
   }
+  if (action === "manageLists") {
+    return { type: "listPicker", state: await createPosterListPickerState(state) };
+  }
   if (action === "toggleLibrary") {
-    if (state.sourceMode !== LibrarySourceMode.LOCAL) {
+    const result = await libraryRepository.toggleDefault(toLibraryItem(item));
+    if (result?.requiresRemovalConfirmation) {
       return { type: "listPicker", state: await createPosterListPickerState(state) };
     }
-    const isSaved = await savedLibraryRepository.toggle({
-      contentId: item.id,
-      contentType: item.type || "movie",
-      title: item.title || item.name || item.id || "Untitled",
-      poster: item.poster || null,
-      background: item.background || null
-    });
-    return { type: "updated", state: { ...state, isSaved: Boolean(isSaved) } };
+    return { type: "updated", state: { ...state, isSaved: Boolean(result?.isSavedInLibrary) } };
   }
   if (action === "toggleWatched") {
     if (isSeriesType(item.type)) {
@@ -223,7 +224,15 @@ export async function createPosterListPickerState(state) {
   if (!item?.id) {
     return null;
   }
-  const tabs = await libraryRepository.getListTabs().catch(() => []);
+  const sourceMode =
+    state.sourceMode ||
+    (await libraryRepository.getSourceMode().catch(() => LibrarySourceMode.LOCAL));
+  const tabs =
+    typeof libraryRepository.getMembershipListTabs === "function"
+      ? await libraryRepository
+          .getMembershipListTabs({ sourceMode })
+          .catch(() => libraryRepository.getListTabs({ sourceMode }).catch(() => []))
+      : await libraryRepository.getListTabs({ sourceMode }).catch(() => []);
   const contentType = item.type || "movie";
   const resolvedTabs =
     Array.isArray(tabs) && tabs.length
@@ -231,11 +240,11 @@ export async function createPosterListPickerState(state) {
       : [{ key: "local", title: t("detail.library", {}, "Library"), type: "local" }];
   const libraryItem = toLibraryItem(item);
   const snapshot = await libraryRepository
-    .getMembershipSnapshot(libraryItem)
+    .getMembershipSnapshot(libraryItem, { sourceMode })
     .catch(() => ({ listMembership: {} }));
   return {
     item: libraryItem,
-    sourceMode: state.sourceMode,
+    sourceMode,
     tabs: resolvedTabs,
     membership: Object.fromEntries(
       resolvedTabs.map((tab) => [tab.key, Boolean(snapshot?.listMembership?.[tab.key])])
@@ -253,7 +262,9 @@ export function getPosterListPickerOptions(picker) {
   return [
     ...tabs.map((tab) => ({
       action: `toggleLibraryList:${tab.key}`,
-      label: tab.title || tab.key,
+      label: tab.titleKey
+        ? t(tab.titleKey, {}, tab.title || tab.key || "")
+        : tab.title || tab.key,
       selected: membership[tab.key] === true,
       // Android PosterListPickerDialog: the check follows the list name.
       checkPlacement: "end",
@@ -409,20 +420,23 @@ export class PosterOptionsDialogController {
     const normalizedAction = String(action || "");
     if (normalizedAction.startsWith("toggleLibraryList:")) {
       const key = normalizedAction.slice("toggleLibraryList:".length);
-      const nextSelected = !this.listPicker.membership?.[key];
-      this.listPicker.membership =
-        this.listPicker.sourceMode === LibrarySourceMode.SIMKL
-          ? Object.fromEntries(
-              this.listPicker.tabs.map((tab) => [tab.key, nextSelected && tab.key === key])
-            )
-          : { ...(this.listPicker.membership || {}), [key]: nextSelected };
+      const toggled = toggleMembershipSelection(
+        this.listPicker.tabs,
+        this.listPicker.membership,
+        key
+      );
+      this.listPicker.membership = toggled.membership;
+      const wasDestructive = this.listPicker.destructiveRemovalRequired;
       this.listPicker.destructiveRemovalRequired = false;
-      if (this.listPicker.sourceMode === LibrarySourceMode.SIMKL) {
+      if (wasDestructive) {
         this.mountListPickerDialog();
       } else {
-        this.dialog?.setButtonSelected?.(
-          normalizedAction,
-          Boolean(this.listPicker.membership[key])
+        // Update the checks in place: a remount would move focus back to the first list.
+        this.listPicker.tabs.forEach((tab) =>
+          this.dialog?.setButtonSelected?.(
+            `toggleLibraryList:${tab.key}`,
+            Boolean(this.listPicker.membership[tab.key])
+          )
         );
       }
       return true;
@@ -443,7 +457,8 @@ export class PosterOptionsDialogController {
             desiredMembership: this.listPicker.membership || {}
           },
           {
-            destructiveRemovalConfirmed: normalizedAction === "confirmDestructiveSimklRemoval"
+            destructiveRemovalConfirmed: normalizedAction === "confirmDestructiveSimklRemoval",
+            sourceMode: this.listPicker.sourceMode
           }
         );
         if (token !== this.openToken) {

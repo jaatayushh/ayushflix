@@ -1,5 +1,6 @@
 import { customPosterForItem, posterFallbackAttributes } from "../../../core/poster/customPoster.js";
 import { cleanMediaTitle } from "../../../core/util/titleCleaner.js";
+/* eslint-disable no-unused-vars */
 import * as internals from "./discoverScreen.js";
 
 export function createDiscoverScreenMethods01() {
@@ -12,6 +13,7 @@ export function createDiscoverScreenMethods01() {
     LayoutPreferences,
     buildWatchedTitleIdSet,
     isTitleItemWatched,
+    renderTitleStatusBadge,
     renderTitleWatchedBadge,
     getSidebarProfileState,
     renderLoadingIndicator,
@@ -247,16 +249,19 @@ export function createDiscoverScreenMethods01() {
       this.catalogs = [];
       addons.forEach((addon) => {
         addon.catalogs.forEach((catalog) => {
-          // Only skip catalogs that REQUIRE a search query (truly search-only).
-          // Catalogs that merely support optional search are still browsable and
-          // belong in Discover (e.g. some addons declare an optional search extra).
-          const isSearchOnly = (catalog.extra || []).some(
-            (extra) =>
-              String(extra?.name || "")
-                .trim()
-                .toLowerCase() === "search" && Boolean(extra?.isRequired)
-          );
-          if (isSearchOnly) return;
+          // Skip catalogs that require an extra parameter Discover cannot supply
+          // (such as search, calendarVideosIds, or similar). Discover only supplies
+          // genre and skip extras, while catalogs with optional extras remain browsable.
+          const hasUnsupportedRequiredExtra = (catalog.extra || []).some((extra) => {
+            if (!extra?.isRequired) {
+              return false;
+            }
+            const extraName = String(extra?.name || "")
+              .trim()
+              .toLowerCase();
+            return extraName !== "genre" && extraName !== "skip";
+          });
+          if (hasUnsupportedRequiredExtra) return;
           const type = String(catalog.apiType || "").trim();
           if (!type) return;
           this.catalogs.push({
@@ -311,8 +316,8 @@ export function createDiscoverScreenMethods01() {
     },
     getDiscoverContextLabel(selectedCatalog = null) {
       return selectedCatalog
-        ? `${formatAddonTypeLabel(selectedCatalog.type)}`
-        : "Browse movies & series";
+        ? `${selectedCatalog.addonName || "Addon"} • ${formatAddonTypeLabel(selectedCatalog.type)}`
+        : "Choose a catalog to start browsing";
     },
     renderDiscoverCards(selectedCatalog = null) {
       // Android's Landscape Poster Mode applies to Discover too, not only Home.
@@ -371,7 +376,13 @@ export function createDiscoverScreenMethods01() {
                            ? `<img class="seeall-card-poster-image" ${posterFallbackAttributes(item, isLandscape && forceLandscape)} data-src="${escapeHtml(cardImage)}" alt="" loading="lazy" decoding="async" />`
                            : `<div class="seeall-card-poster placeholder"></div>`
                        }
-                       ${isTitleItemWatched(item, this.watchedTitleIds) ? renderTitleWatchedBadge() : ""}
+                       ${
+                         typeof renderTitleStatusBadge === "function"
+                           ? renderTitleStatusBadge(item, this.watchedTitleIds)
+                           : isTitleItemWatched(item, this.watchedTitleIds)
+                             ? renderTitleWatchedBadge()
+                             : ""
+                       }
                      </div>
                      ${
                        this.layoutPrefs?.posterLabelsEnabled !== false

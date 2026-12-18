@@ -1,23 +1,32 @@
 import { registerMdbListAccountActions } from "./settingsMdbListAccount.js";
 import { focusWithoutScroll } from "../../navigation/focusWithoutScroll.js";
 import { MdbListAccount } from "../../../data/repository/mdbListAccount.js";
+import { MdbListLibrary } from "../../../data/repository/mdbListLibrary.js";
 /* eslint-disable no-unused-vars */
 import { ScreenUtils } from "../../navigation/screen.js";
 import { Router } from "../../navigation/routerState.js";
 import { Platform } from "../../../platform/index.js";
 import { TraktAuthService } from "../../../data/repository/traktAuthService.js";
+import { watchProgressRepository } from "../../../data/repository/watchProgressRepository.js";
+import { requestTraktRefreshAfterWatchAction } from "../../../data/repository/traktActivityRefreshState.js";
 import { SimklAuthService } from "../../../data/repository/simklAuthService.js";
 import { SimklSyncService } from "../../../data/repository/simklSyncService.js";
 import { TrackingRatings } from "../../../core/tracking/trackingRatings.js";
 import {
   SimklAnimeIdPreference,
+  SimklRewatchMode,
   MoreLikeThisSourcePreference,
   TraktLibrarySourceMode,
   TraktSettingsStore,
   WatchProgressSource,
-  normalizeTraktContinueWatchingDaysCap
+  normalizeTraktContinueWatchingDaysCap,
+  SIMKL_WATCHED_THRESHOLD_MIN_PERCENT,
+  SIMKL_WATCHED_THRESHOLD_MAX_PERCENT
 } from "../../../data/local/traktSettingsStore.js";
+import { isSimklRewatchPlanEligible } from "../../../data/repository/simklRewatchMode.js";
 import { I18n } from "../../../i18n/index.js";
+import { ensureQrCodeLibrary } from "../../../core/qr/qrCodeGenerator.js";
+import { createTraktQrDataUrl } from "./settingsScreenHelpers-05-mask-value.js";
 
 function escapeHtml(value) {
   return String(value ?? "")
@@ -265,7 +274,7 @@ export function createTrackingSettingsMethods() {
         ...(MdbListAccount.connected()
           ? [{ id: TraktLibrarySourceMode.MDBLIST, label: "MDBList" }]
           : []),
-        { id: TraktLibrarySourceMode.LOCAL, label: "Nuvio" },
+        { id: TraktLibrarySourceMode.LOCAL, label: "Ayushflix" },
         ...(traktConnected ? [{ id: TraktLibrarySourceMode.TRAKT, label: "Trakt" }] : []),
         ...(simklConnected ? [{ id: TraktLibrarySourceMode.SIMKL, label: "Simkl" }] : [])
       ];
@@ -331,6 +340,19 @@ export function createTrackingSettingsMethods() {
             if (current()) SimklSyncService.clearCurrentProfile();
           }
         });
+      });
+      // Android: Sync now in the Trakt account dialog, as Simkl and MDBList have.
+      setAction("tracking:traktSync", async () => {
+        this.traktSyncMessage = t("mdblist_status_syncing", {}, "Syncing…");
+        requestTraktRefreshAfterWatchAction({ movies: true, shows: true });
+        try {
+          await watchProgressRepository.getRecent(1, { enrichMetadata: false });
+          await this.loadTraktStats(true);
+          if (!current()) return;
+          this.traktSyncMessage = null;
+        } catch (_) {
+          if (current()) this.traktSyncMessage = null;
+        }
       });
       setAction("tracking:simklSync", async () => {
         this.simklStatusMessage = t("simkl_status_syncing", {}, "Syncing Simkl…");
@@ -426,17 +448,21 @@ export function createTrackingSettingsMethods() {
             ...TrackingRatings.availableSources().map((source) => ({
               id: source,
               label:
-                source === "simkl"
-                  ? t("simkl_name", {}, "Simkl")
-                  : t("mdblist_name", {}, "MDBList"),
+                source === "trakt"
+                  ? t("trakt_name", {}, "Trakt")
+                  : source === "simkl"
+                    ? t("simkl_name", {}, "Simkl")
+                    : t("mdblist_name", {}, "MDBList"),
               description:
-                source === "simkl"
-                  ? t("tracking_ratings_simkl_description", {}, "Rate movies and shows.")
-                  : t(
-                      "tracking_ratings_mdblist_description",
-                      {},
-                      "Rate movies, shows and episodes."
-                    )
+                source === "trakt"
+                  ? t("tracking_ratings_trakt_description", {}, "Rate movies, shows and episodes.")
+                  : source === "simkl"
+                    ? t("tracking_ratings_simkl_description", {}, "Rate movies and shows.")
+                    : t(
+                        "tracking_ratings_mdblist_description",
+                        {},
+                        "Rate movies, shows and episodes."
+                      )
             }))
           ],
           selectedId: TrackingRatings.source() || "off",
@@ -462,12 +488,148 @@ export function createTrackingSettingsMethods() {
           }
         })
       );
+      const openWatchedThresholdChoice = (selectedId, returnFocusKey, save) => {
+        const options = [];
+        for (
+          let value = SIMKL_WATCHED_THRESHOLD_MIN_PERCENT;
+          value <= SIMKL_WATCHED_THRESHOLD_MAX_PERCENT;
+          value += 1
+        ) {
+          options.push({
+            id: value,
+            label: t("settings_tracking_completion_value", [String(value)], `${value}%`)
+          });
+        }
+        this.openTrackingChoice({
+          title: t("settings_tracking_completion_title", {}, "Watched threshold"),
+          message: t(
+            "settings_tracking_completion_subtitle",
+            {},
+            "Playback percentage required to mark a title as watched."
+          ),
+          options,
+          selectedId,
+          returnFocusKey,
+          onSelect: (option) => {
+            save(Number(option.id));
+            void this.render({ refreshModel: false });
+          }
+        });
+      };
+      setAction("tracking:completionThreshold", () =>
+        openWatchedThresholdChoice(
+          settings.simklWatchedThresholdPercent,
+          "tracking:completionThreshold",
+          (percent) => TraktSettingsStore.setSimklWatchedThresholdPercent(percent)
+        )
+      );
+      // Android f343c42b: MDBList has its own watched threshold, same range as Simkl.
+      setAction("tracking:mdblistCompletionThreshold", () =>
+        openWatchedThresholdChoice(
+          settings.mdbListWatchedThresholdPercent,
+          "tracking:mdblistCompletionThreshold",
+          (percent) => TraktSettingsStore.setMdbListWatchedThresholdPercent(percent)
+        )
+      );
+      setAction("tracking:rewatchMode", () => {
+        const options = [
+          {
+            id: SimklRewatchMode.OFF,
+            label: t("settings_tracking_rewatch_off", {}, "Off"),
+            description: t(
+              "settings_tracking_rewatch_off_subtitle",
+              {},
+              "Don't log repeat viewings to Simkl or display active rewatch sessions in Continue Watching."
+            )
+          },
+          {
+            id: SimklRewatchMode.SEMI_AUTOMATIC,
+            label: t("settings_tracking_rewatch_semi", {}, "Semi-automatic"),
+            description: t(
+              "settings_tracking_rewatch_semi_subtitle",
+              {},
+              "Ask once before starting a new rewatch session. Once active, remaining episodes in the run log automatically."
+            )
+          },
+          {
+            id: SimklRewatchMode.AUTOMATIC,
+            label: t("settings_tracking_rewatch_automatic", {}, "Automatic"),
+            description: t(
+              "settings_tracking_rewatch_automatic_subtitle",
+              {},
+              "Automatically start a rewatch session and log repeat viewings whenever you replay a completed title."
+            )
+          }
+        ];
+        this.openOptionDialog({
+          title: t("settings_tracking_rewatch_dialog_title", {}, "Track Rewatches"),
+          message: t(
+            "settings_tracking_rewatch_dialog_subtitle",
+            {},
+            "Rewatch sessions require Simkl PRO or VIP and are only created for titles you already finished."
+          ),
+          optionRenderer: "single-choice",
+          options,
+          selectedId: settings.simklRewatchMode,
+          returnFocusKey: "tracking:rewatchMode",
+          onSelect: async (option) => {
+            const mode = String(option.id || SimklRewatchMode.OFF);
+            if (mode !== SimklRewatchMode.OFF) {
+              const plan = await SimklAuthService.ensurePlanLoaded();
+              if (!isSimklRewatchPlanEligible(plan)) {
+                if (!current()) return;
+                this.openOptionDialog({
+                  title: t(
+                    "settings_tracking_rewatch_pro_title",
+                    {},
+                    "Rewatch tracking requires Simkl PRO or VIP."
+                  ),
+                  message: t(
+                    "settings_tracking_rewatch_pro_description",
+                    {},
+                    "Simkl records rewatches only for Pro or VIP accounts. Sessions already on your Simkl account stay there if your plan changes."
+                  ),
+                  options: [
+                    {
+                      id: "upgrade",
+                      label: t("settings_tracking_rewatch_pro_upgrade", {}, "Upgrade")
+                    },
+                    {
+                      id: "notNow",
+                      label: t("settings_tracking_rewatch_pro_not_now", {}, "Not now")
+                    }
+                  ],
+                  selectedId: "notNow",
+                  returnFocusKey: "tracking:rewatchMode",
+                  onSelect: (choice) => {
+                    if (choice.id === "upgrade") {
+                      window.open?.("https://simkl.com/vip/", "_blank");
+                    }
+                  }
+                });
+                return;
+              }
+            }
+            TraktSettingsStore.setSimklRewatchMode(mode);
+            SimklSyncService.refreshRewatchRuns();
+            if (
+              mode !== SimklRewatchMode.OFF &&
+              !SimklSyncService.getSnapshot().rewatchSessionsComplete
+            ) {
+              void SimklSyncService.refresh({ force: true }).catch(() => false);
+            }
+            if (current()) void this.render({ refreshModel: false });
+          }
+        });
+      });
 
       const providerRow = ({ id, title, connected, waiting, username }) =>
         this.renderActionRow({
           focusKey: `tracking:${id}`,
           leadingIconSrc:
-            id === "simkl" ? "assets/icons/simkl_tv_glyph.svg" : "assets/icons/trakt_tv_glyph.svg",
+            id === "simkl"
+              ? "assets/icons/simkl_tv_glyph.svg"
+              : "assets/icons/trakt_tv_favicon.svg",
           title,
           subtitle: connected
             ? t(
@@ -476,14 +638,29 @@ export function createTrackingSettingsMethods() {
                 `Connected as ${username || `${title} user`}`
               )
             : waiting
-              ? t("tracking_status_waiting", {}, "Waiting for approval")
-              : t(id === "simkl" ? "simkl_connect" : "trakt_login", {}, `Connect ${title}`),
+              ? t("tracking_finish_connection", {}, "Finish approving the connection")
+              : t(
+                  id === "simkl" ? "simkl_description" : "trakt_description",
+                  {},
+                  id === "simkl"
+                    ? "Connect Simkl to sync lists, watched history, playback progress, and scrobbles."
+                    : "Sync your watchlist, watch progress, continue watching, scrobbles, and personal lists with Trakt."
+                ),
           value: connected
             ? t("tracking_status_connected", {}, "Connected")
             : waiting
               ? t("tracking_status_waiting", {}, "Waiting")
-              : t("tracking_status_disconnected", {}, "Not connected")
+              : t("tracking_status_disconnected", {}, "Not connected"),
+          classes: connected ? "is-tracking-connected" : waiting ? "is-tracking-waiting" : ""
         });
+      let mdbListListsSummary = null;
+      try {
+        mdbListListsSummary = MdbListAccount.connected()
+          ? MdbListLibrary.cachedListsSummary()
+          : null;
+      } catch (_) {
+        mdbListListsSummary = null;
+      }
 
       return `
       <section class="settings-slide-panel settings-trakt-panel settings-tracking-panel">
@@ -498,9 +675,9 @@ export function createTrackingSettingsMethods() {
             <h3 class="settings-trakt-card-title">${escapeHtml(t("tracking_accounts_title", {}, "Accounts"))}</h3>
             <p class="settings-tracking-card-subtitle">${escapeHtml(t("tracking_accounts_subtitle", {}, "Connect and manage tracking services"))}</p>
             <div class="settings-trakt-options-stack">
-              ${this.renderActionRow({ focusKey: "integration:mdblist:account", leadingIconSrc: "assets/icons/mdblist_logo.svg", title: "MDBList", subtitle: MdbListAccount.connected() ? t("mdblist_connected_as", [MdbListAccount.user()?.name || t("mdblist_account_fallback")]) : t("mdblist_tracking_description"), value: MdbListAccount.connected() ? t("tracking_status_connected", {}, "Connected") : t("servers_connect"), disabled: !MdbListAccount.configured() && !MdbListAccount.connected() })}
               ${providerRow({ id: "trakt", title: "Trakt", connected: traktConnected, waiting: traktWaiting, username: trakt.username })}
               ${providerRow({ id: "simkl", title: "Simkl", connected: simklConnected, waiting: simklWaiting, username: simkl.username })}
+              ${this.renderActionRow({ focusKey: "integration:mdblist:account", leadingIconSrc: "assets/icons/mdblist_logo.svg", title: "MDBList", subtitle: MdbListAccount.connected() ? t("mdblist_connected_as", [MdbListAccount.user()?.name || t("mdblist_account_fallback")]) : t("mdblist_tracking_description"), value: MdbListAccount.connected() ? t("tracking_status_connected", {}, "Connected") : t("tracking_status_disconnected", {}, "Not connected"), classes: MdbListAccount.connected() ? "is-tracking-connected" : "", disabled: !MdbListAccount.configured() && !MdbListAccount.connected() })}
             </div>
           </div>
           ${this.mdbListAccountMessage ? `<p class="settings-trakt-message" role="status">${escapeHtml(this.mdbListAccountMessage)}</p>` : ""}
@@ -508,10 +685,10 @@ export function createTrackingSettingsMethods() {
           ${this.expandedProvider === "simkl" ? this.renderTrackingSimklAccount(simkl, simklConnected, simklWaiting) : ""}
           <div class="settings-trakt-card">
             <h3 class="settings-trakt-card-title">${escapeHtml(t("tracking_sources_title", {}, "Sources"))}</h3>
-            <p class="settings-tracking-card-subtitle">${escapeHtml(t("tracking_sources_subtitle", {}, "Choose where Nuvio reads your library and watch progress. Playback scrobbles to every connected service."))}</p>
+            <p class="settings-tracking-card-subtitle">${escapeHtml(t("tracking_sources_subtitle", {}, "Choose where Ayushflix reads your library and watch progress. Playback scrobbles to every connected service."))}</p>
             <div class="settings-trakt-options-stack">
-              ${this.renderActionRow({ focusKey: "tracking:librarySource", title: t("trakt_library_source_title", {}, "Library source"), subtitle: t("tracking_library_source_dialog_subtitle", {}, "Choose the service Nuvio reads for your Library."), value: connectedLibrarySources.find((item) => item.id === settings.librarySourceMode)?.label || "Nuvio" })}
-              ${this.renderActionRow({ focusKey: "tracking:progressSource", title: t("trakt_watch_progress_title", {}, "Watch progress source"), subtitle: t("tracking_watch_progress_dialog_subtitle", {}, "Choose the service Nuvio reads for resume and Continue Watching."), value: connectedWatchSources.find((item) => item.id === settings.watchProgressSource)?.label || "Nuvio Sync" })}
+              ${this.renderActionRow({ focusKey: "tracking:librarySource", title: t("trakt_library_source_title", {}, "Library source"), subtitle: t("tracking_library_source_dialog_subtitle", {}, "Choose the service Ayushflix reads for your Library."), value: connectedLibrarySources.find((item) => item.id === settings.librarySourceMode)?.label || "Ayushflix" })}
+              ${this.renderActionRow({ focusKey: "tracking:progressSource", title: t("trakt_watch_progress_title", {}, "Watch progress source"), subtitle: t("tracking_watch_progress_dialog_subtitle", {}, "Choose the service Ayushflix reads for resume and Continue Watching."), value: connectedWatchSources.find((item) => item.id === settings.watchProgressSource)?.label || "Ayushflix Sync" })}
               ${traktConnected || simklConnected ? this.renderActionRow({ focusKey: "tracking:moreLikeThis", title: t("trakt_more_like_this_source_title", {}, "More Like This source"), subtitle: t("trakt_more_like_this_source_subtitle", {}, "Choose related titles from Trakt or TMDB"), value: settings.moreLikeThisSource === MoreLikeThisSourcePreference.TMDB ? "TMDB" : "Trakt" }) : ""}
               ${TrackingRatings.availableSources().length ? this.renderActionRow({ focusKey: "tracking:ratings", title: t("tracking_ratings_title", {}, "Ratings"), subtitle: t("tracking_ratings_subtitle", {}, "Where your ratings are saved and shown from"), value: TrackingRatings.source() === "simkl" ? t("simkl_name", {}, "Simkl") : TrackingRatings.source() === "mdblist" ? t("mdblist_name", {}, "MDBList") : t("trakt_setting_off", {}, "Off") }) : ""}
             </div>
@@ -538,6 +715,62 @@ export function createTrackingSettingsMethods() {
               <p class="settings-tracking-card-subtitle">${escapeHtml(t("tracking_simkl_features_subtitle", {}, "Simkl-specific settings"))}</p>
               <div class="settings-trakt-options-stack">
                 ${this.renderActionRow({ focusKey: "tracking:animeId", title: t("tracking_simkl_anime_id_title", {}, "Anime ID preference"), subtitle: t("tracking_simkl_anime_id_subtitle", {}, "Controls how anime series are identified"), value: settings.simklAnimeIdPreference === "mal" ? "MyAnimeList" : settings.simklAnimeIdPreference === "kitsu" ? "Kitsu" : settings.simklAnimeIdPreference === "tvdb" ? "TVDB" : "IMDb / TMDB" })}
+                ${this.renderActionRow({
+                  focusKey: "tracking:completionThreshold",
+                  title: t("settings_tracking_completion_title", {}, "Watched threshold"),
+                  subtitle: t(
+                    "settings_tracking_completion_subtitle",
+                    {},
+                    "Playback percentage required to mark a title as watched. End-credits markers take priority when available."
+                  ),
+                  value: t(
+                    "settings_tracking_completion_value",
+                    [String(settings.simklWatchedThresholdPercent)],
+                    `${settings.simklWatchedThresholdPercent}%`
+                  )
+                })}
+                ${this.renderActionRow({
+                  focusKey: "tracking:rewatchMode",
+                  title: t("settings_tracking_rewatch_title", {}, "Track Rewatches"),
+                  subtitle: t(
+                    "settings_tracking_rewatch_subtitle",
+                    {},
+                    "Log repeat viewings of titles finished over 2 days ago as separate Simkl rewatch sessions, and track active runs in Continue Watching."
+                  ),
+                  value:
+                    settings.simklRewatchMode === SimklRewatchMode.SEMI_AUTOMATIC
+                      ? t("settings_tracking_rewatch_semi", {}, "Semi-automatic")
+                      : settings.simklRewatchMode === SimklRewatchMode.AUTOMATIC
+                        ? t("settings_tracking_rewatch_automatic", {}, "Automatic")
+                        : t("settings_tracking_rewatch_off", {}, "Off")
+                })}
+              </div>
+            </div>
+          `
+              : ""
+          }
+          ${
+            MdbListAccount.connected()
+              ? `
+            <div class="settings-trakt-card">
+              <h3 class="settings-trakt-card-title">${escapeHtml(t("tracking_mdblist_features_title"))}</h3>
+              <p class="settings-tracking-card-subtitle">${escapeHtml(t("tracking_mdblist_features_subtitle"))}</p>
+              <div class="settings-trakt-options-stack">
+                ${this.renderActionRow({ focusKey: "integration:mdblist:lists", title: t("mdblist_library_lists"), subtitle: t("mdblist_library_lists_description"), value: mdbListListsSummary ? t("mdblist_library_lists_summary", [mdbListListsSummary.visible, mdbListListsSummary.total], `${mdbListListsSummary.visible} of ${mdbListListsSummary.total} shown`) : "" })}
+                ${this.renderActionRow({
+                  focusKey: "tracking:mdblistCompletionThreshold",
+                  title: t("settings_tracking_completion_title", {}, "Watched threshold"),
+                  subtitle: t(
+                    "settings_tracking_completion_subtitle",
+                    {},
+                    "Playback percentage required to mark a title as watched. End-credits markers take priority when available."
+                  ),
+                  value: t(
+                    "settings_tracking_completion_value",
+                    [String(settings.mdbListWatchedThresholdPercent)],
+                    `${settings.mdbListWatchedThresholdPercent}%`
+                  )
+                })}
               </div>
             </div>
           `
@@ -555,14 +788,22 @@ export function createTrackingSettingsMethods() {
           auth.createdAt && auth.expiresIn
             ? Math.max(0, (Number(auth.createdAt) + Number(auth.expiresIn)) * 1000 - Date.now())
             : 0;
-        return `<div class="settings-trakt-card settings-tracking-account-card"><h3 class="settings-trakt-card-title">${escapeHtml(t("trakt_account_login", {}, "Trakt account"))}</h3><p class="settings-trakt-body-copy">${escapeHtml(t("trakt_connected_as", [auth.username || "Trakt user"], `Connected as ${auth.username || "Trakt user"}`))}</p>${tokenRemainingMs ? `<p class="settings-trakt-meta-copy">${renderCountdownCopy("trakt_token_refreshes", tokenRemainingMs, "Token refreshes in", "data-trakt-token-countdown")}</p>` : ""}${this.renderTraktStatsStrip(this.traktStats, this.traktStatsLoading)}${this.renderActionRow({ focusKey: "tracking:traktDisconnect", title: t("trakt_disconnect", {}, "Disconnect Trakt"), subtitle: t("trakt_disconnect_subtitle", {}, "Remove this profile's Trakt connection") })}</div>`;
+        return `<div class="settings-trakt-card settings-tracking-account-card"><h3 class="settings-trakt-card-title">${escapeHtml(t("trakt_account_login", {}, "Trakt account"))}</h3><p class="settings-trakt-body-copy">${escapeHtml(t("trakt_connected_as", [auth.username || "Trakt user"], `Connected as ${auth.username || "Trakt user"}`))}</p>${tokenRemainingMs ? `<p class="settings-trakt-meta-copy">${renderCountdownCopy("trakt_token_refreshes", tokenRemainingMs, "Token refreshes in", "data-trakt-token-countdown")}</p>` : ""}${this.renderTraktStatsStrip(this.traktStats, this.traktStatsLoading)}${this.renderActionRow({ focusKey: "tracking:traktSync", title: t("simkl_sync_now", {}, "Sync now") })}${this.traktSyncMessage ? `<p class="settings-trakt-message">${escapeHtml(this.traktSyncMessage)}</p>` : ""}${this.renderActionRow({ focusKey: "tracking:traktDisconnect", title: t("trakt_disconnect", {}, "Disconnect Trakt"), subtitle: t("trakt_disconnect_subtitle", {}, "Remove this profile's Trakt connection") })}</div>`;
       }
-      return `<div class="settings-trakt-card settings-tracking-account-card"><h3 class="settings-trakt-card-title">${escapeHtml(t("trakt_login", {}, "Connect Trakt"))}</h3>${waiting ? `<p class="settings-trakt-body-copy">${escapeHtml(t("trakt_awaiting_instruction", {}, "Open the Trakt activation page on another device and enter this code."))}</p><strong>${escapeHtml(auth.verificationUrl || "https://trakt.tv/activate")}</strong><div class="settings-trakt-code">${escapeHtml(auth.userCode || "-")}</div><p class="settings-trakt-meta-copy">${renderCountdownCopy("trakt_code_expires", Number(auth.expiresAt) - Date.now(), "Code expires in", "data-trakt-device-countdown")}</p>` : `<p class="settings-trakt-body-copy">${escapeHtml(t("trakt_manual_code_description", {}, "A manual activation code will be shown here. No QR code is required."))}</p>${this.renderActionRow({ focusKey: "tracking:traktConnect", title: t("trakt_login", {}, "Connect Trakt"), subtitle: TraktAuthService.hasRequiredCredentials() ? t("trakt_manual_code_description", {}, "Generate activation code") : t("trakt_missing_credentials", {}, "Missing Trakt client credentials") })}`}${this.traktStatusMessage ? `<p class="settings-trakt-message">${escapeHtml(this.traktStatusMessage)}</p>` : ""}${this.traktErrorMessage ? `<p class="settings-trakt-error">${escapeHtml(this.traktErrorMessage)}</p>` : ""}</div>`;
+      if (waiting && typeof globalThis.qrcode !== "function") {
+        void ensureQrCodeLibrary()
+          .then(() => {
+            if (isTrackingActive(this)) void this.render({ refreshModel: false });
+          })
+          .catch(() => {});
+      }
+      const qrDataUrl = waiting ? createTraktQrDataUrl(auth.userCode) : "";
+      return `<div class="settings-trakt-card settings-tracking-account-card"><h3 class="settings-trakt-card-title">${escapeHtml(t("trakt_login", {}, "Connect Trakt"))}</h3>${waiting ? `<p class="settings-trakt-body-copy">${escapeHtml(t("trakt_awaiting_instruction", {}, "Open the Trakt activation page on another device and enter this code."))}</p>${qrDataUrl ? `<img class="settings-trakt-qr" src="${escapeHtml(qrDataUrl)}" alt="${escapeHtml(t("cd_trakt_qr", {}, "Trakt QR code"))}" />` : ""}<strong>${escapeHtml(auth.verificationUrl || "https://trakt.tv/activate")}</strong><div class="settings-trakt-code">${escapeHtml(auth.userCode || "-")}</div><p class="settings-trakt-meta-copy">${renderCountdownCopy("trakt_code_expires", Number(auth.expiresAt) - Date.now(), "Code expires in", "data-trakt-device-countdown")}</p>` : `<p class="settings-trakt-body-copy">${escapeHtml(t("trakt_manual_code_description", {}, "Connect Trakt to get an activation code or QR code."))}</p>${this.renderActionRow({ focusKey: "tracking:traktConnect", title: t("trakt_login", {}, "Connect Trakt"), subtitle: TraktAuthService.hasRequiredCredentials() ? t("trakt_awaiting_instruction", {}, "Generate activation code") : t("trakt_missing_credentials", {}, "Missing Trakt client credentials") })}`}${this.traktStatusMessage ? `<p class="settings-trakt-message">${escapeHtml(this.traktStatusMessage)}</p>` : ""}${this.traktErrorMessage ? `<p class="settings-trakt-error">${escapeHtml(this.traktErrorMessage)}</p>` : ""}</div>`;
     },
 
     renderTrackingSimklAccount(auth, connected, waiting) {
       if (connected) {
-        return `<div class="settings-trakt-card settings-tracking-account-card"><h3 class="settings-trakt-card-title">${escapeHtml(t("simkl_account_title", {}, "Simkl account"))}</h3><p class="settings-trakt-body-copy">${escapeHtml(t("simkl_connected_as", [auth.username || "Simkl user"], `Connected as ${auth.username || "Simkl user"}`))}</p>${this.renderActionRow({ focusKey: "tracking:simklSync", title: t("simkl_sync_now", {}, "Sync now"), subtitle: t("simkl_status_syncing", {}, "Check Simkl immediately for remote changes") })}${this.renderActionRow({ focusKey: "tracking:simklVisit", title: t("simkl_visit", {}, "Visit Simkl") })}${this.renderActionRow({ focusKey: "tracking:simklInfo", title: t("simkl_sync_info_action", {}, "How syncing works"), subtitle: t("simkl_sync_info_title", {}, "Automatic refresh and Continue Watching rules") })}${this.showSimklInfo ? `<div class="settings-tracking-sync-info"><p>${escapeHtml(t("simkl_sync_info_description", [15], "Nuvio checks Simkl automatically at most once every 15 minutes."))}</p><p>${escapeHtml(t("simkl_sync_info_activity", {}, "Each refresh downloads only changes."))}</p><p>${escapeHtml(t("simkl_sync_info_manual", {}, "Changes made in Nuvio are sent immediately."))}</p><p>${escapeHtml(t("simkl_sync_info_library_statuses", {}, "On Hold and Dropped shows stay hidden from Continue Watching."))}</p>${this.renderActionRow({ focusKey: "tracking:simklDocs", title: t("simkl_sync_info_docs", {}, "Read the Simkl sync guide") })}</div>` : ""}${this.renderActionRow({ focusKey: "tracking:simklDisconnect", title: t("simkl_disconnect", {}, "Disconnect Simkl"), subtitle: t("simkl_disconnect_subtitle", {}, "Remove this profile's Simkl connection") })}${this.simklStatusMessage ? `<p class="settings-trakt-message">${escapeHtml(this.simklStatusMessage)}</p>` : ""}${this.simklErrorMessage ? `<p class="settings-trakt-error">${escapeHtml(this.simklErrorMessage)}</p>` : ""}</div>`;
+        return `<div class="settings-trakt-card settings-tracking-account-card"><h3 class="settings-trakt-card-title">${escapeHtml(t("simkl_account_title", {}, "Simkl account"))}</h3><p class="settings-trakt-body-copy">${escapeHtml(t("simkl_connected_as", [auth.username || "Simkl user"], `Connected as ${auth.username || "Simkl user"}`))}</p>${this.renderActionRow({ focusKey: "tracking:simklSync", title: t("simkl_sync_now", {}, "Sync now"), subtitle: t("simkl_status_syncing", {}, "Check Simkl immediately for remote changes") })}${this.renderActionRow({ focusKey: "tracking:simklVisit", title: t("simkl_visit", {}, "Visit Simkl") })}${this.renderActionRow({ focusKey: "tracking:simklInfo", title: t("simkl_sync_info_action", {}, "How syncing works"), subtitle: t("simkl_sync_info_title", {}, "Automatic refresh and Continue Watching rules") })}${this.showSimklInfo ? `<div class="settings-tracking-sync-info"><p>${escapeHtml(t("simkl_sync_info_description", [15], "Ayushflix checks Simkl automatically at most once every 15 minutes."))}</p><p>${escapeHtml(t("simkl_sync_info_activity", {}, "Each refresh downloads only changes."))}</p><p>${escapeHtml(t("simkl_sync_info_manual", {}, "Changes made in Ayushflix are sent immediately."))}</p><p>${escapeHtml(t("simkl_sync_info_library_statuses", {}, "On Hold and Dropped shows stay hidden from Continue Watching."))}</p>${this.renderActionRow({ focusKey: "tracking:simklDocs", title: t("simkl_sync_info_docs", {}, "Read the Simkl sync guide") })}</div>` : ""}${this.renderActionRow({ focusKey: "tracking:simklDisconnect", title: t("simkl_disconnect", {}, "Disconnect Simkl"), subtitle: t("simkl_disconnect_subtitle", {}, "Remove this profile's Simkl connection") })}${this.simklStatusMessage ? `<p class="settings-trakt-message">${escapeHtml(this.simklStatusMessage)}</p>` : ""}${this.simklErrorMessage ? `<p class="settings-trakt-error">${escapeHtml(this.simklErrorMessage)}</p>` : ""}</div>`;
       }
       return `<div class="settings-trakt-card settings-tracking-account-card"><h3 class="settings-trakt-card-title">${escapeHtml(t("simkl_connect", {}, "Connect Simkl"))}</h3>${waiting ? `<p class="settings-trakt-body-copy">${escapeHtml(t("simkl_awaiting_instruction", {}, "Open the Simkl verification page and enter this code."))}</p><strong>${escapeHtml(auth.verificationUrl || "https://simkl.com/pin")}</strong><div class="settings-trakt-code">${escapeHtml(auth.userCode || "-")}</div><p class="settings-trakt-meta-copy">${renderCountdownCopy("simkl_code_expires", Number(auth.expiresAt) - Date.now(), "Code expires in", "data-simkl-device-countdown")}</p>` : `<p class="settings-trakt-body-copy">${escapeHtml(t("simkl_description", {}, "A manual PIN will be shown here. Enter it on Simkl from a phone or computer."))}</p>${this.renderActionRow({ focusKey: "tracking:simklConnect", title: t("simkl_connect", {}, "Connect Simkl"), subtitle: SimklAuthService.hasRequiredCredentials() ? t("simkl_status_enter_code", {}, "Generate manual PIN") : t("simkl_missing_credentials", {}, "Missing SIMKL_CLIENT_ID") })}`}${this.simklStatusMessage ? `<p class="settings-trakt-message">${escapeHtml(this.simklStatusMessage)}</p>` : ""}${this.simklErrorMessage ? `<p class="settings-trakt-error">${escapeHtml(this.simklErrorMessage)}</p>` : ""}</div>`;
     },

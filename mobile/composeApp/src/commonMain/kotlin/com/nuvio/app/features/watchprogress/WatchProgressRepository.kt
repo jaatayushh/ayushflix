@@ -1070,6 +1070,25 @@ object WatchProgressRepository {
         key: WatchProgressMetadataKey,
         entries: List<WatchProgressEntry>,
     ): RemoteMetadataResolutionResult {
+        val normalizedType = key.metaType.trim().lowercase()
+        val hasEpisodeNumbers = entries.any { it.seasonNumber != null || it.episodeNumber != null }
+        val typeCandidates = buildList {
+            if (normalizedType.isNotBlank()) add(normalizedType)
+            if (hasEpisodeNumbers || normalizedType in listOf("series", "tv", "show", "tvshow")) {
+                add("series")
+                add("tv")
+            } else {
+                add("movie")
+            }
+        }.distinct()
+        val idCandidates = buildList {
+            val rawId = key.metaId.trim()
+            if (rawId.isNotBlank()) add(rawId)
+            if (rawId.startsWith("imdb:", ignoreCase = true)) {
+                add(rawId.substringAfter(':'))
+            }
+        }.distinct()
+
         var meta: MetaDetails? = null
         for (attempt in 1..WATCH_PROGRESS_METADATA_FETCH_ATTEMPTS) {
             if (attempt > 1) {
@@ -1077,12 +1096,23 @@ object WatchProgressRepository {
                     (1L shl (attempt - 2))
                 delay(retryDelayMs)
             }
-            meta = try {
-                MetaDetailsRepository.fetch(key.metaType, key.metaId)
-            } catch (error: CancellationException) {
-                throw error
-            } catch (error: Throwable) {
-                null
+            for (type in typeCandidates) {
+                for (candidateId in idCandidates) {
+                    val fetched = try {
+                        MetaDetailsRepository.fetch(type, candidateId)
+                    } catch (error: CancellationException) {
+                        throw error
+                    } catch (error: Throwable) {
+                        null
+                    }
+                    if (fetched != null) {
+                        meta = fetched
+                        if (!looksLikeRawContentIdTitle(fetched.name, key.metaId)) {
+                            break
+                        }
+                    }
+                }
+                if (meta != null && !looksLikeRawContentIdTitle(meta.name, key.metaId)) break
             }
             if (meta != null) break
         }

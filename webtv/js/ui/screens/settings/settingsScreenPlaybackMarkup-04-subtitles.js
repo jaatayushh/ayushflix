@@ -1,8 +1,10 @@
 /* eslint-disable no-unused-vars */
 import * as internals from "./settingsScreenContext.js";
+import { hasPreferredSubtitleLanguage } from "../../../data/local/playerSettingsStore.js";
 
 export function renderPlaybackSubtitleBody(model) {
   const {
+    AudioSyncSettingsStore,
     SUBTITLE_VERTICAL_OFFSET_DEFAULT,
     labelForOptionId,
     SUBTITLE_SIZE_OPTIONS,
@@ -16,10 +18,21 @@ export function renderPlaybackSubtitleBody(model) {
     clampSubtitleOffset,
     t,
     labelForSubtitlePlaybackLanguage,
-    renderModeLabel,
     escapeHtml
   } = internals;
   const autoSyncEnabled = Boolean(model.player.subtitleStyle?.autoSyncEnabled);
+  const audioSyncSettings = AudioSyncSettingsStore.get();
+  const audioSyncSamplingLabel = (mode) => {
+    switch (String(mode || "LOW").toUpperCase()) {
+      case "OFF":
+        return t("audio_sync_sampling_off", {}, "Off");
+      case "HIGH":
+        return t("audio_sync_sampling_high", {}, "High");
+      case "LOW":
+      default:
+        return t("audio_sync_sampling_low", {}, "Low");
+    }
+  };
   const hdrStyleEnabled = model.player.subtitleStyle?.hdrStyleEnabled === true;
   const autoSyncToleranceMs = Math.trunc(Number(model.player.subtitleStyle?.autoSyncToleranceMs || 0));
   const autoSyncToleranceValue =
@@ -31,11 +44,10 @@ export function renderPlaybackSubtitleBody(model) {
             <div class="settings-section-label">${escapeHtml(t("sub_languages_label", {}, "Languages"))}</div>
             ${this.renderActionRow({
               focusKey: "playback:subtitleLanguage",
-              title: t("settings.playback.subtitleLanguage.title"),
-              subtitle: t("settings.playback.subtitleLanguage.subtitle"),
+              title: t("sub_preferred_lang"),
               value: labelForSubtitlePlaybackLanguage(model.player.subtitleLanguage)
             })}
-            ${this.renderActionRow({ focusKey: "playback:secondarySubtitleLanguage", title: t("sub_secondary_lang", {}, "Secondary subtitle language"), subtitle: t("sub_secondary_lang_sub", {}, "Fallback language when the preferred language is unavailable"), value: labelForSubtitlePlaybackLanguage(model.player.secondarySubtitleLanguage) })}
+            ${this.renderActionRow({ focusKey: "playback:secondarySubtitleLanguage", title: t("sub_secondary_lang"), value: labelForSubtitlePlaybackLanguage(model.player.secondarySubtitleLanguage) })}
             ${this.renderToggleRow({
               focusKey: "playback:subtitleAutoSync",
               title: t("autosync_setting_title", {}, "Auto Sync Subtitles"),
@@ -59,34 +71,40 @@ export function renderPlaybackSubtitleBody(model) {
                     ),
                     value: autoSyncToleranceValue
                   })}
-                  ${this.renderToggleRow({
-                    focusKey: "playback:subtitleAutoSyncThorough",
-                    title: t("autosync_thorough_title", {}, "Thorough Auto Sync Search"),
-                    subtitle: t(
-                      "autosync_thorough_description",
-                      {},
-                      "Keep comparing other subtitles and embedded tracks for a closer match before syncing. When off, the first strong match is used sooner. Only confident matches are ever applied."
-                    ),
-                    checked: model.player.subtitleStyle?.autoSyncThorough !== false
-                  })}
-                `
+`
+                : ""
+            }
+            ${this.renderToggleRow({
+              focusKey: "playback:audioSyncFallback",
+              title: t("audio_sync_setting_title"),
+              subtitle: t("audio_sync_setting_description"),
+              checked: Boolean(audioSyncSettings.fallbackEnabled),
+              disabled: !autoSyncEnabled
+            })}
+            ${
+              autoSyncEnabled && audioSyncSettings.fallbackEnabled
+                ? this.renderActionRow({
+                    focusKey: "playback:audioSyncSampling",
+                    title: t("audio_sync_sampling_title"),
+                    subtitle: t("audio_sync_sampling_description"),
+                    value: audioSyncSamplingLabel(audioSyncSettings.samplingMode)
+                  })
                 : ""
             }
             ${this.renderToggleRow({
               focusKey: "playback:useForcedSubtitles",
-              title: t("settings.playback.useForcedSubtitles.title", {}, "Use forced subtitles"),
-              subtitle: t(
-                "settings.playback.useForcedSubtitles.subtitle",
-                {},
-                "Prefer forced subtitles when the audio matches the selected subtitle language."
-              ),
+              title: t("sub_use_forced_subtitles"),
+              subtitle: t("sub_use_forced_subtitles_desc"),
               checked: Boolean(model.player.subtitleStyle?.useForcedSubtitles)
             })}
             ${this.renderToggleRow({
               focusKey: "playback:showOnlyPreferredSubtitleLanguages",
               title: t("sub_show_only_preferred_languages", {}, "Show Only Preferred Languages"),
-              subtitle: t("sub_show_only_preferred_languages_desc", {}, "Hide all other subtitles languages from selection list"),
-              checked: Boolean(model.player.subtitleStyle?.showOnlyPreferredLanguages)
+              subtitle: hasPreferredSubtitleLanguage(model.player.subtitleStyle)
+                ? t("sub_show_only_preferred_languages_desc", {}, "Hide all other subtitles languages from selection list")
+                : t("sub_show_only_preferred_languages_needs_language", {}, "Choose a preferred or secondary subtitle language first"),
+              checked: Boolean(model.player.subtitleStyle?.showOnlyPreferredLanguages),
+              disabled: !hasPreferredSubtitleLanguage(model.player.subtitleStyle)
             })}
             ${this.renderToggleRow({
               focusKey: "playback:subtitleStripSdh",
@@ -116,7 +134,6 @@ export function renderPlaybackSubtitleBody(model) {
                   ${this.renderActionRow({
                     focusKey: "playback:subtitleHdrTextColor",
                     title: t("sub_hdr_text_color", {}, "HDR Text Color"),
-                    subtitle: t("settings.playback.subtitleTextColor.subtitle", {}, "Color of the subtitle text."),
                     value: labelForOptionId(
                       SUBTITLE_TEXT_COLOR_OPTIONS,
                       normalizeSubtitleStyleHex(model.player.subtitleStyle?.hdrTextColor, "#FFFFFF"),
@@ -126,7 +143,6 @@ export function renderPlaybackSubtitleBody(model) {
                   ${this.renderActionRow({
                     focusKey: "playback:subtitleHdrBrightness",
                     title: t("sub_hdr_brightness", {}, "HDR Brightness"),
-                    subtitle: t("sub_hdr_brightness_sub", {}, "Brightness of subtitles and menus on HDR video"),
                     value: `${Math.round(Number(model.player.subtitleStyle?.hdrBrightness ?? 40) || 0)}%`
                   })}
                   ${this.renderToggleRow({
@@ -142,13 +158,7 @@ export function renderPlaybackSubtitleBody(model) {
                 `
                 : ""
             }
-            <div class="settings-section-label">${escapeHtml(t("sub_advanced_section", {}, "Advanced Subtitle Rendering"))}</div>
-            ${this.renderActionRow({
-              focusKey: "playback:renderMode",
-              title: t("settings.playback.renderMode.title"),
-              subtitle: t("settings.playback.renderMode.subtitle"),
-              value: renderModeLabel(model.player.subtitleRenderMode)
-            })}
+
           </div>
         `;
 }

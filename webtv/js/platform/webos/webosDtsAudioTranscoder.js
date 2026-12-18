@@ -4,8 +4,59 @@ import { requestWebOsCompanionService } from "./webosCompanionService.js";
 async function companion(method, parameters) {
   const result = await requestWebOsCompanionService({ method, parameters });
   const payload = result?.payload || {};
-  if (payload.returnValue === false) throw new Error("Audio conversion unavailable");
+  if (payload.returnValue === false)
+    throw new Error(String(payload.errorText || "Audio conversion unavailable"));
   return payload;
+}
+async function localServiceBase() {
+  const health = await companion("ping", {});
+  const base = String(health.url || "").replace(/\/$/, "");
+  if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(base))
+    throw new Error("Local audio service unavailable");
+  return base;
+}
+// The service holds one session: a DTS conversion replaces this one, so a
+// return to the unconverted file opens it again.
+async function openCompatibleSource(controller, originalUrl) {
+  const base = await localServiceBase();
+  const created = await companion("audioTranscodeCreate", { url: originalUrl, compatible: true });
+  // Every audio track is FLAC or Opus: the service names a FLAC one to convert.
+  if (created.unsupportedAudio) {
+    controller.webOsUnsupportedAudioUrl = originalUrl;
+    throw new Error("Unsupported audio");
+  }
+  if (!created.id && created.trackNumber)
+    return { trackNumber: created.trackNumber, trackIndex: created.trackIndex };
+  if (!created.id || !created.path) throw new Error("Audio conversion unavailable");
+  controller.webOsCompatibleAudio = {
+    originalUrl,
+    id: created.id,
+    url: `${base}${created.path}/media.mkv`
+  };
+  return controller.webOsCompatibleAudio.url;
+}
+function playableOriginalUrl(controller, originalUrl) {
+  if (controller.webOsCompatibleAudio?.originalUrl !== originalUrl)
+    return Promise.resolve(originalUrl);
+  return openCompatibleSource(controller, originalUrl).then((result) => {
+    // No playable track remains; never hand the server's convert descriptor to the video.
+    if (typeof result === "string") return result;
+    throw new Error("Unsupported audio");
+  });
+}
+// webOS MKV playback needs the app's staged order (src -> mediaId -> load);
+// reloading the local service stream directly skips it and is refused on webOS 6.
+async function loadWebOsMkvSource(controller, url) {
+  controller.resetNativeMediaState();
+  if (
+    typeof controller.applyWebOsStagedNativeSource === "function" &&
+    typeof controller.prepareWebOsStagedNativePlayback === "function"
+  ) {
+    controller.applyWebOsStagedNativeSource(url, "native-file");
+    await controller.prepareWebOsStagedNativePlayback(null, null);
+    return;
+  }
+  controller.applyNativeSource(url, "video/x-matroska", "native-file");
 }
 function active(controller, state) {
   return controller.webOsDtsAudioState === state && !state.cancelled;
@@ -123,9 +174,11 @@ async function reload(controller, state, url) {
     video.addEventListener("loadedmetadata", loaded);
     video.addEventListener("error", failed);
     timer = setTimeout(failed, 30000);
-    controller.resetNativeMediaState();
-    controller.applyNativeSource(url, "video/x-matroska", "native-file");
-    video.play()?.catch(() => {});
+    void loadWebOsMkvSource(controller, url)
+      .then(() => {
+        if (active(controller, state)) video.play()?.catch(() => {});
+      })
+      .catch(failed);
   });
 }
 function select(controller, state) {
@@ -182,7 +235,7 @@ async function fallback(controller, state) {
   if (state.id) await companion("audioTranscodeStop", { id: state.id }).catch(() => {});
   state.id = "";
   try {
-    await reload(controller, state, state.originalUrl);
+    await reload(controller, state, await playableOriginalUrl(controller, state.originalUrl));
     if (active(controller, state)) select(controller, state);
   } catch (_) {
     if (active(controller, state))
@@ -255,7 +308,8 @@ function poll(controller, state) {
           path: state.path,
           g: currentGeneration,
           downmix: state.downmix,
-          format: state.format
+          format: state.format,
+          bitrate: state.bitrate
         });
       }
       if (!video.paused && performance.now() - lastProgress > 30000)
@@ -289,6 +343,59 @@ export function createWebOsDtsAudioMethods() {
       this.webOsDtsAudioState = null;
       close(this, state);
       if (resetFailures || !this.webOsDtsAudioFailures) this.webOsDtsAudioFailures = new Set();
+      if (resetFailures) {
+        // A new source: release the compatible copy of the previous one.
+        const compatible = this.webOsCompatibleAudio;
+        this.webOsCompatibleAudio = null;
+        this.webOsCompatibleAudioAttempted = "";
+        this.webOsRejectedAudioCodecs = null;
+        this.webOsUnsupportedAudioUrl = "";
+        if (compatible) void companion("audioTranscodeStop", { id: compatible.id }).catch(() => {});
+      }
+    },
+    // webOS 6 refuses a whole MKV that declares FLAC or Opus audio, which its
+    // own media player decodes (#2085). Replay it once through the local
+    // service with those tracks hidden, when another audio track remains.
+    async startWebOsCompatibleAudioPlayback() {
+      const url = this.currentPlaybackUrl;
+      if (
+        !Platform.isWebOS() ||
+        !this.video ||
+        this.playbackEngine !== "native-file" ||
+        !/^https?:\/\//i.test(String(url || "")) ||
+        this.webOsCompatibleAudioAttempted === url
+      )
+        return false;
+      this.webOsCompatibleAudioAttempted = url;
+      try {
+        const compatible = await openCompatibleSource(this, url);
+        if (this.currentPlaybackUrl !== url) return false;
+        if (typeof compatible === "object") {
+          this.webOsRejectedAudioCodecs = new Set(["dts", "truehd", "flac", "opus"]);
+          const index = Number(compatible.trackIndex) || 0;
+          return this.setWebOsAudioTrackWithDtsConversion(
+            { sourceTrackId: compatible.trackNumber },
+            index,
+            index,
+            "embedded",
+            true,
+            true
+          );
+        }
+        if (this.webOsCompatibleAudio?.originalUrl !== url) return false;
+        const compatibleUrl = compatible;
+        this.webOsRejectedAudioCodecs = new Set(["dts", "truehd", "flac", "opus"]);
+        await loadWebOsMkvSource(this, compatibleUrl);
+        if (this.currentPlaybackUrl !== url) return false;
+        this.video.play()?.catch(() => {});
+        return true;
+      } catch (error) {
+        this.webOsCompatibleAudio = null;
+        console.warn("webOS compatible audio replay failed", {
+          reason: String(error?.errorText || error?.message || error)
+        });
+        return false;
+      }
     },
     setWebOsAudioTrackWithDtsConversion(
       track,
@@ -341,7 +448,8 @@ export function createWebOsDtsAudioMethods() {
       void (async () => {
         if (!attempt || this.webOsDtsAudioFailures.has(state.key)) {
           try {
-            if (needsRestore) await reload(this, state, originalUrl);
+            if (needsRestore)
+              await reload(this, state, await playableOriginalUrl(this, originalUrl));
             if (active(this, state)) select(this, state);
           } catch (_) {
             void fallback(this, state);
@@ -351,15 +459,14 @@ export function createWebOsDtsAudioMethods() {
         try {
           if (typeof WebAssembly !== "object" || typeof Worker !== "function")
             throw new Error("Audio conversion unavailable");
-          const health = await companion("ping", {});
+          state.base = await localServiceBase();
           if (!active(this, state)) return;
-          state.base = String(health.url || "").replace(/\/$/, "");
-          if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(state.base))
-            throw new Error("Local audio service unavailable");
           const created = await companion("audioTranscodeCreate", {
             url: originalUrl,
             trackNumber: Number(track.sourceTrackId) || 0,
-            trackIndex: targetIndex
+            trackIndex: targetIndex,
+            // Set once this TV refused the FLAC/Opus tracks of the current source.
+            hideIncompatible: Boolean(this.webOsRejectedAudioCodecs?.size)
           });
           if (!active(this, state)) {
             if (created.id)
@@ -369,7 +476,8 @@ export function createWebOsDtsAudioMethods() {
           state.id = created.id;
           state.path = created.path;
           state.downmix = created.downmix === true;
-          state.format = created.format === "truehd" ? "truehd" : "dts";
+          state.format = ["truehd", "flac"].includes(created.format) ? created.format : "dts";
+          state.bitrate = Number(created.bitrate) || 640;
           state.sourceTrackIndex = created.trackIndex;
           if (!state.id || !state.path) throw new Error("Audio conversion unavailable");
           state.onVideoError = (event) => {
@@ -384,8 +492,13 @@ export function createWebOsDtsAudioMethods() {
           poll(this, state);
           await reload(this, state, `${state.base}${state.path}/media.mkv`);
           if (active(this, state)) select(this, state);
-        } catch (_) {
-          if (active(this, state)) void fallback(this, state);
+        } catch (error) {
+          if (active(this, state)) {
+            console.warn("webOS audio track conversion failed", {
+              reason: String(error?.errorText || error?.message || error)
+            });
+            void fallback(this, state);
+          }
         }
       })();
       return true;

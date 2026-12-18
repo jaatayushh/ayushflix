@@ -1,4 +1,5 @@
 import { AddonEventDispatcher, AddonLibraryAction } from "./addonEventDispatcher.js";
+import { notifyLibraryStatusInputsChanged } from "../../core/library/libraryStatusSignals.js";
 import { TraktAuthStore } from "../local/traktAuthStore.js";
 import { requestTraktRefreshAfterWatchAction } from "./traktActivityRefreshState.js";
 import {
@@ -148,9 +149,7 @@ function mergeTraktHistoryBodies(bodies = []) {
 async function writeTraktHistoryBatch(items = [], remove = false) {
   const bodies = [];
   // Episode marks are stored in the add-on's numbering; Trakt expects its own.
-  const mappedItems = await TraktEpisodeMappingService.remapItemsToTrakt(items).catch(() =>
-    Array.isArray(items) ? items : []
-  );
+  const mappedItems = await TraktEpisodeMappingService.remapItemsToTrakt(items).catch(() => []);
   (Array.isArray(mappedItems) ? mappedItems : []).forEach((item) => {
     try {
       bodies.push(traktHistoryBody(item));
@@ -198,8 +197,13 @@ export function invalidateTraktWatchedMoviesCache() {
   traktWatchedMoviesCache = null;
 }
 
-export function invalidateTraktWatchedShowsCache() {
-  traktWatchedShowsGeneration++;
+export function invalidateTraktWatchedShowsCache({ keepInFlight = false } = {}) {
+  // A cold-start progress read has no snapshot to compare against, so it can
+  // share the watched-shows request Home already started. Once a snapshot
+  // exists, a stale list must still discard an in-flight read.
+  if (!keepInFlight) {
+    traktWatchedShowsGeneration++;
+  }
   traktWatchedShowsCache = null;
 }
 
@@ -554,30 +558,35 @@ async function writeWatchedItemsToProviders(items = [], mdbScope = null) {
   if (!validItems.length) {
     return;
   }
+  const writes = [];
   if (isSimklConnected()) {
-    try {
-      await SimklSyncService.markWatchedBatch(validItems);
-    } catch (error) {
-      console.warn("Simkl watched history write failed", error);
-    }
+    writes.push(
+      SimklSyncService.markWatchedBatch(validItems).catch((error) => {
+        console.warn("Simkl watched history write failed", error);
+      })
+    );
   }
-  if (activeProfileId() !== profileId) return;
+  const mdbListIsAuthoritative =
+    TraktSettingsStore.get().watchProgressSource === WatchProgressSource.MDBLIST;
   if (mdbScope) {
-    try {
-      await MdbListTracking.writeHistory(validItems, false, mdbScope);
-    } catch (error) {
-      succeeded = false;
-      console.warn("MDBList watched history write failed", error.code || error.message);
-    }
+    writes.push(
+      MdbListTracking.writeHistory(validItems, false, mdbScope).catch((error) => {
+        if (mdbListIsAuthoritative) {
+          succeeded = false;
+        }
+        console.warn("MDBList watched history write failed", error.code || error.message);
+      })
+    );
   }
-  if (activeProfileId() !== profileId) return;
   if (isTraktConnected()) {
-    try {
-      await writeTraktHistoryBatch(validItems, false);
-    } catch (error) {
-      console.warn("Trakt watched history write failed", error);
-    }
+    writes.push(
+      writeTraktHistoryBatch(validItems, false).catch((error) => {
+        console.warn("Trakt watched history write failed", error);
+      })
+    );
   }
+  await Promise.all(writes);
+  if (activeProfileId() !== profileId) return;
   return succeeded;
 }
 
@@ -614,6 +623,30 @@ function emitAddonWatchedEvents(items = [], action) {
       );
     }
   });
+}
+
+// Android TraktSnapshotProjection.showIdSiblings: when one alias belongs to
+// two watched shows it is ambiguous and must not collapse separate seasons.
+export function buildTraktShowIdSiblings(shows = []) {
+  const siblings = new Map();
+  (Array.isArray(shows) ? shows : []).forEach((show) => {
+    const keys = Array.from(watchedItemIdentityValues({ ...show, type: "series" })).filter(Boolean);
+    if (keys.length <= 1) return;
+    keys.forEach((key) => {
+      if (siblings.has(key)) {
+        const existing = siblings.get(key);
+        existing.clear();
+        existing.add("__ambiguous__");
+        return;
+      }
+      siblings.set(key, new Set(keys.filter((value) => value !== key)));
+    });
+  });
+  const result = {};
+  siblings.forEach((group, alias) => {
+    if (group.size) result[alias] = Array.from(group);
+  });
+  return result;
 }
 
 class WatchedItemsRepository {
@@ -707,6 +740,7 @@ class WatchedItemsRepository {
     );
     const operation = beginManualWatched(normalizedItems, previous, profileId);
     WatchedItemsStore.upsertMany(normalizedItems, profileId);
+    notifyLibraryStatusInputsChanged(profileId);
     if (options.skipTrackingWrite !== true) {
       // Android: a manual mark tells the Stremio add-ons that declare "library",
       // only for what was not watched before.
@@ -790,6 +824,7 @@ class WatchedItemsRepository {
         (item) => !matchesWatchedTarget(item, contentId, options)
       );
       WatchedItemsStore.replaceForProfile(pid, remaining);
+      notifyLibraryStatusInputsChanged(pid);
     } else {
       WatchedItemsStore.remove(contentId, pid, options);
     }
@@ -890,11 +925,18 @@ class WatchedItemsRepository {
 
   async replaceAll(items, profileId = activeProfileId()) {
     WatchedItemsStore.replaceForProfile(profileId, items || []);
+    notifyLibraryStatusInputsChanged(profileId);
     invalidateTraktWatchedCaches();
   }
 
   async getRemoteTraktWatchedShows(options = {}) {
     return getTraktWatchedShows(options);
+  }
+
+  async getTraktShowIdSiblings() {
+    if (!shouldUseTrakt()) return {};
+    const shows = await getTraktWatchedShows().catch(() => []);
+    return buildTraktShowIdSiblings(shows);
   }
 }
 

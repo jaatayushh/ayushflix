@@ -10,11 +10,29 @@ export function createHomeScreenMethods07() {
     libraryRepository,
     LibrarySourceMode,
     supportsMembershipFor,
+    toggleMembershipSelection,
+    membershipHasSavedItemForSource,
     isTitleItemWatched,
     NuvioDialog,
     t,
-    normalizeCatalogItem
+    normalizeCatalogItem,
+    formatContinueWatchingDisplayTitle
   } = internals;
+
+  const toLibraryItem = (item = {}) => ({
+    itemId: item.id,
+    imdbId: item.imdbId || item.ids?.imdb || null,
+    tmdbId: item.tmdbId || item.ids?.tmdb || null,
+    traktId: item.traktId || item.ids?.trakt || null,
+    itemType: item.type || "movie",
+    title: item.name || item.title || item.id || "Untitled",
+    poster: item.poster || null,
+    background: item.background || item.backdrop || null,
+    description: item.description || "",
+    releaseInfo: item.releaseInfo || "",
+    imdbRating: item.imdbRating == null ? null : Number(item.imdbRating),
+    genres: Array.isArray(item.genres) ? item.genres : []
+  });
 
   // FolderDetailScreen inherits these methods and opens the same hold menu, so the
   // guard checks the screen that started the request, not the "home" route name.
@@ -36,7 +54,10 @@ export function createHomeScreenMethods07() {
       // A pointer hold has no Enter keyup to release the suppression.
       const suppressEnter = !this.continueWatchingMenu?.fromPointer;
       this._homeHoldDialog = new NuvioDialog({
-        title: item.title || "Untitled",
+        title:
+          typeof formatContinueWatchingDisplayTitle === "function"
+            ? formatContinueWatchingDisplayTitle(item)
+            : item.title || "Untitled",
         subtitle: t("cw_dialog_subtitle", {}, "Choose what you want to do with this item."),
         widthVw: 37.5,
         suppressEnterUntilKeyUp: suppressEnter,
@@ -141,33 +162,33 @@ export function createHomeScreenMethods07() {
       }
       const loadToken = this.homeLoadToken;
       const dialogToken = (this.homeDialogRequestToken = (this.homeDialogRequestToken || 0) + 1);
-      const tabs = await libraryRepository.getListTabs().catch(() => []);
+      const hasMembershipTabs = typeof libraryRepository.getMembershipListTabs === "function";
+      // Start the fallback request immediately so overlapping opens cancel each other.
+      const fallbackTabsPromise = hasMembershipTabs
+        ? null
+        : libraryRepository.getListTabs().catch(() => []);
+      const sourceMode = await libraryRepository
+        .getSourceMode()
+        .catch(() => LibrarySourceMode.LOCAL);
+      const tabs = hasMembershipTabs
+        ? await libraryRepository
+            .getMembershipListTabs({ sourceMode })
+            .catch(() => libraryRepository.getListTabs({ sourceMode }).catch(() => []))
+        : await fallbackTabsPromise;
       if (!isDialogRequestActive(this, loadToken, dialogToken)) {
         return false;
       }
       const contentType = item.type || "movie";
-      const resolvedTabs =
-        Array.isArray(tabs) && tabs.length
-          ? tabs.filter((tab) => supportsMembershipFor(tab, contentType))
-          : [{ key: "local", title: t("detail.library", {}, "Library"), type: "local" }];
-      const libraryItem = {
-        itemId: item.id,
-        imdbId: item.imdbId || item.ids?.imdb || null,
-        tmdbId: item.tmdbId || item.ids?.tmdb || null,
-        traktId: item.traktId || item.ids?.trakt || null,
-        itemType: item.type || "movie",
-        title: item.name || item.title || item.id || "Untitled",
-        poster: item.poster || null,
-        background: item.background || item.backdrop || null,
-        description: item.description || "",
-        releaseInfo: item.releaseInfo || "",
-        imdbRating: item.imdbRating == null ? null : Number(item.imdbRating),
-        genres: Array.isArray(item.genres) ? item.genres : []
-      };
-      const [snapshot, sourceMode] = await Promise.all([
-        libraryRepository.getMembershipSnapshot(libraryItem).catch(() => ({ listMembership: {} })),
-        libraryRepository.getSourceMode().catch(() => LibrarySourceMode.LOCAL)
-      ]);
+      const filteredTabs = (Array.isArray(tabs) ? tabs : []).filter((tab) =>
+        supportsMembershipFor(tab, contentType)
+      );
+      const resolvedTabs = filteredTabs.length
+        ? filteredTabs
+        : [{ key: "local", title: t("detail.library", {}, "Library"), type: "local" }];
+      const libraryItem = toLibraryItem(item);
+      const snapshot = await libraryRepository
+        .getMembershipSnapshot(libraryItem, { sourceMode })
+        .catch(() => ({ listMembership: {} }));
       if (!isDialogRequestActive(this, loadToken, dialogToken)) {
         return false;
       }
@@ -196,16 +217,24 @@ export function createHomeScreenMethods07() {
       const normalizedAction = String(action || "");
       if (normalizedAction.startsWith("toggleLibraryList:")) {
         const key = normalizedAction.slice("toggleLibraryList:".length);
-        const nextSelected = !this.posterListPicker.membership?.[key];
-        this.posterListPicker.membership =
-          this.posterListPicker.sourceMode === LibrarySourceMode.SIMKL
-            ? Object.fromEntries(this.posterListPicker.tabs.map((tab) => [tab.key, nextSelected && tab.key === key]))
-            : { ...(this.posterListPicker.membership || {}), [key]: nextSelected };
+        const toggled = toggleMembershipSelection(
+          this.posterListPicker.tabs,
+          this.posterListPicker.membership,
+          key
+        );
+        this.posterListPicker.membership = toggled.membership;
+        const wasDestructive = Boolean(this.posterListPicker.destructiveRemovalRequired);
         this.posterListPicker.destructiveRemovalRequired = false;
-        if (this.posterListPicker.sourceMode === LibrarySourceMode.SIMKL) {
+        if (wasDestructive) {
           this.mountPosterListPickerDialog();
         } else {
-          this._homeHoldDialog?.setButtonSelected?.(normalizedAction, Boolean(this.posterListPicker.membership[key]));
+          // Update the checks in place: a remount would move focus back to the first list.
+          this.posterListPicker.tabs.forEach((tab) => {
+            this._homeHoldDialog?.setButtonSelected?.(
+              `toggleLibraryList:${tab.key}`,
+              Boolean(this.posterListPicker.membership[tab.key])
+            );
+          });
         }
         return true;
       }
@@ -217,7 +246,8 @@ export function createHomeScreenMethods07() {
               desiredMembership: this.posterListPicker.membership || {}
             },
             {
-              destructiveRemovalConfirmed: normalizedAction === "confirmDestructiveSimklRemoval"
+              destructiveRemovalConfirmed: normalizedAction === "confirmDestructiveSimklRemoval",
+              sourceMode: this.posterListPicker.sourceMode
             }
           );
           this.posterListPicker = null;
@@ -271,11 +301,25 @@ export function createHomeScreenMethods07() {
       this.cancelPendingContinueWatchingHold();
       this.continueWatchingMenu = null;
       this.holdMenuScrollState = this.captureHoldMenuScrollState();
-      const [isSaved, repositoryWatched, librarySourceMode] = await Promise.all([
-        savedLibraryRepository.isSaved(item.id).catch(() => false),
+      const [repositoryWatched, librarySourceMode] = await Promise.all([
         watchedItemsRepository.isWatched(item.id, { contentType: item.type || "movie" }).catch(() => false),
         libraryRepository.getSourceMode().catch(() => LibrarySourceMode.LOCAL)
       ]);
+      let isSaved = false;
+      if (librarySourceMode === LibrarySourceMode.LOCAL) {
+        isSaved = await savedLibraryRepository.isSaved(item.id).catch(() => false);
+      } else {
+        const membership = await libraryRepository
+          .getMembershipSnapshot(toLibraryItem(item), { sourceMode: librarySourceMode })
+          .then((snapshot) => snapshot?.listMembership || {})
+          .catch(() => ({}));
+        isSaved =
+          typeof membershipHasSavedItemForSource === "function"
+            ? membershipHasSavedItemForSource(membership, librarySourceMode)
+            : Object.entries(membership).some(
+                ([key, selected]) => selected === true && !String(key).startsWith("local:status:")
+              );
+      }
       if (!isDialogRequestActive(this, loadToken, dialogToken)) {
         return false;
       }

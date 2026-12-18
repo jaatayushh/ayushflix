@@ -1,4 +1,9 @@
 import { LocalStore } from "../storage/localStore.js";
+import {
+  isPackedProfileEnvelope,
+  packProfileEnvelope,
+  unpackProfileEnvelope
+} from "../storage/profileEnvelopePacking.js";
 
 const PROFILE_MAP_KEYS = new Set([
   "streamLinkCache",
@@ -15,6 +20,13 @@ const PROFILE_MAP_KEYS = new Set([
   "mdbListTracking",
   "mdbListTrackingPlayback",
   "episodeShuffle",
+  "homeLibraryPremieres",
+  "libraryBadgeIndex",
+  "homeContinueWatchingNoNextUpSeeds",
+  "homeContinueWatchingOlderSeedChecks",
+  "usenetSources",
+  "usenetOutcomes",
+  "usenetIndexerState",
   "watchProgressSyncState",
   "watchedItemsSyncState",
   "profileSettingsSyncCache",
@@ -50,7 +62,23 @@ export function clearProfileLocalData(profileId) {
       continue;
     }
     let changed = false;
-    if (PROFILE_ITEM_KEYS.has(key) && Array.isArray(value)) {
+    if (isPackedProfileEnvelope(value)) {
+      try {
+        const unpacked = unpackProfileEnvelope(value);
+        if (
+          unpacked &&
+          typeof unpacked === "object" &&
+          unpacked.profiles &&
+          Object.prototype.hasOwnProperty.call(unpacked.profiles, id)
+        ) {
+          delete unpacked.profiles[id];
+          value = packProfileEnvelope(unpacked);
+          changed = true;
+        }
+      } catch (_) {
+        // Leave an unreadable envelope alone; the store drops it on next read.
+      }
+    } else if (PROFILE_ITEM_KEYS.has(key) && Array.isArray(value)) {
       const kept = value.filter((item) => String(item?.profileId || "1") !== id);
       changed = kept.length !== value.length;
       value = kept;
@@ -70,6 +98,14 @@ export function clearProfileLocalData(profileId) {
       ) {
         delete profiles[id];
         changed = true;
+      }
+      if (key === "calendarSnapshots" && value.scopes && typeof value.scopes === "object") {
+        for (const scope of Object.keys(value.scopes)) {
+          if (scope.endsWith(`_p${id}`)) {
+            delete value.scopes[scope];
+            changed = true;
+          }
+        }
       }
       for (const entry of Object.keys(value)) {
         if (

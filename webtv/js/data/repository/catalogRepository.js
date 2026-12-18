@@ -1,10 +1,10 @@
-import { cleanMediaTitle } from "../../core/util/titleCleaner.js";
 import { MediaServerRepository, isMediaServerBase } from "../mediaserver/mediaServerRepository.js";
 import { safeApiCall } from "../../core/network/safeApiCall.js";
 import { selectCatalogEntries } from "../../core/util/catalogEntryMapper.js";
 import { CatalogApi } from "../remote/api/catalogApi.js";
 import { normalizeTmdbLogoUrl } from "../../core/tmdb/tmdbImageUrl.js";
 import { addonRepository } from "./addonRepository.js";
+import { cleanMediaTitle } from "../../core/util/titleCleaner.js";
 
 // Each cached page holds up to a hundred mapped metas. Browsing Discover and
 // paginating rows used to grow the map for the life of the app; keep the most
@@ -243,8 +243,10 @@ class CatalogRepository {
       logo: normalizeTmdbLogoUrl(meta.logo) || null,
       description: meta.description || "",
       releaseInfo: meta.releaseInfo || "",
+      released: meta.released || null,
       runtime: meta.runtime ?? null,
-      genres: Array.isArray(meta.genres) ? meta.genres : []
+      genres: Array.isArray(meta.genres) ? meta.genres : [],
+      imdbId: meta.imdbId || meta.imdb_id || null
     };
   }
 }

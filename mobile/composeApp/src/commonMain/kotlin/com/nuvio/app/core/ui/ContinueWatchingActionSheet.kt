@@ -113,6 +113,7 @@ private fun ContinueWatchingSheetHeader(
 ) {
     val posterCardStyle = rememberPosterCardStyleUiState()
     val tokens = MaterialTheme.nuvio
+    val displayTitle = localizedContinueWatchingTitle(item)
 
     Row(
         modifier = Modifier
@@ -132,13 +133,13 @@ private fun ContinueWatchingSheetHeader(
             if (artwork != null) {
                 AsyncImage(
                     model = cloudLibraryDisplayArtworkUrl(artwork),
-                    contentDescription = item.title,
+                    contentDescription = displayTitle,
                     modifier = Modifier.matchParentSize(),
                     contentScale = if (item.isCloudLibraryItem()) ContentScale.Fit else ContentScale.Crop,
                 )
             } else {
                 Text(
-                    text = item.title,
+                    text = displayTitle,
                     modifier = Modifier.padding(tokens.spacing.listGap),
                     style = MaterialTheme.typography.bodyMedium,
                     color = tokens.colors.textMuted,
@@ -153,7 +154,7 @@ private fun ContinueWatchingSheetHeader(
             verticalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s4),
         ) {
             Text(
-                text = item.title,
+                text = displayTitle,
                 style = MaterialTheme.typography.titleLarge,
                 color = tokens.colors.textPrimary,
                 fontWeight = FontWeight.SemiBold,

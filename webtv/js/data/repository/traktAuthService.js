@@ -42,6 +42,7 @@ export {
   normalizeWatchlistItem,
   normalizePlaybackItem,
   normalizeWatchedShowItem,
+  normalizeHiddenShowItem,
   normalizeWatchedProgress,
   normalizeWatchedMovieItem
 };
@@ -103,39 +104,63 @@ function sleep(ms, signal = null) {
   });
 }
 
-async function fetchWatchedPages({ token, path, pageLimit, normalize, label }) {
-  const items = [];
-  let page = 1;
+// Android reads later pages four at a time once the first page reports the page count.
+const WATCHED_PAGE_CONCURRENCY = 4;
 
-  while (page <= WATCHED_MAX_PAGES) {
-    const separator = path.includes("?") ? "&" : "?";
+async function fetchWatchedPages({ token, path, pageLimit, normalize, label }) {
+  const separator = path.includes("?") ? "&" : "?";
+  const fetchPage = async (page) => {
     const { response, payload } = await requestJson(
       `${path}${separator}page=${page}&limit=${pageLimit}`,
-      { authorization: `Bearer ${token}` }
+      {
+        authorization: `Bearer ${token}`
+      }
     );
     if (!response.ok || !Array.isArray(payload)) {
       const error = new Error(`Trakt ${label} lookup failed (${response.status})`);
       error.status = response.status;
       throw error;
     }
+    const pageCount = Number(response.headers?.get?.("X-Pagination-Page-Count") || 0);
+    return { payload, pageCount: Number.isFinite(pageCount) && pageCount > 0 ? pageCount : 0 };
+  };
 
-    items.push(...payload.map(normalize).filter(Boolean));
-    if (payload.length === 0) {
-      break;
+  const first = await fetchPage(1);
+  const items = first.payload.map(normalize).filter(Boolean);
+  if (!first.payload.length) {
+    return items;
+  }
+  if (first.pageCount > 0) {
+    if (first.pageCount > WATCHED_MAX_PAGES) {
+      throw new Error(`Trakt ${label} lookup exceeded the pagination safety limit`);
     }
-
-    const pageCount = Number(response.headers.get("X-Pagination-Page-Count") || 0);
-    if (Number.isFinite(pageCount) && pageCount > 0 && page >= pageCount) {
-      break;
-    }
-    if (payload.length < pageLimit) {
-      break;
-    }
-    page += 1;
+    const pages = [];
+    for (let page = 2; page <= first.pageCount; page += 1) pages.push(page);
+    const results = new Array(pages.length);
+    let next = 0;
+    const worker = async () => {
+      while (next < pages.length) {
+        const index = next++;
+        results[index] = (await fetchPage(pages[index])).payload;
+      }
+    };
+    await Promise.all(
+      Array.from({ length: Math.min(WATCHED_PAGE_CONCURRENCY, pages.length) }, worker)
+    );
+    results.forEach((payload) => items.push(...payload.map(normalize).filter(Boolean)));
+    return items;
   }
 
-  if (page > WATCHED_MAX_PAGES) {
-    throw new Error(`Trakt ${label} lookup exceeded the pagination safety limit`);
+  // No page count: keep reading while pages come back full.
+  let page = 1;
+  let last = first.payload;
+  while (last.length >= pageLimit) {
+    page += 1;
+    if (page > WATCHED_MAX_PAGES) {
+      throw new Error(`Trakt ${label} lookup exceeded the pagination safety limit`);
+    }
+    last = (await fetchPage(page)).payload;
+    items.push(...last.map(normalize).filter(Boolean));
   }
   return items;
 }
@@ -322,7 +347,8 @@ function normalizePlaybackItem(entry) {
     traktId,
     seasonNumber: isEpisode ? media.season : undefined,
     episodeNumber: isEpisode ? media.number : undefined,
-    episodeTitle: isEpisode ? media.title : undefined
+    episodeTitle: isEpisode ? media.title : undefined,
+    playbackId: Number(entry.id) > 0 ? Number(entry.id) : null
   };
 }
 
@@ -346,7 +372,7 @@ function normalizeWatchedShowItem(entry) {
         : slug || null;
   if (!contentId) return null;
 
-  const seasons = Array.isArray(entry.seasons)
+  const allSeasons = Array.isArray(entry.seasons)
     ? entry.seasons
         .map((season) => ({
           number: Number(season?.number || 0),
@@ -364,6 +390,19 @@ function normalizeWatchedShowItem(entry) {
         }))
         .filter((season) => season.number > 0 && season.episodes.length)
     : [];
+  // Android countedEpisodes(): a reset (rewatch) on Trakt starts the show over, so episodes last
+  // watched before reset_at no longer count as watched. Account stats still count every play.
+  const resetAtMs = entry.reset_at ? Date.parse(entry.reset_at) : NaN;
+  const seasons = Number.isFinite(resetAtMs)
+    ? allSeasons
+        .map((season) => ({
+          ...season,
+          episodes: season.episodes.filter(
+            (episode) => Date.parse(episode.lastWatchedAt || "") > resetAtMs
+          )
+        }))
+        .filter((season) => season.episodes.length)
+    : allSeasons;
 
   return {
     type: "series",
@@ -374,10 +413,37 @@ function normalizeWatchedShowItem(entry) {
     tmdbId,
     traktId,
     slug: slug || null,
+    runtimeMinutes: Number(show.runtime || 0) || 0,
     plays: Number(entry.plays || 0),
     lastWatchedAt: entry.last_watched_at || null,
     lastUpdatedAt: entry.last_updated_at || null,
+    resetAt: entry.reset_at || null,
+    allSeasons,
     seasons
+  };
+}
+
+function normalizeHiddenShowItem(entry) {
+  const show = entry?.show;
+  const ids = show?.ids;
+  if (!ids) return null;
+  const imdbId = ids.imdb || null;
+  const tmdbId = ids.tmdb || null;
+  const traktId = ids.trakt || null;
+  const slug = ids.slug || null;
+  const contentId =
+    imdbId || (tmdbId ? `tmdb:${tmdbId}` : traktId ? `trakt:${traktId}` : slug || null);
+  if (!contentId) return null;
+  return {
+    type: "series",
+    contentId,
+    title: show.title || "",
+    year: show.year ?? null,
+    imdbId,
+    tmdbId,
+    traktId,
+    slug,
+    hiddenAt: entry.hidden_at || null
   };
 }
 
@@ -437,6 +503,7 @@ function normalizeWatchedMovieItem(entry) {
     tmdbId,
     traktId,
     slug: slug || null,
+    runtimeMinutes: Number(movie.runtime || 0) || 0,
     plays: Number(entry.plays || 0),
     watchedAt: Number.isFinite(watchedAt) ? watchedAt : 0,
     lastWatchedAt

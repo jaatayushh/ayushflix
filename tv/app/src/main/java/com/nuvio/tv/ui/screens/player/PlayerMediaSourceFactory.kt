@@ -355,6 +355,8 @@ internal class PlayerMediaSourceFactory(private val context: Context) {
             wrapBdavExtractors(createBdavExtractorsFactory(progressiveFactory), url)
         } else {
             customExtractorsFactory ?: DefaultExtractorsFactory()
+                .setConstantBitrateSeekingEnabled(true)
+                .setConstantBitrateSeekingAlwaysEnabled(true)
         }
         // MediaItem subtitle tracks load through this factory too; route addon subtitles through the
         // subtitle download path so they don't inherit the stream's headers and client.

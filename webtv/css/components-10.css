@@ -86,8 +86,7 @@
   padding-bottom: 32px;
 }
 
-.discover-card,
-.discover-action-card {
+.discover-card {
   width: 248px;
   scroll-margin-block: 12px;
   transition: transform 180ms ease;
@@ -98,8 +97,7 @@
   box-shadow: none;
 }
 
-.discover-card.focused,
-.discover-action-card.focused {
+.discover-card.focused {
   transform: none;
 }
 
@@ -121,8 +119,7 @@
     border-color 180ms ease;
 }
 
-.discover-card.focused .discover-card-poster,
-.discover-action-card.focused .discover-action-card-inner {
+.discover-card.focused .discover-card-poster {
   border-color: var(--secondary-color);
   box-shadow: 0 0 0 2px var(--secondary-color);
   transform: scale(1.02);
@@ -162,8 +159,7 @@
     linear-gradient(135deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0));
 }
 
-.discover-card-title,
-.discover-action-card-title {
+.discover-card-title {
   margin-top: 0;
   padding: 0;
   font-size: 28px;
@@ -191,30 +187,6 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-.discover-action-card-inner {
-  width: 100%;
-  height: var(--discover-poster-height);
-  border-radius: var(--discover-poster-radius);
-  border: 1px solid var(--border-color);
-  background: var(--card-bg);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  box-sizing: border-box;
-  transition:
-    border-color 180ms ease,
-    background-color 180ms ease;
-}
-
-.discover-action-card.focused .discover-action-card-inner {
-  background: rgba(var(--secondary-color-rgb-legacy), 0.18);
-}
-
-.discover-action-card-title {
-  margin-top: 0;
-  text-align: center;
 }
 
 .discover-loading-state,
@@ -300,6 +272,12 @@
   display: none;
 }
 
+body:not(.performance-constrained) .search-results-track {
+  will-change: scroll-position;
+  transform: translateZ(0);
+  contain: layout style;
+}
+
 .search-result-card {
   flex: 0 0 248px;
   width: 248px;
@@ -337,6 +315,43 @@
   border-color: var(--secondary-color);
   box-shadow: 0 0 0 2px var(--secondary-color);
   background-color: var(--focus-bg);
+}
+
+/* Keep the Android focus ring while animating only a composited opacity
+   overlay, so moving between results never repaints the poster tiles. */
+body:not(.performance-constrained) .search-result-card:not(.search-seeall-card) {
+  position: relative;
+}
+
+body:not(.performance-constrained) .search-result-card:not(.search-seeall-card)::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 2;
+  width: 100%;
+  height: 372px;
+  box-sizing: border-box;
+  border: 2px solid var(--secondary-color);
+  border-radius: calc(var(--home-poster-radius, 24px) - 2px);
+  box-shadow: 0 0 0 2px var(--secondary-color);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+
+body:not(.performance-constrained) .search-result-card:not(.search-seeall-card).focused::after {
+  opacity: 1;
+  transform: translateZ(0);
+}
+
+body:not(.performance-constrained) .search-result-poster-wrap {
+  transition: background-color 120ms ease;
+}
+
+body:not(.performance-constrained) .search-result-card.focused .search-result-poster-wrap {
+  border-color: transparent;
+  box-shadow: none;
 }
 
 .search-result-poster {
@@ -422,7 +437,7 @@
 }
 
 .library-page {
-  min-height: calc(100vh - 96px);
+  min-height: calc(var(--app-screen-height, 100vh) - 96px);
   color: var(--text-color);
   position: relative;
 }

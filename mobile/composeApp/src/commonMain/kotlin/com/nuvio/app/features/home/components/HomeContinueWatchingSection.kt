@@ -1,5 +1,6 @@
 package com.nuvio.app.features.home.components
 
+import com.nuvio.app.core.ui.localizedContinueWatchingTitle
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -704,6 +705,7 @@ private fun ContinueWatchingCard(
     } else {
         null
     }
+    val displayTitle = localizedContinueWatchingTitle(item)
     val episodeTitle = localizedEpisodeTitle(item.episodeTitle, item.episodeNumber) ?: airDateText
     val badgeText = continueWatchingCardBadgeText(item = item, airDateText = airDateText)
     val backgroundColor = MaterialTheme.colorScheme.background
@@ -734,7 +736,7 @@ private fun ContinueWatchingCard(
             )
             AsyncImage(
                 model = cwImageModel,
-                contentDescription = item.title,
+                contentDescription = displayTitle,
                 modifier = Modifier
                     .fillMaxSize()
                     .then(if (shouldBlurArtwork) Modifier.blur(18.dp) else Modifier)
@@ -781,7 +783,7 @@ private fun ContinueWatchingCard(
                 )
             }
             Text(
-                text = item.title,
+                text = displayTitle,
                 style = MaterialTheme.typography.titleSmall.copy(
                     fontSize = cardMetrics.titleTextSize,
                     fontWeight = FontWeight.SemiBold,
@@ -936,6 +938,7 @@ private fun ContinueWatchingWideCard(
             val isCompact = layout.wideCardWidth < 350.dp
             val wideMetaLine = localizedContinueWatchingMetaLine(item)
             val episodeTitle = localizedEpisodeTitle(item.episodeTitle, item.episodeNumber)
+            val displayTitle = localizedContinueWatchingTitle(item)
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -943,7 +946,7 @@ private fun ContinueWatchingWideCard(
                     verticalAlignment = Alignment.Top,
                 ) {
                     Text(
-                        text = item.title,
+                        text = displayTitle,
                         modifier = Modifier.weight(1f),
                         style = MaterialTheme.typography.titleMedium.copy(
                             fontSize = layout.wideTitleSize,
@@ -1064,7 +1067,7 @@ private fun ContinueWatchingPosterCard(
                 )
                 AsyncImage(
                     model = cwImageModel,
-                    contentDescription = item.title,
+                    contentDescription = localizedContinueWatchingTitle(item),
                     modifier = Modifier
                         .fillMaxSize()
                         .then(if (shouldBlurArtwork) Modifier.blur(18.dp) else Modifier),
@@ -1124,7 +1127,7 @@ private fun ContinueWatchingPosterCard(
                     .height(layout.posterTitleBlockHeight),
             ) {
                 Text(
-                    text = item.title,
+                    text = localizedContinueWatchingTitle(item),
                     modifier = Modifier.fillMaxWidth(),
                     style = MaterialTheme.typography.bodyMedium.copy(
                         fontSize = layout.posterTitleSize,

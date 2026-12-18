@@ -48,6 +48,7 @@ object AuthRepository {
     fun initialize() {
         if (initialized) return
         initialized = true
+
         sessionStatusJob = scope.launch {
             SupabaseProvider.client.auth.sessionStatus.collect { status ->
                 when (status) {

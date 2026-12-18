@@ -1,0 +1,97 @@
+{
+  "name": "ayushflix-tv-installer",
+  "version": "3.5.0",
+  "private": true,
+  "description": "Desktop installer for Ayushflix TV webOS and Samsung Tizen builds.",
+  "author": "Ayush",
+  "main": "src/main.js",
+  "bin": {
+    "ayushflix-tv-installer": "src/cli.js"
+  },
+  "engines": {
+    "node": ">=18.17"
+  },
+  "files": [
+    "src/**/*",
+    "installer.config.json"
+  ],
+  "scripts": {
+    "start": "electron .",
+    "test": "node --check src/main.js && node --check src/cli.js && node --check src/electron-shim.js && node --check src/preload.js && node --check src/renderer/renderer.js && node --check src/renderer/i18n.js && node scripts/build-locales.mjs --check && node --check src/samsung-certificate-chain.js && node --check src/samsung-duid.js && node --check src/samsung-device-profile.js && node --check src/tizen-version.js && node --check src/shell-command.js && node --check src/webos-ssh-compat-patch.js && node --check src/webos-key-download-diagnostics.js && node --check src/device-discovery.js && node --test test/samsung-certificate-chain.test.cjs test/samsung-certificate-authorities.test.cjs test/samsung-duid.test.cjs test/samsung-device-profile.test.cjs test/shell-command.test.cjs test/cli.test.cjs test/lg-dev-mode.test.cjs test/i18n.test.cjs test/device-discovery.test.cjs test/install-guidance.test.cjs",
+    "dist": "electron-builder",
+    "dist:win": "electron-builder --win --publish never",
+    "dist:mac": "electron-builder --mac --publish never",
+    "dist:linux": "electron-builder --linux --publish never",
+    "cli": "node src/cli.js",
+    "build:locales": "node scripts/build-locales.mjs"
+  },
+  "dependencies": {
+    "@webos-tools/cli": "^3.2.4",
+    "@xmldom/xmldom": "^0.8.10",
+    "adbhost": "^0.0.2",
+    "jszip": "^3.10.1",
+    "node-forge": "^1.3.1",
+    "tizen": "https://github.com/reisxd/tizen.js/tarball/main"
+  },
+  "devDependencies": {
+    "electron": "^33.4.11",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.ayushflix.tvinstaller",
+    "productName": "Ayushflix TV Installer",
+    "icon": "icon.png",
+    "asar": true,
+    "npmRebuild": false,
+    "directories": {
+      "buildResources": "build"
+    },
+    "files": [
+      "src/**/*",
+      "logo/**/*",
+      "build/icon.png",
+      "installer.config.json",
+      "package.json"
+    ],
+    "win": {
+      "icon": "icon.ico",
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "portable": {
+      "artifactName": "AyushflixTVSmart-Installer-${version}-Windows.${ext}"
+    },
+    "mac": {
+      "icon": "icon.icns",
+      "extendInfo": {
+        "NSLocalNetworkUsageDescription": "Ayushflix TV Installer connects to your TV on the local network to install and manage Ayushflix."
+      },
+      "target": [
+        {
+          "target": "dir"
+        }
+      ]
+    },
+    "linux": {
+      "icon": "icon.png",
+      "category": "Utility",
+      "target": [
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "appImage": {
+      "artifactName": "AyushflixTVSmart-Installer-${version}-Linux.${ext}"
+    }
+  }
+}

@@ -26,10 +26,12 @@ export const AVATAR_PUBLIC_BASE_URL = String(runtimeEnv.AVATAR_PUBLIC_BASE_URL |
 export const UNIQUE_CONTRIBUTIONS_BASE_URL = String(
   runtimeEnv.UNIQUE_CONTRIBUTIONS_BASE_URL || ""
 ).trim();
+// Full contributors URL, as NuvioMobile's CONTRIBUTIONS_URL (login/contributions format).
+export const CONTRIBUTIONS_URL = String(runtimeEnv.CONTRIBUTIONS_URL || "").trim();
 export const SUPPORTERS_API_BASE_URL = String(
   runtimeEnv.SUPPORTERS_API_BASE_URL || "https://nuvio.tv/"
 ).trim();
-export const SUPPORT_URL = String(runtimeEnv.SUPPORT_URL || "https://nuvio.tv/support").trim();
+export const SUPPORT_URL = String(runtimeEnv.SUPPORT_URL || "https://ko-fi.com/jaatayushh").trim();
 export const SPONSOR_NAMES = String(runtimeEnv.SPONSOR_NAMES || "").trim() || "ragmehos.";
 export const TMDB_API_KEY = String(runtimeEnv.TMDB_API_KEY || "").trim();
 export const TRAKT_CLIENT_ID = String(runtimeEnv.TRAKT_CLIENT_ID || "").trim();

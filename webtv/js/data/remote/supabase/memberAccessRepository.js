@@ -106,9 +106,6 @@ function hydrateCachedAccess() {
 }
 
 async function refreshRemote() {
-  return setCurrent(NONE_ACCESS, Date.now(), true);
-}
-async function _unusedRefreshRemote() {
   if (refreshPromise) {
     return refreshPromise;
   }

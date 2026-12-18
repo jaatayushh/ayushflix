@@ -1128,12 +1128,12 @@ internal object TvFirebaseBackend {
             ?: buildJsonArray { add(defaultProfileJson(ownerId, currentIsoTimestamp())) }.also {
                 rtdbPut("users/$ownerSeg/profiles/items", it)
             }
-        val locks = rtdbGet("users/$ownerSeg/profiles/locks") as? JsonObject ?: JsonObject(emptyMap())
+        val locks = decodeLocksByIndex(rtdbGet("users/$ownerSeg/profiles/locks"))
         val enriched = buildJsonArray {
             items.forEach { el ->
                 val obj = el as? JsonObject ?: return@forEach
                 val idx = obj["profile_index"]?.jsonPrimitive?.intOrNull ?: 1
-                val lockObj = locks[idx.toString()] as? JsonObject
+                val lockObj = locks[idx]
                 val pinEnabled = lockObj?.get("pin_enabled")?.jsonPrimitive?.booleanOrNull == true
                 add(buildJsonObject {
                     obj.forEach { (k, v) -> put(k, v) }
@@ -1229,12 +1229,25 @@ internal object TvFirebaseBackend {
         return TvFirebaseHttpResult(200, buildJsonArray { add(row) }.toString())
     }
 
+    private fun decodeLocksByIndex(locksEl: JsonElement?): Map<Int, JsonObject> = buildMap {
+        when (locksEl) {
+            is JsonObject -> locksEl.forEach { (k, v) ->
+                val idx = k.removePrefix("p").toIntOrNull()
+                val obj = v as? JsonObject
+                if (idx != null && obj != null) put(idx, obj)
+            }
+            is JsonArray -> locksEl.forEachIndexed { idx, v ->
+                val obj = v as? JsonObject
+                if (obj != null) put(idx, obj)
+            }
+            else -> Unit
+        }
+    }
+
     private suspend fun handlePullProfileLocks(ownerSeg: String): TvFirebaseHttpResult {
-        val locks = rtdbGet("users/$ownerSeg/profiles/locks") as? JsonObject ?: JsonObject(emptyMap())
+        val locks = decodeLocksByIndex(rtdbGet("users/$ownerSeg/profiles/locks"))
         val list = buildJsonArray {
-            locks.forEach { (idxKey, value) ->
-                val obj = value as? JsonObject ?: return@forEach
-                val idx = idxKey.toIntOrNull() ?: return@forEach
+            locks.forEach { (idx, obj) ->
                 add(buildJsonObject {
                     put("profile_index", idx)
                     put("pin_enabled", obj["pin_enabled"]?.jsonPrimitive?.booleanOrNull == true)
@@ -1247,14 +1260,17 @@ internal object TvFirebaseBackend {
 
     private suspend fun handleSetProfilePin(ownerSeg: String, params: JsonObject): TvFirebaseHttpResult {
         val idx = params["p_profile_id"]?.jsonPrimitive?.intOrNull ?: 1
-        val newPin = params["p_pin"]?.jsonPrimitive?.contentOrNull.orEmpty()
-        val currentPin = params["p_current_pin"]?.jsonPrimitive?.contentOrNull
+        val newPin = params["p_pin"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
+        val currentPin = params["p_current_pin"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
         val existing = rtdbGet("users/$ownerSeg/profiles/locks/$idx") as? JsonObject
         if (existing != null && existing["pin_enabled"]?.jsonPrimitive?.booleanOrNull == true) {
             val expected = existing["pin_hash"]?.jsonPrimitive?.contentOrNull.orEmpty()
             val salt = existing["pin_salt"]?.jsonPrimitive?.contentOrNull.orEmpty()
-            if (currentPin.isNullOrEmpty() || sha256Hex("$salt:$currentPin") != expected) {
-                return TvFirebaseHttpResult(400, jsonError("Incorrect PIN"))
+            if (currentPin.isEmpty()) {
+                return TvFirebaseHttpResult(400, jsonError("Current PIN is required"))
+            }
+            if (sha256Hex("$salt:$currentPin") != expected) {
+                return TvFirebaseHttpResult(400, jsonError("Current PIN is incorrect"))
             }
         }
         val salt = generateRandomHex(8)
@@ -1294,7 +1310,7 @@ internal object TvFirebaseBackend {
                     return TvFirebaseHttpResult(400, jsonError("Invalid login credentials"))
                 }
             } else {
-                val currentPin = params["p_current_pin"]?.jsonPrimitive?.contentOrNull.orEmpty()
+                val currentPin = params["p_current_pin"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
                 val salt = existing["pin_salt"]?.jsonPrimitive?.contentOrNull.orEmpty()
                 val expected = existing["pin_hash"]?.jsonPrimitive?.contentOrNull.orEmpty()
                 if (sha256Hex("$salt:$currentPin") != expected) {
@@ -1308,7 +1324,7 @@ internal object TvFirebaseBackend {
 
     private suspend fun handleVerifyProfilePin(ownerSeg: String, params: JsonObject): TvFirebaseHttpResult {
         val idx = params["p_profile_id"]?.jsonPrimitive?.intOrNull ?: 1
-        val pin = params["p_pin"]?.jsonPrimitive?.contentOrNull.orEmpty()
+        val pin = params["p_pin"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
         val existing = rtdbGet("users/$ownerSeg/profiles/locks/$idx") as? JsonObject
         val unlocked = if (existing == null || existing["pin_enabled"]?.jsonPrimitive?.booleanOrNull != true) {
             true

@@ -6,6 +6,10 @@ import {
 } from "./continueWatchingStability.js";
 import { getTvRuntimePerformanceProfile } from "../../../platform/tvRuntimePerformance.js";
 import { startHomeContinueWatchingLoad } from "./homeContinueWatchingLoad.js";
+import { SimklSyncService } from "../../../data/repository/simklSyncService.js";
+
+// While a long hero description is still on its first scroll pass the slide waits for it.
+const HERO_ROTATE_HOLD_POLL_MS = 500;
 
 function catalogItemIdentity(item = {}) {
   const id = String(item?.id || item?.videoId || item?.contentId || "").trim();
@@ -104,7 +108,6 @@ export function createHomeScreenMethods04() {
     catalogSupportsExtra,
     MODERN_HOME_CONSTANTS,
     CW_MAX_VISIBLE_ITEMS,
-    HERO_ROTATE_FIRST_DELAY_MS,
     HERO_ROTATE_INTERVAL_MS,
     HOME_CATALOG_REFRESH_TTL_MS,
     HOME_ROUTE_RETURN_SETTLE_MS,
@@ -142,6 +145,10 @@ export function createHomeScreenMethods04() {
     releaseInitialHomeLoading({ force = false } = {}) {
       if (!force && !this.continueWatchingInitialResolved) {
         return;
+      }
+      const guard = globalThis.NuvioBootGuard;
+      if (guard?.isSplashVisible() && !guard.isActive() && Router.getCurrent() === "home") {
+        guard.ready();
       }
       this.isInitialHomeLoading = false;
       this.cancelInitialHomeLoadTimeout();
@@ -342,6 +349,24 @@ export function createHomeScreenMethods04() {
         profileId: String(ProfileManager.getActiveProfileId() || "")
       });
       return refreshPromise;
+    },
+    ensureSimklRewatchSubscription() {
+      if (this.unsubscribeSimklRewatch) return;
+      if (typeof SimklSyncService?.subscribe !== "function") return;
+      this.unsubscribeSimklRewatch = SimklSyncService.subscribe((event) => {
+        if (!event || event.profileId !== String(ProfileManager.getActiveProfileId() || "1")) return;
+        this.scheduleHomeSimklRewatchRefresh();
+      });
+    },
+    scheduleHomeSimklRewatchRefresh() {
+      if (this.homeSimklRewatchRefreshTimer) return;
+      this.homeSimklRewatchRefreshTimer = setTimeout(() => {
+        this.homeSimklRewatchRefreshTimer = null;
+        if (Router.getCurrent() !== "home") return;
+        void this.refreshHomeContinueWatchingAfterSync().catch((error) => {
+          console.warn("Continue Watching rewatch refresh failed", error);
+        });
+      }, 120);
     },
     async refreshHomeCatalogsIfStale({ reason = "catalogs-stale" } = {}) {
       if (
@@ -721,27 +746,30 @@ export function createHomeScreenMethods04() {
     },
     startHeroRotation() {
       this.stopHeroRotation();
-      if (this.layoutMode === "modern" || this.isPerformanceConstrained() || this.heroDescriptionScrollHolding) {
+      if (this.layoutMode === "modern" || this.isPerformanceConstrained()) {
         return;
       }
       if (!Array.isArray(this.heroCandidates) || this.heroCandidates.length <= 1) {
         return;
       }
-      this.heroRotateTimeout = setTimeout(() => {
-        if (!this.heroDescriptionScrollHolding && !this.container?.querySelector(".home-hero-card.focusable.focused")) {
-          this.rotateHero(1);
+      // Android advances every interval whether the hero is focused or not, and each slide change
+      // (manual left/right included) restarts the interval.
+      const advanceWhenReleased = () => {
+        // Let a long description finish scrolling before the slide is replaced.
+        if (this.heroDescriptionScrollHolding) {
+          this.heroRotateTimeout = setTimeout(advanceWhenReleased, HERO_ROTATE_HOLD_POLL_MS);
+          return;
         }
-        this.heroRotateTimer = setInterval(() => {
-          if (!this.heroDescriptionScrollHolding && !this.container?.querySelector(".home-hero-card.focusable.focused")) {
-            this.rotateHero(1);
-          }
-        }, HERO_ROTATE_INTERVAL_MS);
-      }, HERO_ROTATE_FIRST_DELAY_MS);
+        this.heroRotateTimeout = null;
+        this.rotateHero(1);
+      };
+      this.heroRotateTimeout = setTimeout(advanceWhenReleased, HERO_ROTATE_INTERVAL_MS);
     },
     rotateHero(step = 1) {
       if (!Array.isArray(this.heroCandidates) || this.heroCandidates.length <= 1) {
         return;
       }
+      this.startHeroRotation();
       const total = this.heroCandidates.length;
       this.heroIndex = (Number(this.heroIndex || 0) + step + total) % total;
       this.heroItem = this.heroCandidates[this.heroIndex];

@@ -1,4 +1,59 @@
 import { AddonEventDispatcher, AddonLibraryAction, ADDON_LIBRARY_RESOURCE } from "./addonEventDispatcher.js";
+import {
+  LIBRARY_STATUSES,
+  LOCAL_LIBRARY_ALL_KEY,
+  LOCAL_LIBRARY_STATUS_GROUP,
+  effectiveLibraryStatus,
+  localLibraryStatusKey
+} from "../../core/library/libraryStatusRules.js";
+import { I18n } from "../../i18n/index.js";
+
+// Android localLibraryListTabs: "All" plus one tab per status.
+export function localLibraryStatusTabs() {
+  return LIBRARY_STATUSES.map((entry) => ({
+    key: localLibraryStatusKey(entry.status),
+    title: I18n.t(entry.labelKey, {}, { fallback: entry.label }),
+    titleKey: entry.labelKey,
+    type: entry.status === "plantowatch" ? "watchlist" : "status",
+    trackingProviderId: null,
+    selectionGroup: LOCAL_LIBRARY_STATUS_GROUP,
+    supportedContentTypes: entry.types,
+    isMembershipDestination: true,
+    status: entry.status
+  }));
+}
+
+export function localLibraryListTabs() {
+  return [
+    {
+      key: LOCAL_LIBRARY_ALL_KEY,
+      title: I18n.t("library_type_all", {}, { fallback: "All" }),
+      titleKey: "library_type_all",
+      type: "status",
+      isMembershipDestination: false
+    },
+    ...localLibraryStatusTabs()
+  ];
+}
+
+export function localLibraryMembership(status = null) {
+  return Object.fromEntries(
+    localLibraryStatusTabs().map((tab) => [tab.key, Boolean(status) && tab.status === status])
+  );
+}
+
+export function selectedLocalStatus(membership = {}) {
+  return localLibraryStatusTabs().find((tab) => membership[tab.key] === true)?.status || null;
+}
+
+export function membershipHasSavedItem(membership = {}, sourceMode = "") {
+  const localKeys = new Set(localLibraryStatusTabs().map((tab) => tab.key));
+  return Object.entries(membership || {}).some(([key, selected]) => {
+    if (selected !== true) return false;
+    const isLocal = localKeys.has(key);
+    return sourceMode === LibrarySourceMode.LOCAL ? isLocal : !isLocal;
+  });
+}
 import { MdbListAccount } from "./mdbListAccount.js";
 import { MdbListLibrary } from "./mdbListLibrary.js";
 /* eslint-disable no-unused-vars */
@@ -57,6 +112,17 @@ import {
   fetchTraktPersonalState
 } from "./libraryRepositoryHelpers-03-authorized-trakt-request.js";
 
+async function readTraktLibraryActivityMarker() {
+  try {
+    const activities = await TraktAuthService.fetchLastActivities();
+    const watchlist = activities?.watchlist?.updated_at;
+    const lists = activities?.lists?.updated_at;
+    return watchlist || lists ? `${watchlist || ""}|${lists || ""}` : "";
+  } catch (_) {
+    return "";
+  }
+}
+
 export class LibraryRepository {
   constructor() {
     this.traktRefreshPromise = null;
@@ -68,7 +134,7 @@ export class LibraryRepository {
       return;
     }
     if (!this.traktRefreshPromise) {
-      this.traktRefreshPromise = this.refreshNow().finally(() => {
+      this.traktRefreshPromise = this.refreshTraktWhenChanged(state).finally(() => {
         this.traktRefreshPromise = null;
       });
     }
@@ -97,7 +163,7 @@ export class LibraryRepository {
     const resolvedSourceMode = sourceMode || (await this.getSourceMode());
     if (resolvedSourceMode === LibrarySourceMode.MDBLIST) return MdbListLibrary.tabs();
     if (resolvedSourceMode === LibrarySourceMode.LOCAL) {
-      return [];
+      return localLibraryListTabs();
     }
     if (resolvedSourceMode === LibrarySourceMode.SIMKL) {
       return SimklSyncService.getLibraryTabs();
@@ -118,6 +184,18 @@ export class LibraryRepository {
       },
       ...personalTabs
     ];
+  }
+
+  // Android membershipListTabs: the local statuses stay available beside the
+  // active provider's lists in every list chooser.
+  async getMembershipListTabs({ sourceMode = null } = {}) {
+    const resolvedSourceMode = sourceMode || (await this.getSourceMode());
+    const localTabs = localLibraryStatusTabs();
+    if (resolvedSourceMode === LibrarySourceMode.LOCAL) {
+      return localTabs;
+    }
+    const providerTabs = await this.getListTabs({ sourceMode: resolvedSourceMode });
+    return [...localTabs, ...(Array.isArray(providerTabs) ? providerTabs : [])];
   }
 
   async getItems({ hydrate = true, sourceMode = null } = {}) {
@@ -142,19 +220,36 @@ export class LibraryRepository {
 
   async getMembershipSnapshot(item, { sourceMode = null } = {}) {
     const resolvedSourceMode = sourceMode || (await this.getSourceMode());
-    if (resolvedSourceMode === LibrarySourceMode.MDBLIST) return MdbListLibrary.membership(item);
+    const contentId = String(item?.itemId || item?.id || item?.contentId || "").trim();
+    const contentType = String(item?.itemType || item?.type || item?.contentType || "").trim();
+    const saved = contentId
+      ? await savedLibraryRepository
+          .getItem(contentId, undefined, contentType || null)
+          .catch(() => null)
+      : null;
+    const localMembership = localLibraryMembership(
+      saved ? effectiveLibraryStatus(saved) : null
+    );
+    const withLocalMembership = (providerSnapshot) => ({
+      listMembership: {
+        ...(providerSnapshot?.listMembership || {}),
+        ...localMembership
+      }
+    });
+    if (resolvedSourceMode === LibrarySourceMode.MDBLIST) {
+      return withLocalMembership(await MdbListLibrary.membership(item));
+    }
     if (resolvedSourceMode === LibrarySourceMode.LOCAL) {
-      const exists = await savedLibraryRepository.isSaved(item.itemId || item.id || "");
-      return { listMembership: { local: exists } };
+      return { listMembership: localMembership };
     }
     if (resolvedSourceMode === LibrarySourceMode.SIMKL) {
-      return SimklSyncService.getMembershipSnapshot(item);
+      return withLocalMembership(await SimklSyncService.getMembershipSnapshot(item));
     }
     const [entries, listTabs] = await Promise.all([
       this.getItems({ sourceMode: resolvedSourceMode }),
       this.getListTabs({ sourceMode: resolvedSourceMode })
     ]);
-    return membershipMapFromEntries(entries, listTabs)(item);
+    return withLocalMembership(membershipMapFromEntries(entries, listTabs)(item));
   }
 
   /**
@@ -166,7 +261,10 @@ export class LibraryRepository {
       return mutation();
     }
     const inLibrary = async () =>
-      Object.values((await this.getMembershipSnapshot(item, { sourceMode }).catch(() => null))?.listMembership || {}).some(Boolean);
+      membershipHasSavedItem(
+        (await this.getMembershipSnapshot(item, { sourceMode }).catch(() => null))?.listMembership,
+        sourceMode
+      );
     const wasInLibrary = await inLibrary();
     const result = await mutation();
     if (result?.requiresRemovalConfirmation) {
@@ -197,25 +295,52 @@ export class LibraryRepository {
     const snapshot = await this.getMembershipSnapshot(item, { sourceMode });
     if (mdbListScope) MdbListAccount.check(mdbListScope);
     const currentMembership = snapshot?.listMembership || {};
+    const localKeys = new Set(localLibraryStatusTabs().map((tab) => tab.key));
+    const providerMembership = Object.fromEntries(
+      Object.entries(currentMembership).filter(([key]) => !localKeys.has(key))
+    );
     let desiredMembership;
 
     if (sourceMode === LibrarySourceMode.MDBLIST) {
-      desiredMembership = { ...currentMembership, ["mdblist:watchlist"]: currentMembership["mdblist:watchlist"] !== true };
+      desiredMembership = { ...providerMembership, ["mdblist:watchlist"]: providerMembership["mdblist:watchlist"] !== true };
     } else if (sourceMode === LibrarySourceMode.TRAKT) {
       desiredMembership = {
-        ...currentMembership,
-        [WATCHLIST_KEY]: currentMembership[WATCHLIST_KEY] !== true
+        ...providerMembership,
+        [WATCHLIST_KEY]: providerMembership[WATCHLIST_KEY] !== true
       };
     } else if (sourceMode === LibrarySourceMode.SIMKL) {
-      const hasMembership = Object.values(currentMembership).some(Boolean);
+      const hasMembership = Object.values(providerMembership).some(Boolean);
       desiredMembership = Object.fromEntries(
-        Object.keys(currentMembership).map((key) => [key, !hasMembership && key === SIMKL_DEFAULT_LIST_KEY])
+        Object.keys(providerMembership).map((key) => [key, !hasMembership && key === SIMKL_DEFAULT_LIST_KEY])
       );
       if (!Object.keys(desiredMembership).length && !hasMembership) {
         desiredMembership = { [SIMKL_DEFAULT_LIST_KEY]: true };
       }
     } else {
-      desiredMembership = { local: currentMembership.local !== true };
+      // Android toggleDefault: remove when saved, otherwise add with the status
+      // its watch history implies (savedLibraryRepository.save picks it).
+      const wasSaved = Object.values(currentMembership).some(Boolean);
+      const itemId = item.itemId || item.id || "";
+      if (wasSaved) {
+        desiredMembership = localLibraryMembership(null);
+        await savedLibraryRepository.remove(itemId);
+        return { sourceMode, desiredMembership, isSavedInLibrary: false, requiresRemovalConfirmation: false };
+      }
+      await savedLibraryRepository.save(normalizeSavedItem(item));
+      const addedStatus = effectiveLibraryStatus(
+        await savedLibraryRepository.getItem(
+          itemId,
+          undefined,
+          item.itemType || item.type || "movie"
+        )
+      );
+      return {
+        sourceMode,
+        desiredMembership: localLibraryMembership(addedStatus),
+        isSavedInLibrary: true,
+        addedStatus,
+        requiresRemovalConfirmation: false
+      };
     }
 
     try {
@@ -247,28 +372,98 @@ export class LibraryRepository {
     );
   }
 
+  async applyLocalStatus(item, status = null) {
+    const itemId = item.itemId || item.id || "";
+    if (!itemId) return false;
+    const contentType = item.itemType || item.type || "movie";
+    const existing = await savedLibraryRepository.getItem(itemId, undefined, contentType);
+    if (!status) {
+      if (!existing) return false;
+      await savedLibraryRepository.remove(itemId);
+      return true;
+    }
+    if (!existing) {
+      await savedLibraryRepository.save({
+        ...normalizeSavedItem(item),
+        status,
+        statusUpdatedAt: Date.now()
+      });
+      return true;
+    }
+    return savedLibraryRepository.setStatus(itemId, status, undefined, {
+      contentType
+    });
+  }
+
   async applyMembershipChangesInternal(item, changes, options = {}) {
     const sourceMode = options?.sourceMode || (await this.getSourceMode());
-    if (sourceMode === LibrarySourceMode.MDBLIST) return MdbListLibrary.applyMembershipChanges(item, changes);
-    if (sourceMode === LibrarySourceMode.LOCAL) {
-      const shouldSave = Object.values(changes?.desiredMembership || {}).some(Boolean);
-      if (shouldSave) {
-        await savedLibraryRepository.save(normalizeSavedItem(item));
-      } else {
-        await savedLibraryRepository.remove(item.itemId || item.id || "");
-      }
-      return;
+    let desiredMembership = { ...(changes?.desiredMembership || {}) };
+    const localKeys = localLibraryStatusTabs().map((tab) => tab.key);
+    const hasLocalStatusKey = localKeys.some((key) =>
+      Object.prototype.hasOwnProperty.call(desiredMembership, key)
+    );
+    // Keep older callers that still send the single "local" destination working.
+    if (
+      !hasLocalStatusKey &&
+      Object.prototype.hasOwnProperty.call(desiredMembership, "local")
+    ) {
+      const existing = await savedLibraryRepository.getItem(item?.itemId || item?.id || "");
+      const desiredLocal = desiredMembership.local === true;
+      const status = desiredLocal
+        ? existing
+          ? effectiveLibraryStatus(existing)
+          : effectiveLibraryStatus({})
+        : null;
+      desiredMembership = {
+        ...desiredMembership,
+        ...localLibraryMembership(status)
+      };
+      delete desiredMembership.local;
+    }
+    const hasLocalDesired = localKeys.some((key) =>
+      Object.prototype.hasOwnProperty.call(desiredMembership, key)
+    );
+    if (hasLocalDesired) {
+      await this.applyLocalStatus(item, selectedLocalStatus(desiredMembership));
+    }
+    if (sourceMode === LibrarySourceMode.LOCAL) return;
+
+    const providerDesired = Object.fromEntries(
+      Object.entries(desiredMembership).filter(([key]) => !localKeys.includes(key))
+    );
+    if (sourceMode === LibrarySourceMode.MDBLIST) {
+      const mdblistDesired = Object.fromEntries(
+        Object.entries(providerDesired).filter(([key]) => String(key).startsWith("mdblist:"))
+      );
+      if (!Object.keys(mdblistDesired).length) return;
+      return MdbListLibrary.applyMembershipChanges(item, {
+        ...changes,
+        desiredMembership: mdblistDesired
+      });
     }
     if (sourceMode === LibrarySourceMode.SIMKL) {
-      await SimklSyncService.applyMembershipChanges(item, changes, options);
+      const simklDesired = Object.fromEntries(
+        Object.entries(providerDesired).filter(([key]) => String(key).startsWith("simkl:"))
+      );
+      if (!Object.keys(simklDesired).length) return;
+      await SimklSyncService.applyMembershipChanges(
+        item,
+        { ...changes, desiredMembership: simklDesired },
+        options
+      );
       return;
     }
 
-    const desiredMembership = changes?.desiredMembership || {};
+    const traktDesired = Object.fromEntries(
+      Object.entries(providerDesired).filter(
+        ([key]) => key === WATCHLIST_KEY || String(key).startsWith(PERSONAL_KEY_PREFIX)
+      )
+    );
+    if (!Object.keys(traktDesired).length) return;
     const currentSnapshot = await this.getMembershipSnapshot(item, { sourceMode });
     let remoteState = await readRemoteState();
 
-    for (const [listKey, desired] of Object.entries(desiredMembership)) {
+    for (const [listKey, desired] of Object.entries(traktDesired)) {
       const before = currentSnapshot.listMembership?.[listKey] === true;
       const after = desired === true;
       if (before === after) {
@@ -410,6 +605,27 @@ export class LibraryRepository {
     const untouched = state.lists.filter((list) => !reordered.some((entry) => entry.key === list.key));
     state.lists = [...reordered, ...untouched];
     await writeRemoteState(state);
+  }
+
+  /**
+   * Android TraktLibraryService: the library is read again only when Trakt's watchlist or lists
+   * activity changed; otherwise the stored copy stays and only its check time moves on.
+   */
+  async refreshTraktWhenChanged(state) {
+    const marker = await readTraktLibraryActivityMarker();
+    if (marker && state.syncedAt > 0 && marker === state.activityMarker) {
+      const current = await readRemoteState();
+      current.syncedAt = Date.now();
+      await writeRemoteState(current);
+      return true;
+    }
+    const refreshed = await this.refreshNow();
+    if (refreshed && marker) {
+      const current = await readRemoteState();
+      current.activityMarker = marker;
+      await writeRemoteState(current);
+    }
+    return refreshed;
   }
 
   async refreshNow() {

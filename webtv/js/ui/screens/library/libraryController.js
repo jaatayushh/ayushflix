@@ -218,6 +218,13 @@ function t(key, params = {}, fallback = key) {
   return I18n.t(key, params, { fallback });
 }
 
+function libraryTabLabel(tab = {}) {
+  if (tab?.titleKey) {
+    return t(tab.titleKey, {}, tab.title || tab.key || "");
+  }
+  return tab?.title || tab?.key || "";
+}
+
 function delay(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
@@ -266,6 +273,25 @@ function normalizeTypeTabs(items) {
       label: `${label} (${items.filter((item) => itemTypeKey(item) === key).length})`
     }))
   ];
+}
+
+// Android local library groups saved titles into separate sections per type.
+export function groupLibraryItemsByType(items = []) {
+  const sections = new Map();
+  (Array.isArray(items) ? items : []).forEach((item) => {
+    const key = itemTypeKey(item);
+    if (!sections.has(key)) {
+      sections.set(key, {
+        key,
+        title: key ? libraryTypeLabel(key) : t("library_other", {}, "Other"),
+        items: []
+      });
+    }
+    sections.get(key).items.push(item);
+  });
+  return Array.from(sections.values()).sort((left, right) =>
+    left.title.localeCompare(right.title, undefined, { sensitivity: "base" })
+  );
 }
 
 function extractYear(item = {}) {
@@ -320,7 +346,8 @@ function itemMatchesYear(item, year) {
 
 function buildFacets(allItems, state) {
   const listFiltered =
-    state.sourceMode !== LibrarySourceMode.LOCAL && state.selectedListKey
+    // Android: the local library filters by its status tabs too.
+    state.selectedListKey
       ? allItems.filter(
           (item) => Array.isArray(item.listKeys) && item.listKeys.includes(state.selectedListKey)
         )
@@ -353,7 +380,8 @@ function sortForState(items, state) {
   });
 
   const listFiltered =
-    state.sourceMode !== LibrarySourceMode.LOCAL && state.selectedListKey
+    // Android: the local library filters by its status tabs too.
+    state.selectedListKey
       ? typeFiltered.filter(
           (item) => Array.isArray(item.listKeys) && item.listKeys.includes(state.selectedListKey)
         )
@@ -658,14 +686,11 @@ export class LibraryController {
 
     const persistedListKey = LibraryPreferencesStore.getLastSelectedListKey();
     const nextSelectedListKey =
-      sourceMode !== LibrarySourceMode.LOCAL
-        ? this.state.selectedListKey &&
-          listTabs.some((item) => item.key === this.state.selectedListKey)
-          ? this.state.selectedListKey
-          : listTabs.some((item) => item.key === persistedListKey)
-            ? persistedListKey
-            : listTabs[0]?.key || null
-        : null;
+      this.state.selectedListKey && listTabs.some((item) => item.key === this.state.selectedListKey)
+        ? this.state.selectedListKey
+        : listTabs.some((item) => item.key === persistedListKey)
+          ? persistedListKey
+          : listTabs[0]?.key || null;
 
     const availableSortOptions =
       sourceMode === LibrarySourceMode.MDBLIST
@@ -815,7 +840,7 @@ export class LibraryController {
       return "SIMKL";
     }
     if (this.state.isNuvioAccount) {
-      return t("library_source_nuvio", {}, "NUVIO");
+      return t("library_source_nuvio", {}, "AYUSHFLIX");
     }
     return t("library_source_local", {}, "LOCAL");
   }
@@ -836,9 +861,8 @@ export class LibraryController {
   }
 
   getSelectedListLabel() {
-    return (
-      this.state.listTabs.find((item) => item.key === this.state.selectedListKey)?.title || "Select"
-    );
+    const selected = this.state.listTabs.find((item) => item.key === this.state.selectedListKey);
+    return selected ? libraryTabLabel(selected) : "Select";
   }
 
   getSelectedGenreLabel() {
@@ -937,7 +961,7 @@ export class LibraryController {
       ];
     }
     if (picker === "list") {
-      return this.state.listTabs.map((item) => ({ value: item.key, label: item.title }));
+      return this.state.listTabs.map((item) => ({ value: item.key, label: libraryTabLabel(item) }));
     }
     if (picker === "type") {
       return this.state.availableTypeTabs.map((item) => ({ value: item.key, label: item.label }));

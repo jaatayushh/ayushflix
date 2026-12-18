@@ -1,0 +1,289 @@
+<div align="center">
+
+  <img src="logo/nuvio_wordmark.png" alt="Nuvio" width="300" />
+
+  <p>
+    The desktop and mobile companion for installing Nuvio TV on Samsung Tizen and LG webOS.
+    <br />
+    Download, sign, install, update, launch, and remove the TV app from one place.
+  </p>
+
+[Website](https://nuvio.tv) · [Nuvio TV](https://github.com/NuvioMedia/NuvioTVSmart) · [Android TV](https://github.com/NuvioMedia/NuvioTV) · [Releases](https://github.com/NuvioMedia/NuvioTVSmart-Installer/releases) · [Support Nuvio](https://nuvio.tv/support)
+
+</div>
+
+## Get the installer
+
+Download a packaged build from the [installer releases](https://github.com/NuvioMedia/NuvioTVSmart-Installer/releases):
+
+- Windows portable executable
+- macOS application
+- Linux AppImage
+- iOS/iPadOS app (`NuvioTVSmart-Installer-iOS-<version>.ipa`, unsigned)
+- Android app (`NuvioTVSmart-Installer-Android-<version>.apk`)
+
+### iPhone and iPad
+
+The iOS app has the same screens and actions as the desktop installer. The phone must be on the same network as the TV. For Samsung, enter the phone IP as `Host PC IP`.
+
+Add this source to AltStore or SideStore to install it and get updates:
+
+```
+https://github.com/NuvioMedia/NuvioTVSmart/releases/latest/download/NuvioTVSmart-Installer-AltStore.json
+```
+
+The IPA can also be sideloaded with any tool that signs it with your Apple ID. To build it on a Mac with Xcode and `xcodegen`, run `npm ci` and then `ios/build-ipa.sh <version> dist/NuvioTVSmart-Installer-iOS-<version>.ipa`.
+
+#### Shortcuts and automatic Samsung updates
+
+The iOS app adds three Shortcuts actions that run in the background without opening the app:
+
+- `Check Samsung TV Connection` — reports whether the TV accepts the Developer Mode connection, its DUID, the installed Nuvio version and the saved certificate;
+- `Check Nuvio Update` — compares the installed version with the latest stable release and installs nothing;
+- `Update Nuvio TV` — installs the latest stable release with the saved certificate only when it is newer, using the same validation, signing and verification as `Install / Update`. Data and settings stay because it updates in place.
+
+Each action takes an optional TV IP, saved once the TV answers. Without one, it uses the TV of the last successful Samsung action, from the app or from Shortcuts. Before the first automation:
+
+1. The TV's `Host PC IP` must be the iPhone IP. Give the iPhone a fixed address: turn off rotating Private Wi-Fi Address for the network and reserve the IP in the router.
+2. Run any Samsung action in the app once so iOS asks for Local Network access. Background actions cannot show that prompt.
+3. An update must be signed with the author certificate the installed app was signed with. If Nuvio was installed from the desktop installer, copy its `samsung-certificates/duid-*.json` file into the app's folder in the Files app or Finder. It is imported on the next Samsung action.
+
+For a Personal Automation, for example a daily Time of Day trigger, add `Update Nuvio TV` and choose `Run Immediately` (or `Allow Running When Locked`). Certificates stay readable while the iPhone is locked once it has been unlocked after a restart. Background actions normally get about 30 seconds; on iOS 27 and later the update asks for extended time and shows its progress. Only one installation runs at a time. A failed or interrupted update leaves the installed app in place and can simply run again.
+
+Run the iOS tests with `xcodebuild test -project ios/NuvioTVInstaller.xcodeproj -scheme NuvioTVInstaller -destination 'platform=iOS Simulator,name=iPhone 17'` after `ios/sync-web.sh` and `xcodegen generate` in `ios/`. Set `TEST_RUNNER_NUVIO_TV_IP=<TV IP>` to also run the read-only checks against a real TV.
+
+### Android
+
+The Android app has the same screens and actions as the desktop installer. Install the APK on a phone or tablet on the same network as the TV. For Samsung, enter the phone IP as `Host PC IP`.
+
+To build it, run `npm ci` and then `android/build-apk.sh <version> dist/NuvioTVSmart-Installer-Android-<version>.apk` (JDK 17 and the Android SDK). Release builds are signed with the key given in `NUVIO_ANDROID_KEYSTORE`, `NUVIO_ANDROID_KEYSTORE_PASSWORD`, `NUVIO_ANDROID_KEY_ALIAS` and `NUVIO_ANDROID_KEY_PASSWORD`; set `NUVIO_ANDROID_DEBUG_SIGNING=1` for a local test build.
+
+The installer reads the release configuration from `installer.config.json`, downloads the matching `.wgt` or `.ipk` asset from the Nuvio TV repository, and provides these actions:
+
+- `Install / Update`
+- `Launch`
+- `Uninstall`
+
+## Supported TVs
+
+- **Samsung Tizen 4+** — 2018 and newer; standalone WGT installation through Developer Mode; EngineFS/P2P starts at Tizen 5, and executable plugins are supported from Tizen 6. 2016 and 2017 sets run older web engines (Tizen 2.4 WebKit, Tizen 3.0 Chromium 47) and are below the supported baseline, so the standalone app cannot run there.
+- **LG webOS 5+** — installation through the official webOS Developer Mode tools.
+
+The Nuvio TV package uses the bundled local companion service where the TV platform supports it. No external torrent or streaming server is configured or required. The installer never permits a Samsung installation or update when the WGT does not contain the required local service.
+
+## Languages
+
+The interface follows the device language automatically on Windows, macOS, Linux, Android, iOS and iPadOS. The same 38 locales as Nuvio TV are included: English, Arabic, Bulgarian, Bengali, Bosnian, Czech, Danish, German, Greek, Spanish, Latin American Spanish, French, Hebrew, Hindi, Croatian, Hungarian, Indonesian, Italian, Japanese, Lithuanian, Dutch, Norwegian, Polish, Brazilian Portuguese, European Portuguese, Romanian, Russian, Slovak, Slovenian, Latin Serbian, Albanian, Swedish, Tamil, Turkish, Ukrainian, Vietnamese, Simplified Chinese and Traditional Chinese. Translators can edit `src/renderer/locales/*.json` and run `npm run build:locales`; `npm test` fails if a locale is missing a key or a placeholder.
+
+## Use it
+
+### Find the TV on the network
+
+The magnifier next to `TV IP Address` searches the local network and lists the Samsung Tizen and LG webOS TVs it finds. Pick one to fill the IP, then continue as usual.
+
+- Windows, macOS and Android apps use SSDP and show each TV's name and model. A Samsung row also shows the TV's `Host PC IP`, so a mismatch with this device is visible before starting an install.
+- The iOS app cannot send SSDP without Apple's multicast entitlement, which sideloaded builds do not carry, so it scans the phone's `/24` over TCP instead. The scan takes a few seconds, needs Local Network access (allow it when iOS asks), and can only list TVs in the same address block as the phone.
+- The TV must be on and on the same network. Routers or access points that block multicast or isolate Wi-Fi clients can hide a TV; typing its IP manually always works.
+
+### Samsung Tizen
+
+Before using the installer:
+
+1. Open `Apps` on the TV.
+2. Press `12345` on the remote.
+3. Enable `Developer Mode`.
+4. Enter the computer IP as `Host PC IP`.
+5. Restart the TV.
+
+The installer first attempts the direct Samsung Developer Mode connection. If that is unavailable, it uses `sdb` when it is installed on the computer; the `tizen` CLI can be used as a later fallback for compatible setups.
+
+`sdb` and the `tizen` CLI come with Tizen Studio. The installer finds them on `PATH` or in the default SDK location `~/tizen-studio`, so no `PATH` change is needed. On macOS the Tizen Studio download is a `.bin` file that Finder opens in TextEdit instead of running it; start it from the terminal:
+
+```bash
+cd ~/Downloads
+chmod +x web-*Tizen_Studio_*macos-64.bin
+xattr -d com.apple.quarantine web-*Tizen_Studio_*macos-64.bin  # "No such xattr" only means the file was not quarantined
+./web-*Tizen_Studio_*macos-64.bin
+```
+
+Installers: [download.tizen.org/sdk/Installer](https://download.tizen.org/sdk/Installer/). On Apple silicon, `sdb` is an Intel binary, so run `softwareupdate --install-rosetta` once.
+
+For every Samsung install or update, the installer:
+
+1. downloads the selected WGT;
+2. verifies `config.xml`, the declared Tizen version, and the local EngineFS and Plugin Web Services;
+3. reads or creates the Samsung certificate for the TV DUID;
+4. registers that certificate on the TV, which Tizen 4.0 and older sets require before an install (the same step as *Permit to install applications* in Tizen Studio);
+5. signs the WGT locally;
+6. uploads and installs it with `vd_appinstall`.
+
+Signing uses Samsung's certificate authorities, cached from the Samsung Tizen certificate extension and refreshed when Samsung publishes a new one. If that download is blocked or arrives damaged (antivirus web scanning, proxies), the installer signs with the same authorities bundled in the app instead of failing the install.
+
+The package is rejected before signing if any of these service requirements is missing:
+
+- `http://tizen.org/feature/web.service` in `config.xml`;
+- `main.js`, containing the service enablement flags;
+- `services/tizen/enginefs-service.js`;
+- `services/tizen/runtime/media-http.cjs`;
+- `services/tizen/runtime/tx3g-subtitle-parser.cjs`;
+- `services/tizen/runtime/tx3g-subtitle-service.cjs`;
+- `services/tizen/runtime/embedded-text-subtitle-parser.cjs`;
+- a `tizen:service` entry pointing to `services/tizen/enginefs-service.js`;
+- when PluginService is enabled, `services/tizen/plugin-service.js` and its declared `tizen:service` entry;
+- `services/plugin-http.cjs`, loaded by `services/tizen/plugin-service.js` through its canonical relative path;
+- the inline `wrt:service` module bridge in `index.html`.
+
+The installer also verifies that EngineFS listens on port `2710` and PluginService on port `2711`. Alternate or fallback service ports are rejected.
+
+EngineFS and PluginService are independent Web Services packaged in the same WGT. The installer accepts the single current Tizen package layout: the external `services/plugin-http.cjs` helper and the inline Samsung `wrt:service` import. Older bundled or external-bridge layouts are rejected so they cannot be installed accidentally.
+
+#### Automatic updates and downgrades
+
+Tizen packages with the new updater (`update.json` `minShell` 2) show the Android TV update banner and can install updates from the TV. If the TV still has the current version, installing this package manually with Nuvio TV Installer is required once to activate in-app updates. Future ordinary releases install from the TV banner; automatic installs stay optional and off by default in `Settings > About`. The installer is needed again only for structural updates or downgrades.
+
+Before installing an older version, turn off automatic updates in Nuvio TV (`Settings > About > Install updates automatically`) and tick the downgrade confirmation in the installer. The installer blocks unconfirmed downgrades. On packages with the new updater, the first start after installing an older package also pauses automatic updates automatically.
+
+The installer does not bypass Samsung certificate or platform checks. A Samsung certificate error such as `118012` means that the TV rejected the signed package; the installer can retry identities previously saved for that TV DUID, but it does not replace the certificate with an unrelated identity or use an unsupported wrapper. Identities saved by earlier installer builds carry no TV device profile, so on a set up to Tizen 4.0 the installer replaces them with a new certificate and registers it before the install.
+
+### LG webOS
+
+Before using the installer:
+
+1. Install and open the `Developer Mode` app on the TV.
+2. Enable `Developer Mode`.
+3. Enable `Key Server`.
+4. Copy the passphrase shown by the Developer Mode app.
+5. Select `LG TV` in the installer, enter the TV IP and passphrase, then press `Install / Update`.
+
+The device name is optional. The installer creates or updates a local webOS device profile and uses the official commands provided by `@webos-tools/cli`:
+
+```text
+ares-setup-device
+ares-novacom --getkey
+ares-install
+ares-launch
+```
+
+If a usable profile already exists, the installer can reuse it. Entering a new IP for an existing device name updates that profile before installation.
+
+LG Developer Mode sessions last 1000 hours (about 41 days). When a session expires, the TV removes the apps installed through Developer Mode. The installer therefore refreshes the session whenever it installs or updates Nuvio TV, without opening the Developer Mode app: it reads the session token from the TV and resets the timer on LG's session endpoint. Saved LG devices show the remaining time next to the device name, and each one has a `Reset timer` button. The reset also works while the TV is off, because it uses the saved token and LG's server instead of connecting to the TV. The token is stored next to the webOS device profiles; keep it private and keep the TV connected to the network so it can sync its Developer Mode state.
+
+Developer Mode is still temporary: no supported method makes it permanent without rooting the TV. For permanent installation, the TV must be rooted and apps installed through the Homebrew Channel.
+
+### App logs
+
+The `Logs` button records Nuvio's console messages and JavaScript exceptions from the TV into the installer log, saves them to a `.txt` file, and the log panel can copy everything to the clipboard on desktop and mobile.
+
+- On Samsung, it starts Nuvio in debug mode and attaches to the remote inspector port.
+- On LG, it attaches to the running app through the TV's Web Inspector on port 9998, starting Nuvio first if needed. Developer Mode must be active and the phone or computer must be on the same network as the TV.
+
+## Command line
+
+The same install logic is available as a headless, script-friendly CLI on Windows, macOS and Linux (including servers without a display). It needs Node.js 18.17 or newer. Every Nuvio TV release ships it as `NuvioTVSmart-Installer-CLI.tgz`:
+
+```bash
+npx --yes --package=https://github.com/NuvioMedia/NuvioTVSmart/releases/latest/download/NuvioTVSmart-Installer-CLI.tgz nuvio-tv-installer samsung install --ip 192.168.0.15
+npx --yes --package=https://github.com/NuvioMedia/NuvioTVSmart/releases/latest/download/NuvioTVSmart-Installer-CLI.tgz nuvio-tv-installer lg install --ip 192.168.0.13 --device-name lg --passphrase ABC123
+```
+
+To install it once instead: `npm install -g <that .tgz URL or file>`, then run `nuvio-tv-installer ...`. The latest source also works directly: `npx github:NuvioMedia/NuvioTVSmart-Installer ...`.
+
+Commands:
+
+```text
+nuvio-tv-installer <samsung|lg> <install|update|launch|uninstall> --ip <TV IP> [options]
+nuvio-tv-installer <samsung|lg> releases
+```
+
+`install` always (re)installs. `update` checks the version on the TV first and installs only when the selected release is newer or the app is missing, so it is safe to run on a schedule. Useful options: `--release <tag>` (default: latest), `--file <path>` for a local `.wgt`/`.ipk` (`install` only), `--json` for one JSON object per log line. Run with `--help` for the full list. The exit code is `0` on success and `1` on failure.
+
+From a clone: `npm ci --omit=dev`, then `npm run cli -- samsung install --ip ...`. The packaged desktop app on macOS and Linux can run it too, for example `ELECTRON_RUN_AS_NODE=1 "Nuvio TV Installer.app/Contents/MacOS/Nuvio TV Installer" "Nuvio TV Installer.app/Contents/Resources/app.asar/src/cli.js" --help`.
+
+The CLI uses the same data folder as the desktop app (downloaded packages, Samsung certificates), so a TV already set up in the app works straight away. Set `NUVIO_INSTALLER_DATA_DIR` to use another folder.
+
+Samsung certificate: the first install on a new TV creates a certificate through a Samsung account sign-in. The CLI prints the sign-in URL; open it in a browser on the same computer, because Samsung redirects to `http://localhost:4794`. On a headless machine, forward the port first (for example `ssh -L 4794:localhost:4794 <server>`) and open the URL on your own computer. After that, the saved certificate is reused and installs and updates run without any interaction. To skip the sign-in, pass an existing certificate with `--author-cert`, `--distributor-cert` and `--cert-password` (or `NUVIO_CERT_PASSWORD`), or a Tizen Studio profile with `--cert-profile`.
+
+## TV package contract
+
+The GitHub release workflow publishes the installer input packages together:
+
+- `package:tizen` creates the unsigned WGT used by development and this installer;
+- `package:webos` creates the installable LG IPK;
+- `package:tizen:store` is a separate Samsung Seller Office build that requires an official Tizen security profile.
+
+The unsigned Samsung WGT is intentional: the installer must sign it locally with the author certificate associated with the target TV DUID. Do not replace it with a Store-signed package. Keeping the installer WGT separate preserves both local Developer Mode installation and the Store publication flow.
+
+There is one direct-install WGT contract for Samsung: the unsigned output of `package:tizen`. The separate `package:tizen:store` output is only for Seller Office and is not an installer input.
+
+For Samsung P2P playback, the WGT generated by the Nuvio TV repository must be built with the local EngineFS service included. The installer validates this contract before it creates a certificate or attempts installation.
+
+## Build from source
+
+```bash
+git clone https://github.com/NuvioMedia/NuvioTVSmart-Installer.git
+cd NuvioTVSmart-Installer
+npm install
+npm start
+```
+
+Run the available checks with:
+
+```bash
+npm test
+```
+
+Build standalone desktop packages with:
+
+```bash
+npm run dist:win
+npm run dist:mac
+npm run dist:linux
+```
+
+The TV packages themselves are built in the [Nuvio TV repository](https://github.com/NuvioMedia/NuvioTVSmart):
+
+```bash
+npm install
+npm run build
+npm run package:tizen
+npm run package:webos
+```
+
+The Nuvio TV build reads runtime values from its local `local.properties`; credentials and private runtime configuration must not be committed. Store packaging uses the separate `package:tizen:store` command and does not change the WGT contract consumed by this installer.
+
+## Configuration
+
+The default `installer.config.json` points to the Nuvio TV release assets:
+
+```json
+{
+  "githubRepo": "NuvioMedia/NuvioTVSmart",
+  "webos": {
+    "appId": "space.nuvio.webos",
+    "assetPattern": "\\.ipk$"
+  },
+  "tizen": {
+    "appId": "NuvioTV001.NuvioTV",
+    "packageId": "NuvioTV001",
+    "appIds": [
+      "NuvioTV001.NuvioTV",
+      "NuvioTV001",
+      "NuvioTV001.Nuvio",
+      "Nuvio",
+      "NuvioTV.NuvioTV",
+      "NuvioTV"
+    ],
+    "assetPattern": "\\.wgt$"
+  }
+}
+```
+
+## Security and distribution
+
+Samsung certificates are stored in the application data directory and are keyed by TV DUID. Back up that directory: losing the author certificate used by an installed app can prevent in-place updates.
+
+For public desktop distribution, code-signing the Windows executable and macOS application is recommended. Electron and the bundled webOS CLI contain transitive dependencies, so clean reproducible builds and dependency updates also help reduce antivirus false positives.
+
+## License
+
+[GNU General Public License v3.0](./LICENSE)

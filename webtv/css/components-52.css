@@ -1,6 +1,6 @@
 .seeall-shell {
   width: 100vw;
-  height: 100vh;
+  height: var(--app-screen-height, 100vh);
   overflow-y: auto;
   overflow-x: hidden;
   scrollbar-width: none;
@@ -355,9 +355,16 @@
 }
 
 .detail-hero-section {
-  min-height: 100vh;
-  height: 100vh;
+  min-height: var(--app-screen-height, 100vh);
+  height: var(--app-screen-height, 100vh);
   padding: 0 var(--detail-safe-x) 32px;
+}
+
+/* Android HeroSection hideSlideOffset: the button-started trailer slides the hero
+   down 140dp in 600ms while it fades; leaving the trailer snaps back. */
+.detail-trailer-manual .detail-hero-section {
+  transform: translateY(280px);
+  transition: transform 600ms cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .detail-hero-brand {

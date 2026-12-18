@@ -131,7 +131,7 @@ test("pluginWorker rejects a never-settling promise with Plugin promise timed ou
       type: "execute",
       filename: "timeout-test.js",
       code: "module.exports.getStreams = function(){ return new Promise(function(){}); };",
-      timeoutMs: 80
+      timeoutMs: 180
     }
   });
 

@@ -21,6 +21,7 @@ export function createMetaDetailsScreenMethods04() {
     isWatchProgressInProgress,
     LayoutPreferences,
     isSeriesDetailMeta,
+    isSeriesLikeType,
     buildDetailContentReference,
     resolveMetaImdbId,
     normalizePreviewItem,
@@ -137,7 +138,7 @@ export function createMetaDetailsScreenMethods04() {
       const type = String(meta?.type || meta?.apiType || this.params?.itemType || "")
         .trim()
         .toLowerCase();
-      return ["movie", "series", "tv", "show"].includes(type) || isSeriesDetailMeta(meta, this.episodes);
+      return type === "movie" || isSeriesLikeType(type, { includeAnime: false }) || isSeriesDetailMeta(meta, this.episodes);
     },
     resolveTraktCommentsTarget(meta = this.meta) {
       if (!this.supportsTraktComments(meta)) return null;
@@ -368,6 +369,31 @@ export function createMetaDetailsScreenMethods04() {
               Number(right?.season || 0) - Number(left?.season || 0) || Number(right?.episode || 0) - Number(left?.episode || 0)
           )[0] || latestActivity
       );
+    },
+    // Android returnFocusSeason/Episode: the calendar opens the exact episode,
+    // not just its season.
+    applyPreferredEpisodeFocus() {
+      if (this.preferredEpisodeFocusApplied) {
+        return false;
+      }
+      const season = Number(this.params?.preferredSeason ?? this.params?.returnFocusSeason ?? this.params?.resumeSeason);
+      const episode = Number(this.params?.preferredEpisode ?? this.params?.returnFocusEpisode);
+      if (!(season >= 0) || !(episode > 0)) {
+        return false;
+      }
+      if (Number(this.selectedSeason) !== season) {
+        this.selectedSeason = season;
+      }
+      const episodes = this.getSelectedSeasonEpisodes();
+      const index = episodes.findIndex((entry) => Number(entry?.season) === season && Number(entry?.episode) === episode);
+      if (index < 0) {
+        return false;
+      }
+      const focused = this.focusEpisodeByIndex(index, { preserveVerticalScroll: true });
+      if (focused) {
+        this.preferredEpisodeFocusApplied = true;
+      }
+      return focused;
     },
     resolvePreferredSeasonFromProgress(progress = null, progressItems = []) {
       const routeSeasonRaw = this.params?.preferredSeason ?? this.params?.resumeSeason ?? this.params?.initialSeason;

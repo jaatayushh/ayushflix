@@ -5,6 +5,7 @@ import { episodeKey } from "../../../core/player/episodeShuffle.js";
 import { ProfileManager } from "../../../core/profile/profileManager.js";
 import * as internals from "./homeScreenContext.js";
 import { NoNextUpSeedStore, earliestUpcomingReleaseMs, isNoNextUpStillConfirmed, noNextUpRecheckAt } from "./continueWatchingStability.js";
+import { isLiveContinueWatchingItem } from "./liveContinueWatching.js";
 
 export function createHomeScreenMethods26() {
   const {
@@ -53,7 +54,12 @@ export function createHomeScreenMethods26() {
       const dismissedNextUpKeys = new Set(ContinueWatchingPreferences.getDismissedNextUpKeys());
       const activeCandidates = resolvedCandidates.filter((entry) => {
         const contentId = String(entry?.contentId || "").trim();
-        return contentId && !dismissedNextUpKeys.has(contentId) && !watchProgressRepository.isHiddenForContinueWatching?.(contentId);
+        return (
+          contentId &&
+          !isLiveContinueWatchingItem(entry) &&
+          !dismissedNextUpKeys.has(contentId) &&
+          !watchProgressRepository.isHiddenForContinueWatching?.(contentId)
+        );
       });
       if (!activeCandidates.length) {
         return [];
@@ -176,6 +182,7 @@ export function createHomeScreenMethods26() {
             updatedAt: Number(progressEntry?.updatedAt || Date.now()),
             seedUpdatedAt: Number(progressEntry?.updatedAt || 0) || 0,
             seedSeason: Number(progressEntry?.season || 0) || null,
+            seedEpisode: Number(progressEntry?.episode || 0) || null,
             isNextUp: true,
             shufflePlayback: shuffleSettings.enabled,
             ...releaseState,

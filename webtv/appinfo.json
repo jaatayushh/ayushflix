@@ -1,11 +1,11 @@
 {
   "id": "space.nuvio.webos",
-  "version": "3.4.0",
+  "version": "3.5.0",
   "vendor": "jaatayushh",
   "type": "web",
   "main": "index.html",
-  "title": "Ayushflix",
-  "appDescription": "Ayushflix for LG webOS Smart TVs.",
+  "title": "Ayushflix TV",
+  "appDescription": "Bring your sources together in one TV library.",
   "keywords": ["streaming", "video", "media", "tv"],
   "category": "entertainment",
   "icon": "icon.png",
@@ -24,6 +24,8 @@
     "externalinput.query",
     "profile.query",
     "settings.query",
-    "systemconfig.query"
+    "systemconfig.query",
+    "activity.operation",
+    "applicationinstall.devmode"
   ]
 }

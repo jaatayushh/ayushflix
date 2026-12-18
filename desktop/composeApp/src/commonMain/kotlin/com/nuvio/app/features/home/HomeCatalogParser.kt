@@ -37,12 +37,12 @@ internal object HomeCatalogParser {
                 val meta = element as? JsonObject ?: continue
                 val id = meta.string("id")
                 val type = meta.string("type")
-                val rawName = meta.string("name")
+                val rawName = meta.string("name")?.trim()
+                val name = rawName?.let(com.nuvio.app.core.util::cleanMediaTitle)?.takeIf { it.isNotBlank() }
 
-                if (id.isNullOrBlank() || type.isNullOrBlank() || rawName.isNullOrBlank()) {
+                if (id.isNullOrBlank() || type.isNullOrBlank() || name.isNullOrBlank()) {
                     continue
                 }
-                val name = com.nuvio.app.core.util.cleanMediaTitle(rawName)
 
                 val landscapePoster = meta.string("landscapePoster")?.takeIf { it.isNotBlank() }
                 val item = MetaPreview(

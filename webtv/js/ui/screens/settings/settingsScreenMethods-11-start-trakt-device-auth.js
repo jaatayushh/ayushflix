@@ -1,5 +1,6 @@
 /* eslint-disable no-unused-vars */
 import * as internals from "./settingsScreenContext.js";
+import { ensureQrCodeLibrary } from "../../../core/qr/qrCodeGenerator.js";
 
 export function createSettingsScreenMethods11() {
   const {
@@ -193,7 +194,7 @@ export function createSettingsScreenMethods11() {
             this.traktStatusMessage =
               option.id === TraktLibrarySourceMode.TRAKT
                 ? t("trakt_library_source_trakt_selected", {}, "Trakt library selected")
-                : t("trakt_library_source_nuvio_selected", {}, "Nuvio library selected");
+                : t("trakt_library_source_nuvio_selected", {}, "Ayushflix library selected");
           }
         });
       });
@@ -209,7 +210,7 @@ export function createSettingsScreenMethods11() {
             this.traktStatusMessage =
               option.id === WatchProgressSource.TRAKT
                 ? t("trakt_watch_progress_trakt_selected", {}, "Watch progress source set to Trakt")
-                : t("trakt_watch_progress_nuvio_selected", {}, "Watch progress source set to Nuvio Sync");
+                : t("trakt_watch_progress_nuvio_selected", {}, "Watch progress source set to Ayushflix Sync");
           }
         });
       });
@@ -281,6 +282,13 @@ export function createSettingsScreenMethods11() {
         `;
     },
     renderTraktAwaitingApproval(userCode, remainingMs) {
+      if (typeof globalThis.qrcode !== "function") {
+        void ensureQrCodeLibrary()
+          .then(() => {
+            if (this.isMounted) void this.render({ refreshModel: false });
+          })
+          .catch(() => {});
+      }
       const qrDataUrl = createTraktQrDataUrl(userCode);
       return `
           <p class="settings-trakt-body-copy">${escapeHtml(t("trakt_awaiting_instruction", {}, "Go to trakt.tv/activate and enter this code:"))}</p>

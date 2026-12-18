@@ -1,4 +1,10 @@
-import { mirrorWatchTargets, findServerEpisode } from "./serverWatchedMatcher.js";
+import {
+  mirrorWatchTargets,
+  findServerEpisode,
+  watchedExternalIds,
+  externalIdsMatch,
+  externalIdsWithConversions
+} from "./serverWatchedMatcher.js";
 import {
   serverUserState,
   projectServerUserState,
@@ -20,16 +26,24 @@ import { ProfileManager } from "../../core/profile/profileManager.js";
 import { Platform } from "../../platform/index.js";
 import { TizenCapabilities } from "../../platform/tizen/tizenCapabilities.js";
 import { I18n } from "../../i18n/index.js";
+import {
+  AUDIO_CHANNEL_LABELS,
+  AUDIO_TAG_LABELS,
+  QUALITY_LABELS,
+  VISUAL_TAG_LABELS
+} from "../../core/debrid/debridStreamPresentationHelpers-01-resolution-labels.js";
 const PAGE_SIZE = 100;
 const LIST_FIELDS =
   "ProviderIds,Overview,MediaSources,MediaStreams,Genres,DateCreated,UserData,Path";
 const refs = new Map();
 const genreScopes = new Map();
 const titleNames = new Map();
+const titleIds = new Map();
 globalThis.document?.addEventListener?.("nuvio:media-servers-changed", () => {
   refs.clear();
   genreScopes.clear();
   titleNames.clear();
+  titleIds.clear();
 });
 const key = (id) => encodeURIComponent(String(id));
 // Emby spells provider keys inconsistently ("Imdb" for movies, "IMDB" for series).
@@ -38,6 +52,13 @@ const providerId = (ids, name) => {
   const match = Object.keys(ids || {}).find((entry) => entry.toLowerCase() === wanted);
   return match ? ids[match] : undefined;
 };
+// Android sends every id the title carries in one Emby request, so a server
+// that stored only one provider id still finds the item.
+const providerLookup = (ids = {}) =>
+  ["imdb", "tmdb", "tvdb"]
+    .filter((name) => ids[name])
+    .map((name) => `${name}.${ids[name]}`)
+    .join(",");
 const profile = () => String(ProfileManager.getActiveProfileId() || "1");
 export const isMediaServerBase = (base) => String(base || "").startsWith("nuvio-server://");
 export const parseServerItem = (id) => {
@@ -169,6 +190,134 @@ async function get(connection, kind, itemId, query = {}, signal) {
     signal
   });
 }
+// Android ServerResultValues/ReleaseNameValues: a media server's own words for
+// its video and audio streams become the tags the stream templates show.
+function standardLines(width, height) {
+  const lines = Math.max(Number(height) || 0, Math.round(((Number(width) || 0) * 9) / 16));
+  if (lines <= 0) {
+    return null;
+  }
+  return [4320, 2160, 1440, 1080, 720, 576, 480].find((value) => lines >= value * 0.9) || lines;
+}
+
+function serverVideoCodec(codec) {
+  const value = String(codec || "")
+    .trim()
+    .toLowerCase();
+  if (value === "h264" || value === "avc") return "AVC";
+  if (value === "hevc" || value === "h265") return "HEVC";
+  if (value === "av1") return "AV1";
+  return value ? value.toUpperCase() : null;
+}
+
+function serverVisualTags(video = {}) {
+  const text =
+    `${video.DisplayTitle || ""} ${video.VideoRange || ""} ${video.VideoRangeType || ""}`.toUpperCase();
+  const tags = [];
+  if (/DOVI|DOLBY\s*VISION|\bDV\b/.test(text)) tags.push("DV");
+  if (/HDR10\+|HDR10PLUS/.test(text)) tags.push("HDR10_PLUS");
+  else if (/HDR10/.test(text)) tags.push("HDR10");
+  else if (/HLG/.test(text)) tags.push("HLG");
+  else if (/\bHDR\b/.test(text)) tags.push("HDR");
+  if (/10\s*BIT|10BIT/.test(text)) tags.push("TEN_BIT");
+  return tags;
+}
+
+function serverAudioTags(audio = {}) {
+  const text =
+    `${audio.DisplayTitle || ""} ${audio.Codec || ""} ${audio.Profile || ""}`.toUpperCase();
+  const tags = [];
+  if (/ATMOS/.test(text)) tags.push("ATMOS");
+  if (/TRUEHD/.test(text)) tags.push("TRUEHD");
+  if (/DTS[-\s]?HD[-\s]?MA/.test(text)) tags.push("DTS_HD_MA");
+  else if (/DTS[-\s]?HD/.test(text)) tags.push("DTS_HD");
+  else if (/DTS[-\s]?X/.test(text)) tags.push("DTS_X");
+  else if (/\bDTS\b/.test(text)) tags.push("DTS");
+  if (/EAC3|E-AC-3|DD\+|DOLBY\s*DIGITAL\s*PLUS/.test(text)) tags.push("DD_PLUS");
+  else if (/AC3|AC-3|DOLBY\s*DIGITAL/.test(text)) tags.push("DD");
+  if (/FLAC/.test(text)) tags.push("FLAC");
+  if (/OPUS/.test(text)) tags.push("OPUS");
+  if (/AAC/.test(text)) tags.push("AAC");
+  return tags;
+}
+
+function serverAudioChannels(audio = {}) {
+  const layout = String(audio.ChannelLayout || "").toUpperCase();
+  if (layout.includes("7.1")) return ["CH_7_1"];
+  if (layout.includes("6.1")) return ["CH_6_1"];
+  if (layout.includes("5.1")) return ["CH_5_1"];
+  if (layout.includes("2.0") || layout.includes("STEREO")) return ["CH_2_0"];
+  const channels = Number(audio.Channels || 0);
+  if (channels >= 8) return ["CH_7_1"];
+  if (channels >= 6) return ["CH_5_1"];
+  if (channels === 2) return ["CH_2_0"];
+  return [];
+}
+
+const SERVER_LANGUAGE_CODES = {
+  eng: "en",
+  ita: "it",
+  spa: "es",
+  fra: "fr",
+  fre: "fr",
+  deu: "de",
+  ger: "de",
+  por: "pt",
+  pol: "pl",
+  ces: "cs",
+  cze: "cs",
+  jpn: "ja",
+  kor: "ko",
+  zho: "zh",
+  chi: "zh",
+  heb: "he"
+};
+
+function serverLanguages(audio = {}) {
+  const raw = String(audio.Language || "")
+    .trim()
+    .toLowerCase();
+  if (!raw) return [];
+  const language = SERVER_LANGUAGE_CODES[raw] || raw.split("-")[0];
+  return language && language !== "und" ? [language] : [];
+}
+
+function serverQuality(filename, title) {
+  const text = `${filename || ""} ${title || ""}`;
+  if (/REMUX/i.test(text)) return "BLURAY_REMUX";
+  if (/BLU[-\s]?RAY|BDRIP/i.test(text)) return "BLURAY";
+  if (/WEB[-\s]?DL/i.test(text)) return "WEB_DL";
+  if (/WEBRIP|WEB[-\s]?RIP/i.test(text)) return "WEBRIP";
+  if (/HDTV/i.test(text)) return "HDTV";
+  return null;
+}
+
+function serverStreamFormat(connection, item, source) {
+  const video = source.MediaStreams?.find((stream) => stream.Type === "Video") || {};
+  const audio = source.MediaStreams?.find((stream) => stream.Type === "Audio") || {};
+  const filename = source.Path?.split(/[\\/]/).pop() || null;
+  const resolution = standardLines(video.Width, video.Height);
+  const bitrate = Number(source.Bitrate || video.BitRate || 0);
+  return {
+    service: connection.providerId === "emby" ? "Emby" : "Jellyfin",
+    server: connection.name,
+    source: connection.name,
+    filename,
+    bitrateKbps: bitrate > 0 ? Math.round(bitrate / 1000) : null,
+    parsed: {
+      parsedTitle: source.Name || item.Name || null,
+      year: item.ProductionYear || null,
+      resolution: resolution ? `${resolution}p` : null,
+      codec: serverVideoCodec(video.Codec),
+      quality: QUALITY_LABELS[serverQuality(filename, source.Name || item.Name)] || null,
+      hdr: serverVisualTags(video).map((tag) => VISUAL_TAG_LABELS[tag] || tag),
+      audio: serverAudioTags(audio).map((tag) => AUDIO_TAG_LABELS[tag] || tag),
+      channels: serverAudioChannels(audio).map((tag) => AUDIO_CHANNEL_LABELS[tag] || tag),
+      languages: serverLanguages(audio)
+    }
+  };
+}
+
 function playableSources(item) {
   return item?.IsMissing
     ? []
@@ -185,7 +334,7 @@ export function buildServerDeviceProfile({ allowDirectPlay = true } = {}) {
       ? "h264,hevc,av1"
       : "h264,hevc";
   return {
-    Name: "Nuvio Smart TV",
+    Name: "Ayushflix Smart TV",
     MaxStreamingBitrate: 120000000,
     DirectPlayProfiles: [
       // TV native pipelines support these formats even when HTML canPlayType underreports them.
@@ -348,6 +497,7 @@ export const MediaServerRepository = {
     refs.clear();
     genreScopes.clear();
     titleNames.clear();
+    titleIds.clear();
     globalThis.document?.dispatchEvent?.(new CustomEvent("nuvio:media-servers-changed"));
   },
   addons() {
@@ -605,14 +755,12 @@ export const MediaServerRepository = {
       if (!ref) {
         const match = String(videoId).match(/^(tt\d+|tmdb:\d+)(?::(\d+):(\d+))?$/);
         if (!match) return { status: "success", data: [] };
-        const external = match[1].startsWith("tt")
-          ? { name: "Imdb", id: match[1] }
-          : { name: "Tmdb", id: match[1].slice(5) };
+        const parsedIds = watchedExternalIds({ videoId: match[1] });
         const scopes = connection.libraries.filter(
           (library) => library.selected && (library.kind === type || library.kind === "mixed")
         );
         if (!scopes.length) return { status: "success", data: [] };
-        const lookup = async (query) => {
+        const lookup = async (query, ids) => {
           const matches = await Promise.all(
             scopes.map((library) =>
               get(
@@ -635,15 +783,16 @@ export const MediaServerRepository = {
             matches.flatMap((result) => result?.Items || []).map((item) => [item.Id, item])
           );
           // A title narrows the search; only provider identity can authorize playback.
-          return [...unique.values()].filter(
-            (item) => String(providerId(item.ProviderIds, external.name) || "") === external.id
+          return [...unique.values()].filter((item) =>
+            externalIdsMatch(ids, watchedExternalIds(item))
           );
         };
-        let exact = await lookup({ anyProviderIdEquals: `${external.name}.${external.id}` });
+        let exact = await lookup({ anyProviderIdEquals: providerLookup(parsedIds) }, parsedIds);
         if (!exact.length && !signal?.aborted && profile() === pid) {
           const titleKey = `${pid}:${type}:${match[1]}`;
           let title = titleNames.get(titleKey);
-          if (!title) {
+          let ids = titleIds.get(titleKey);
+          if (!title || !ids) {
             const { metaRepository } = await import("../repository/metaRepository.js");
             let timer;
             try {
@@ -659,16 +808,31 @@ export const MediaServerRepository = {
                   ])
                 )?.data;
               title = String(meta?.name || "").trim();
+              ids = await externalIdsWithConversions({
+                ...(meta || {}),
+                videoId: match[1],
+                episode: type === "movie" ? null : 0
+              });
+              if (!Object.keys(ids).length) ids = parsedIds;
               if (title) {
-                if (titleNames.size >= 200) titleNames.delete(titleNames.keys().next().value);
+                if (titleNames.size >= 200) {
+                  const oldest = titleNames.keys().next().value;
+                  titleNames.delete(oldest);
+                  titleIds.delete(oldest);
+                }
                 titleNames.set(titleKey, title);
+                titleIds.set(titleKey, ids);
               }
             } finally {
               clearTimeout(timer);
             }
           }
-          if (title && !signal?.aborted && profile() === pid)
-            exact = await lookup({ searchTerm: title });
+          if (!signal?.aborted && profile() === pid) {
+            const query = providerLookup(ids);
+            if (query && query !== providerLookup(parsedIds))
+              exact = await lookup({ anyProviderIdEquals: query }, ids);
+            if (!exact.length && title) exact = await lookup({ searchTerm: title }, ids);
+          }
         }
         if (exact.length !== 1) return { status: "success", data: [] };
         let itemId = exact[0].Id;
@@ -709,6 +873,7 @@ export const MediaServerRepository = {
           clientResolve: { mediaServer: { ...ref, mediaSourceId: source.Id } },
           serverUserState: serverUserState(item),
           behaviorHints: { filename: source.Path?.split(/[\\/]/).pop(), videoSize: source.Size },
+          serverFormat: serverStreamFormat(connection, item, source),
           serverItem: ref
         };
       });

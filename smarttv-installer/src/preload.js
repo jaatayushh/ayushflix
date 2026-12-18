@@ -1,0 +1,18 @@
+const { contextBridge, ipcRenderer } = require("electron");
+
+contextBridge.exposeInMainWorld("installer", {
+  run: (platform, action, options) => ipcRenderer.invoke("installer:run", { platform, action, options }),
+  getConfig: () => ipcRenderer.invoke("installer:getConfig"),
+  getRecentReleases: (platform) => ipcRenderer.invoke("installer:getRecentReleases", platform),
+  discoverDevices: () => ipcRenderer.invoke("installer:discoverDevices"),
+  getLgDevices: () => ipcRenderer.invoke("installer:getLgDevices"),
+  getLgDevMode: (deviceName) => ipcRenderer.invoke("installer:getLgDevMode", deviceName),
+  renewLgDevMode: (deviceName) => ipcRenderer.invoke("installer:renewLgDevMode", deviceName),
+  deleteLgDevice: (deviceName) => ipcRenderer.invoke("installer:deleteLgDevice", deviceName),
+  onLog: (callback) => ipcRenderer.on("installer:log", (event, payload) => callback(payload)),
+  startSamsungLogs: (ip) => ipcRenderer.invoke("installer:startSamsungLogs", ip),
+  startLgLogs: (ip, deviceName) => ipcRenderer.invoke("installer:startLgLogs", ip, deviceName),
+  saveText: (text, defaultName) => ipcRenderer.invoke("installer:saveText", text, defaultName),
+  copyText: (text) => ipcRenderer.invoke("installer:copyText", text),
+  selectFile: () => ipcRenderer.invoke("installer:selectFile")
+});

@@ -5,7 +5,7 @@
     <string name="theme_arctic_blue">Arctic Blue</string>
     <string name="theme_graphite">Graphite</string>
     <string name="profile_choose_background">Choose Profile Background</string>
-    <string name="profile_background_member_note">Custom background URLs can be configured from the Nuvio web panel.</string>
+    <string name="profile_background_member_note">Custom background URLs can be configured from the Ayushflix web panel.</string>
     <string name="profile_background_normal">Normal</string>
     <string name="profile_background_custom">Custom</string>
     <string name="about_licenses_attributions_subtitle">Data sources, acknowledgements, and platform licenses</string>
@@ -49,20 +49,20 @@
     <string name="addons_configure">Configure addon</string>
     <string name="addons_delete">Delete addon</string>
     <string name="addons_delete_confirm_title">Delete addon?</string>
-    <string name="addons_appstore_add_description">Bring your library into Nuvio with the addons you use.</string>
+    <string name="addons_appstore_add_description">Bring your library into Ayushflix with the addons you use.</string>
     <string name="addons_appstore_empty_subtitle">Add an addon to start building your library.</string>
-    <string name="addons_appstore_empty_title">Make Nuvio yours.</string>
+    <string name="addons_appstore_empty_title">Make Ayushflix yours.</string>
     <string name="addons_appstore_input_placeholder">Addon URL</string>
     <string name="addons_appstore_install_button">Add Addon</string>
     <string name="store_empty_unavailable_title">Nothing here yet</string>
     <string name="store_empty_unavailable_message">Your current addons don’t have anything to show here.</string>
-    <string name="addons_empty_subtitle">Add a manifest URL to start loading catalogs, metadata, streams or subtitles into Nuvio.</string>
+    <string name="addons_empty_subtitle">Add a manifest URL to start loading catalogs, metadata, streams or subtitles into Ayushflix.</string>
     <string name="addons_empty_title">No addons installed yet.</string>
     <string name="addons_error_enter_url">Enter an addon URL.</string>
     <string name="addons_input_placeholder">Addon URL</string>
     <string name="addons_install_button">Install Addon</string>
     <string name="addons_tracking_consent_title">Tracking addon</string>
-    <string name="addons_tracking_consent_body">%1$s is a tracking addon. Nuvio will send it your activity: what you play, pause and stop with the playback position, what you add to or remove from your library, and what you mark as watched or unwatched. This data leaves Nuvio and is handled by the addon's developer and the service it connects to.</string>
+    <string name="addons_tracking_consent_body">%1$s is a tracking addon. Ayushflix will send it your activity: what you play, pause and stop with the playback position, what you add to or remove from your library, and what you mark as watched or unwatched. This data leaves Ayushflix and is handled by the addon's developer and the service it connects to.</string>
     <string name="addons_tracking_consent_checkbox">I agree to share my watch activity and library with this addon</string>
     <string name="addons_loading_manifest_details">Loading manifest details...</string>
     <string name="addons_modal_checking_message">Validating the manifest URL and loading addon details before install.</string>
@@ -169,7 +169,7 @@
     <string name="collections_editor_tmdb_list_helper">Example: https://www.themoviedb.org/list/8504994 or 8504994.</string>
     <string name="collections_editor_tmdb_person_helper">Example: https://www.themoviedb.org/person/31-tom-hanks or 31.</string>
     <string name="collections_editor_tmdb_display_title">Display title</string>
-    <string name="collections_editor_tmdb_title_helper">Shown as the row/tab name. If blank, Nuvio creates one from the source.</string>
+    <string name="collections_editor_tmdb_title_helper">Shown as the row/tab name. If blank, Ayushflix creates one from the source.</string>
     <string name="collections_editor_tmdb_title_placeholder">Marvel Movies, Netflix Originals, Pixar</string>
     <string name="collections_editor_tmdb_person_title_placeholder">Tom Hanks Movies, Favorite Actors</string>
     <string name="collections_editor_tmdb_director_title_placeholder">Christopher Nolan Movies, Favorite Directors</string>
@@ -339,7 +339,7 @@
     <string name="collections_pinned">Pinned</string>
     <string name="collections_tab_all">All</string>
     <string name="collections_your_collections">Your Collections</string>
-    <string name="compose_about_based_on_version_format">Based on Nuvio %1$s</string>
+    <string name="compose_about_based_on_version_format">Based on Ayushflix %1$s</string>
     <string name="compose_about_made_with">Made with ❤️ by jaatayushh</string>
     <string name="compose_about_version_format">Version %1$s (%2$s)</string>
     <string name="compose_action_off">Off</string>
@@ -362,7 +362,7 @@
     <string name="compose_auth_link_code_expired">This code expired.</string>
     <string name="compose_auth_link_creating_code">Creating code…</string>
     <string name="compose_auth_link_failed">Link sign-in failed.</string>
-    <string name="compose_auth_link_open">Approve in Settings → Account</string>
+    <string name="compose_auth_link_open">Open jaatayushh.github.io/ayushflix/link</string>
     <string name="compose_auth_link_open_failed">Couldn't open the link.</string>
     <string name="compose_auth_link_sign_in">Sign In with Link</string>
     <string name="compose_auth_link_signing_in">Signing in…</string>
@@ -467,6 +467,8 @@
     <string name="compose_player_chapter_remaining">%1$s left</string>
     <string name="compose_player_panel_streams">Streams</string>
     <string name="compose_player_playback_error">Playback error</string>
+    <string name="compose_player_play_without_audio">Play anyway without audio</string>
+    <string name="compose_player_audio_unavailable_hint">The audio track of this stream cannot be decrypted because its DRM key is missing. You can still watch the video without audio.</string>
     <string name="compose_player_playing">Playing</string>
     <string name="compose_player_go_back">Go back</string>
     <string name="compose_player_reload">Reload</string>
@@ -526,6 +528,7 @@
     <string name="compose_settings_page_debrid">Connected Services</string>
     <string name="compose_settings_page_homescreen">Home Layout</string>
     <string name="compose_settings_page_hover_preview">Hover Preview</string>
+    <string name="compose_settings_page_catalogs">Catalogs</string>
     <string name="compose_settings_page_integrations">Integrations</string>
     <string name="compose_settings_page_licenses_attributions">Licenses &amp; Attribution</string>
     <string name="compose_settings_page_mdblist_ratings">MDBList Ratings</string>
@@ -575,15 +578,17 @@
     <string name="settings_advanced_section_controller">CONTROLLER</string>
     <string name="settings_advanced_section_cache">CACHE</string>
     <string name="settings_advanced_remember_last_profile">Remember Last Profile</string>
-    <string name="settings_advanced_remember_last_profile_description">Remember last selected profile at startup</string>
+    <string name="settings_advanced_remember_last_profile_description">Open the last selected profile at startup. A locked profile still asks for its PIN.</string>
     <string name="settings_advanced_opengl_renderer">Use OpenGL renderer</string>
-    <string name="settings_advanced_opengl_renderer_description">May fix interface stutter or flicker with NVIDIA G-SYNC and some high-refresh-rate displays. Restart Nuvio to apply.</string>
+    <string name="settings_advanced_opengl_renderer_description">May fix interface stutter or flicker with NVIDIA G-SYNC and some high-refresh-rate displays. Restart Ayushflix to apply.</string>
     <string name="settings_advanced_opengl_renderer_external_description">The interface renderer is controlled by SKIKO_RENDER_API or skiko.renderApi. Remove that override to change it here.</string>
     <string name="settings_advanced_sentry_reports">Sentry Crash Reports</string>
     <string name="settings_advanced_sentry_reports_subtitle">Send crash and ANR reports with safe context. On by default.</string>
     <string name="settings_advanced_sentry_reports_subtitle_desktop">Send crash reports with safe diagnostic context. On by default.</string>
     <string name="settings_advanced_discord_rich_presence">Discord Rich Presence</string>
     <string name="settings_advanced_discord_rich_presence_description">Show what you're browsing or watching on your Discord profile. Off by default.</string>
+    <string name="settings_advanced_controller_input">Controller Input</string>
+    <string name="settings_advanced_controller_input_description">Use a gamepad to navigate and control playback. Turn this off if another app maps your controller to keyboard shortcuts.</string>
     <string name="settings_advanced_controller_sounds">Controller &amp; Keyboard Sounds</string>
     <string name="settings_advanced_controller_sounds_description">Play audio feedback during keyboard and controller navigation.</string>
     <string name="sentry_enable_dialog_title">Turn on crash reports?</string>
@@ -604,7 +609,7 @@
     <string name="sentry_turn_off">Turn off</string>
     <string name="sentry_turn_on">Turn on</string>
     <string name="settings_advanced_clear_cw_cache">Clear Continue Watching Cache</string>
-    <string name="settings_advanced_clear_cw_cache_subtitle">Remove cached Continue Watching data and refresh watch progress</string>
+    <string name="settings_advanced_clear_cw_cache_subtitle">Remove cached Continue Watching data, refresh watch progress and check the calendar schedules again</string>
     <string name="settings_advanced_clear_cw_cache_done">Cache cleared</string>
     <string name="settings_licenses_attributions_section_app">APP LICENSE</string>
     <string name="settings_licenses_attributions_section_data">DATA &amp; SERVICES</string>
@@ -678,6 +683,7 @@
     <string name="downloads_status_downloading">Downloading • %1$s</string>
     <string name="downloads_status_failed">Failed</string>
     <string name="downloads_status_paused">Paused • %1$s</string>
+    <string name="downloads_torrent_waiting">Waiting for another download from this torrent</string>
     <string name="downloads_watched_count">%1$d watched</string>
     <plurals name="downloads_episodes">
         <item quantity="one">%1$d episode</item>
@@ -688,6 +694,7 @@
         <item quantity="other">%1$d titles</item>
     </plurals>
     <string name="episodes_cd_watched">Watched</string>
+    <string name="cd_in_library">In library</string>
     <string name="episodes_unavailable">Unavailable</string>
     <string name="episodes_season">Season %1$d</string>
     <string name="episodes_specials">Specials</string>
@@ -716,7 +723,7 @@
     <string name="settings_appearance_amoled_description">Use pure black backgrounds for OLED screens.</string>
     <string name="settings_appearance_app_icon">App Icon</string>
     <string name="settings_appearance_app_icon_arctic_blue">Arctic Blue</string>
-    <string name="settings_appearance_app_icon_android_confirmation_message">Changing to %1$s requires restarting Nuvio. Tap OK to continue.</string>
+    <string name="settings_appearance_app_icon_android_confirmation_message">Changing to %1$s requires restarting Ayushflix. Tap OK to continue.</string>
     <string name="settings_appearance_app_icon_android_confirmation_title">Change App Icon?</string>
     <string name="settings_appearance_app_icon_change_failed">The icon could not be changed. Please try again.</string>
     <string name="settings_appearance_app_icon_copper">Copper</string>
@@ -790,6 +797,7 @@
     <string name="settings_homescreen_selected_count">%1$d of %2$d selected</string>
     <string name="settings_homescreen_show_hero">Show Hero Section</string>
     <string name="settings_homescreen_show_hero_description">Display hero carousel at top of home.</string>
+    <string name="settings_homescreen_background_mode_description">Choose how the hero artwork blends into the Home background.</string>
     <string name="layout_hide_unreleased">Hide Unreleased Content</string>
     <string name="layout_hide_unreleased_sub">Hide movies and shows that haven't been released yet.</string>
     <string name="layout_catalog_type">Show Catalog Type</string>
@@ -857,6 +865,7 @@
     <string name="settings_poster_animated_artwork_always">Always</string>
     <string name="settings_poster_animated_artwork_on_hover">On hover</string>
     <string name="settings_poster_animated_artwork_off">Off</string>
+    <string name="settings_poster_show_library_badge">Show \"In library\" badge</string>
     <string name="settings_poster_landscape_mode">Landscape Posters</string>
     <string name="settings_poster_live_preview">Live Preview</string>
     <string name="settings_poster_option_with_value">%1$s (%2$s)</string>
@@ -895,7 +904,11 @@
     <string name="settings_continue_watching_resume_prompt_title">Resume prompt on launch</string>
     <string name="settings_continue_watching_blur_next_up_description">Blur unwatched episode thumbnails in Continue Watching to avoid spoilers.</string>
     <string name="settings_continue_watching_blur_next_up_title">Blur Unwatched in Continue Watching</string>
+    <string name="settings_continue_watching_blur_calendar_title">Blur Unwatched in Calendar</string>
+    <string name="settings_continue_watching_calendar_only_description">Poster cards do not show episode thumbnails, so this applies only to the episode calendar.</string>
     <string name="settings_continue_watching_show_unaired_next_up_description">Include upcoming episodes in Continue Watching before they air.</string>
+    <string name="settings_continue_watching_show_premieres_title">Show Premieres in Continue Watching</string>
+    <string name="settings_continue_watching_show_premieres_description">Show the first episode of new series from your library in Continue Watching.</string>
     <string name="settings_continue_watching_show_unaired_next_up_title">Show Unaired Next Up Episodes</string>
     <string name="settings_continue_watching_section_sort_order">SORT ORDER</string>
     <string name="settings_continue_watching_sort_mode_title">Sort Order</string>
@@ -930,6 +943,7 @@
     <string name="settings_continue_watching_up_next_title">Next Up From Furthest Episode</string>
     <string name="settings_continue_watching_use_episode_thumbnails_description">Prefer episode thumbnails when available.</string>
     <string name="settings_continue_watching_use_episode_thumbnails_title">Prefer Episode Thumbnails in Continue Watching</string>
+    <string name="settings_continue_watching_use_episode_thumbnails_calendar_title">Prefer Episode Thumbnails in Calendar</string>
     <string name="settings_content_discovery_section_home">HOME</string>
     <string name="settings_content_discovery_section_sources">SOURCES</string>
     <string name="settings_content_discovery_section_search">SEARCH</string>
@@ -941,6 +955,7 @@
     <string name="settings_content_discovery_homescreen_description">Adjust home layout, content visibility, and poster behavior</string>
     <string name="settings_content_discovery_meta_screen_description">Settings for the detail and episode screens.</string>
     <string name="settings_content_discovery_collections_description">Create custom catalog groupings with folders shown on Home.</string>
+    <string name="settings_content_discovery_catalogs_description">Choose, rename, and reorder the catalogs and collections shown on Home.</string>
     <string name="settings_integrations_section_title">INTEGRATIONS</string>
     <string name="settings_integrations_tmdb_description">Metadata enrichment controls</string>
     <string name="settings_integrations_mdblist_description">External ratings providers</string>
@@ -1064,6 +1079,7 @@
     <string name="settings_meta_details_description">Runtime, status, release, language, and related info.</string>
     <string name="settings_meta_hero_trailer_playback">Hero Trailer Playback</string>
     <string name="settings_meta_hero_trailer_playback_description">Play trailer previews in the metadata hero when a trailer is available.</string>
+    <string name="settings_meta_hero_trailer_playback_description_direct_only">Play trailer previews in the metadata hero when a trailer is available. Requires a meta addon that returns direct trailer streams, YouTube trailers are not supported in this version.</string>
     <string name="settings_meta_episode_cards">Episode Cards</string>
     <string name="settings_meta_episode_cards_description">Choose how episodes are rendered on the metadata screen.</string>
     <string name="settings_meta_episode_style_horizontal">Horizontal</string>
@@ -1089,18 +1105,10 @@
     <string name="settings_meta_tab_layout_description">Group sections into tabs like the TV app. Assign up to 3 sections per tab group.</string>
     <string name="settings_meta_trailers">Trailers</string>
     <string name="settings_meta_trailers_description">Trailer rail and playback shortcuts.</string>
-    <string name="settings_notifications_disabled_in_app">Notifications are currently disabled in Nuvio.</string>
     <string name="settings_notifications_episode_release_alerts">Episode release alerts</string>
     <string name="settings_notifications_episode_release_alerts_description">Schedule local notifications when a new episode for a saved show becomes available.</string>
-    <string name="settings_notifications_permission_disabled">System notifications are disabled for Nuvio. Enable them to receive alerts and test notifications.</string>
-    <string name="settings_notifications_scheduled_count">%1$d release alerts are currently scheduled on this device.</string>
+    <string name="settings_notifications_permission_disabled">System notifications are disabled for Ayushflix. Enable them to receive alerts and test notifications.</string>
     <string name="settings_notifications_section_alerts">ALERTS</string>
-    <string name="settings_notifications_section_test">TEST</string>
-    <string name="settings_notifications_send_test">Send Test Notification</string>
-    <string name="settings_notifications_sending_test">Sending Test Notification...</string>
-    <string name="settings_notifications_test_for_title">Send a local test notification for %1$s.</string>
-    <string name="settings_notifications_test_requires_saved_show">Save a show to your library first to test notifications.</string>
-    <string name="settings_notifications_test_title">Test notification</string>
     <string name="community_section_title">Community</string>
     <string name="community_section_description">See the people building and supporting Ayushflix across Mobile, TV, and Web.</string>
     <string name="community_membership_title">Ayushflix Supporter Membership</string>
@@ -1110,7 +1118,7 @@
     <string name="community_membership_thank_you">Thank you.</string>
     <string name="community_membership_supporter_since">Supporter since %1$s.</string>
     <string name="community_membership_connected_title">Patreon is connected</string>
-    <string name="community_membership_connected_description">No active Nuvio tier was found on this Patreon account. View the available options or refresh after changing your Patreon membership.</string>
+    <string name="community_membership_connected_description">No active Ayushflix tier was found on this Patreon account. View the available options or refresh after changing your Patreon membership.</string>
     <string name="community_membership_manage">Manage membership</string>
     <string name="community_membership_refresh">Refresh</string>
     <string name="community_membership_refreshing">Refreshing</string>
@@ -1185,6 +1193,11 @@
     <string name="settings_playback_external_player">External Player</string>
     <string name="settings_playback_external_player_app">External Player App</string>
     <string name="settings_playback_external_player_description_android">Open new playback with Android&apos;s default video app or system chooser.</string>
+    <string name="settings_playback_external_player_install">Choose a custom player under External Player App to enable external playback.</string>
+    <string name="settings_playback_external_player_custom">Choose custom player…</string>
+    <string name="settings_playback_external_player_invalid">Choose a video player application or executable file.</string>
+    <string name="settings_playback_external_player_description_desktop">Keep Ayushflix open to track watch progress in mpv, IINA and VLC.</string>
+    <string name="settings_playback_external_player_basic">Video only · No watch progress</string>
     <string name="settings_playback_external_player_description_ios">Open new playback with the selected installed player.</string>
     <string name="settings_playback_external_player_forward_subtitles">Forward Subtitles to External Player</string>
     <string name="settings_playback_external_player_forward_subtitles_description">Fetch addon subtitles in your preferred language and pass them to the external player.</string>
@@ -1440,7 +1453,7 @@
     <string name="settings_trakt_disconnect">Disconnect</string>
     <string name="settings_trakt_device_code_copied">Code copied.</string>
     <string name="settings_trakt_device_finish_sign_in">Enter this code on Trakt</string>
-    <string name="settings_trakt_device_instructions">Open the link and enter this code to approve Nuvio. This screen will update automatically.</string>
+    <string name="settings_trakt_device_instructions">Open the link and enter this code to approve Ayushflix. This screen will update automatically.</string>
     <string name="settings_trakt_failed_open_browser">Failed to open browser</string>
     <string name="settings_trakt_features">FEATURES</string>
     <string name="settings_trakt_finish_sign_in">Finish connection approval</string>
@@ -1498,7 +1511,7 @@
     <string name="settings_simkl_finish_sign_in">Finish connection approval</string>
     <string name="settings_simkl_pin_code_copied">Code copied.</string>
     <string name="settings_simkl_pin_finish_sign_in">Enter this code on Simkl</string>
-    <string name="settings_simkl_pin_instructions">Open Simkl PIN and enter this code to approve Nuvio. This screen will update automatically.</string>
+    <string name="settings_simkl_pin_instructions">Open Simkl PIN and enter this code to approve Ayushflix. This screen will update automatically.</string>
     <string name="settings_simkl_open_pin">Open Simkl PIN</string>
     <string name="settings_simkl_open_login">Open Simkl Login</string>
     <string name="settings_simkl_sign_in_description">Connect Simkl to sync lists, watched history, playback progress, and scrobbles.</string>
@@ -1510,9 +1523,9 @@
     <string name="settings_simkl_sync_now">Sync now</string>
     <string name="settings_simkl_sync_info_action">How syncing works</string>
     <string name="settings_simkl_sync_info_title">How Simkl syncing works</string>
-    <string name="settings_simkl_sync_info_description">Nuvio automatically checks Simkl at most once every %1$d minutes. Changes made through another app or the Simkl website may take that long to appear.</string>
+    <string name="settings_simkl_sync_info_description">Ayushflix automatically checks Simkl at most once every %1$d minutes. Changes made through another app or the Simkl website may take that long to appear.</string>
     <string name="settings_simkl_sync_info_activity">Each refresh first checks whether Simkl reports any changes and downloads only the updates. This follows Simkl’s API rules, reduces unnecessary data use, and helps keep the service stable.</string>
-    <string name="settings_simkl_sync_info_manual">Changes made in Nuvio are sent to Simkl immediately. Use Sync now whenever you want Nuvio to check for remote changes sooner.</string>
+    <string name="settings_simkl_sync_info_manual">Changes made in Ayushflix are sent to Simkl immediately. Use Sync now whenever you want Ayushflix to check for remote changes sooner.</string>
     <string name="settings_simkl_sync_info_library_statuses">Shows placed in Simkl’s On Hold or Dropped lists are hidden from Continue Watching. They remain hidden for as long as they stay in either list.</string>
     <string name="settings_simkl_sync_info_docs">Read the Simkl sync guide</string>
     <string name="settings_simkl_authorization_revoked">Simkl authorization was revoked. Connect again.</string>
@@ -1707,7 +1720,7 @@
     <string name="details_series_missing_numbers">This addon returned videos for the series, but none included season or episode numbers.</string>
     <string name="details_series_no_metadata">This addon did not provide episode metadata for this series.</string>
     <string name="details_series_unpublished">Episodes have not been published by this addon yet.</string>
-    <string name="details_servers_unreachable">Your device is online, but Nuvio could not reach required servers.</string>
+    <string name="details_servers_unreachable">Your device is online, but Ayushflix could not reach required servers.</string>
     <string name="details_show_less">Show Less</string>
     <string name="details_show_more">Show More ▾</string>
     <string name="details_writer">Writer</string>
@@ -1804,6 +1817,9 @@
     <string name="profile_remove_pin_for">Remove PIN for %1$s</string>
     <string name="profile_remove_pin_lock">Remove PIN Lock</string>
     <string name="profile_saving">Saving...</string>
+    <string name="profile_create_failed">Couldn’t create the profile. Please try again.</string>
+    <string name="profile_create_limit_reached">All profile slots are in use. Remove a profile before creating another.</string>
+    <string name="profile_create_sign_in_required">Sign in to create a profile.</string>
     <string name="profile_security">Security</string>
     <string name="profile_security_pin_disabled">Add a PIN if you want this profile locked before switching into it.</string>
     <string name="profile_security_pin_enabled">This profile is protected with a PIN.</string>
@@ -1930,9 +1946,6 @@
     <string name="library_remove_title">Remove from Library?</string>
     <string name="media_movie">Movie</string>
     <string name="notifications_channel_episode_releases_description">Alerts when a saved show's new episode is released.</string>
-    <string name="notifications_test_preview_body">Preview episode release alert.</string>
-    <string name="notifications_test_send_failed">Failed to send a test notification.</string>
-    <string name="notifications_test_sent_for">Test notification sent for %1$s.</string>
     <string name="player_unable_to_play_stream">Unable to play this stream.</string>
     <string name="player_error_stream_expired">The stream link has expired. Try a different source.</string>
     <string name="player_error_stream_removed">The stream link has expired or been removed. Try a different source.</string>
@@ -2074,6 +2087,7 @@
     <string name="details_videos">Videos</string>
     <string name="details_episode_badge_file">FILE</string>
     <string name="downloads_enqueue_missing_url">No direct stream link available</string>
+    <string name="downloads_enqueue_p2p_disabled">Turn on P2P streaming in settings to download torrents</string>
     <string name="downloads_enqueue_replaced">Replaced previous download</string>
     <string name="downloads_enqueue_started">Download started</string>
     <string name="downloads_enqueue_unsupported_format">Unsupported stream format for downloads</string>
@@ -2402,7 +2416,7 @@
     <string name="downloads_error_open_partial_file_failed">Failed to open partial download file</string>
     <string name="downloads_error_partial_file_not_open">Partial download file is not open</string>
     <string name="downloads_error_write_partial_file_failed">Failed to write partial download file</string>
-    <string name="library_local_tab_title">Nuvio Library</string>
+    <string name="library_local_tab_title">Ayushflix Library</string>
     <string name="network_connection_issue">Connection issue</string>
     <string name="network_empty_response_body">Empty response body</string>
     <string name="network_please_check_connection">Please check your connection and try again.</string>
@@ -2506,11 +2520,19 @@
     </plurals>
     <string name="cw_new_episode">New Episode</string>
     <string name="cw_new_season">New Season</string>
+    <string name="cw_premiere">Premiere</string>
+    <string name="cw_premiere_date">Premieres %1$s</string>
+    <string name="cw_premiere_today">Premieres Today</string>
+    <string name="cw_premiere_tomorrow">Premieres Tomorrow</string>
+    <plurals name="cw_premiere_in_days">
+        <item quantity="one">Premieres in %1$d Day</item>
+        <item quantity="other">Premieres in %1$d Days</item>
+    </plurals>
     <!-- Pass 4 — platform stubs and dynamic title fallbacks -->
     <string name="collections_editor_trakt_list_title_format">Trakt List %1$s</string>
     <string name="external_player_android_system">Android system player</string>
     <string name="p2p_consent_title">P2P Streaming</string>
-    <string name="p2p_consent_body">This stream uses peer-to-peer (P2P) technology. By enabling P2P, you acknowledge and agree that:\n\n• Your IP address will be visible to other peers in the network\n• You are solely responsible for the content you access\n• You confirm you have the legal right to stream this content in your jurisdiction\n• Nuvio does not host, distribute, or control any P2P content\n• Nuvio bears no liability for any legal consequences arising from your use of P2P streaming\n\nYou use this feature entirely at your own risk. P2P can be disabled anytime in Settings.</string>
+    <string name="p2p_consent_body">This stream uses peer-to-peer (P2P) technology. By enabling P2P, you acknowledge and agree that:\n\n• Your IP address will be visible to other peers in the network\n• You are solely responsible for the content you access\n• You confirm you have the legal right to stream this content in your jurisdiction\n• Ayushflix does not host, distribute, or control any P2P content\n• Ayushflix bears no liability for any legal consequences arising from your use of P2P streaming\n\nYou use this feature entirely at your own risk. P2P can be disabled anytime in Settings.</string>
     <string name="p2p_consent_enable">Enable P2P</string>
     <string name="p2p_consent_cancel">Cancel</string>
     <string name="p2p_error_unknown">Unknown torrent error</string>
@@ -2711,4 +2733,26 @@
     <string name="window_menu_window">Window</string>
     <string name="window_menu_close">Close Window</string>
     <string name="window_menu_minimize">Minimize</string>
+    <string name="calendar_title">Calendar</string>
+    <string name="calendar_today">Today</string>
+    <string name="calendar_tomorrow">Tomorrow</string>
+    <string name="calendar_yesterday">Yesterday</string>
+    <string name="calendar_updating">Updating…</string>
+    <string name="calendar_empty_title">No upcoming episodes</string>
+    <string name="calendar_empty_subtitle">New episodes of series in your library and the shows you are watching appear here</string>
+    <string name="calendar_view_month">Month</string>
+    <string name="calendar_view_agenda">Agenda</string>
+    <string name="calendar_previous_month">Previous month</string>
+    <string name="calendar_next_month">Next month</string>
+    <string name="calendar_day_empty">Nothing airing</string>
+    <string name="calendar_aired">Aired</string>
+    <string name="calendar_upcoming">Upcoming</string>
+    <string name="calendar_premiere">Premiere</string>
+    <string name="calendar_next_airing">Next: %1$s</string>
+    <plurals name="calendar_episode_count">
+        <item quantity="one">%1$d episode</item>
+        <item quantity="other">%1$d episodes</item>
+    </plurals>
+    <string name="player_android_libmpv_output_gpu_next_desc">Modern libmpv renderer with higher quality processing.</string>
+    <string name="player_android_libmpv_output_gpu_desc">Compatibility renderer for devices that have issues with GPU next.</string>
 </resources>

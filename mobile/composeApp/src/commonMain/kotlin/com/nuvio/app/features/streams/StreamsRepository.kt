@@ -37,6 +37,7 @@ object StreamsRepository {
     val uiState: StateFlow<StreamsUiState> = _uiState.asStateFlow()
 
     private var activeJob: Job? = null
+    private var recommendationJob: Job? = null
     private var activeRequestKey: String? = null
 
     fun requestToken(
@@ -101,6 +102,7 @@ object StreamsRepository {
 
         activeRequestKey = requestKey
         activeJob?.cancel()
+        recommendationJob?.cancel()
         _uiState.value = StreamsUiState(requestToken = requestToken)
 
         PlayerSettingsRepository.ensureLoaded()
@@ -162,6 +164,7 @@ object StreamsRepository {
                 activeAddonIds = setOf("embedded"),
                 isAnyLoading = false,
             )
+            scheduleRecommendationEvaluation(requestToken)
             return
         }
 
@@ -611,6 +614,7 @@ object StreamsRepository {
             for (availabilityJob in debridAvailabilityJobs) {
                 availabilityJob.join()
             }
+            scheduleRecommendationEvaluation(requestToken)
 
             launch {
                 DirectDebridStreamPreparer.prepare(
@@ -684,6 +688,8 @@ object StreamsRepository {
         PluginRepository.setLocalPluginSearchPaused(true)
         activeJob?.cancel()
         activeJob = null
+        recommendationJob?.cancel()
+        recommendationJob = null
         _uiState.update { current ->
             if (!current.isAnyLoading && current.groups.none { it.isLoading }) {
                 current
@@ -702,14 +708,41 @@ object StreamsRepository {
                 )
             }
         }
+        val token = _uiState.value.requestToken
+        if (token != null && _uiState.value.hasAnyStreams) {
+            scheduleRecommendationEvaluation(token)
+        }
     }
 
     fun clear() {
         PluginRepository.setLocalPluginSearchPaused(true)
         activeJob?.cancel()
         activeJob = null
+        recommendationJob?.cancel()
+        recommendationJob = null
         activeRequestKey = null
         _uiState.value = StreamsUiState()
+    }
+
+    private fun scheduleRecommendationEvaluation(requestToken: String) {
+        recommendationJob?.cancel()
+        recommendationJob = scope.launch {
+            val groups = _uiState.value.groups
+            if (groups.none { it.streams.isNotEmpty() }) return@launch
+            val bestKey = runCatching {
+                StreamRecommendationEngine.selectRecommendedStreamKey(groups)
+            }.getOrNull() ?: return@launch
+            _uiState.update { current ->
+                if (current.requestToken != requestToken || !current.hasAnyStreams) {
+                    current
+                } else {
+                    current.copy(
+                        groups = StreamRecommendationEngine.promoteRecommendedStream(current.groups, bestKey),
+                        recommendedStreamKey = bestKey,
+                    )
+                }
+            }
+        }
     }
 
     fun setOverlayVisible(visible: Boolean, message: String? = null) {

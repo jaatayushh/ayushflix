@@ -16,7 +16,7 @@ function emptyCalls() {
   return { signature: 0, retry: 0, continueWatching: 0, catalogs: 0 };
 }
 
-function buildScreen({ settleMs = 20 } = {}) {
+function buildScreen({ settleMs = 80 } = {}) {
   const calls = emptyCalls();
   const context = vm.createContext({
     console,
@@ -88,7 +88,7 @@ test("a route return leaves the settle window to focus restoration", async () =>
   const pending = screen.refreshHomeAfterRouteReturn();
 
   assert.deepEqual(calls, emptyCalls(), "no work starts in the mount frame");
-  await new Promise((resolve) => setTimeout(resolve, 5));
+  await new Promise((resolve) => setTimeout(resolve, 15));
   assert.deepEqual(calls, emptyCalls(), "no work starts before the settle window expires");
 
   await pending;

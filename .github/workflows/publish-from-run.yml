@@ -1,4 +1,4 @@
-name: Publish 3.4.0 From Verified Run
+name: Publish 3.5.0 From Verified Run
 
 on:
   workflow_dispatch:
@@ -6,15 +6,15 @@ on:
       run_id:
         description: Workflow run ID containing built artifacts
         required: true
-        default: '47654028227'
+        default: ''
       tag:
         description: Release tag
         required: true
-        default: '3.4.0'
+        default: '3.5.0'
       title:
         description: Release title
         required: true
-        default: 'Ayushflix 3.4.0'
+        default: 'Ayushflix 3.5.0'
 
 permissions:
   contents: write
@@ -41,15 +41,14 @@ jobs:
         run: |
           set -euo pipefail
           cat <<'EOF' | sed 's/^          //' > release-notes.md
-          ## Ayushflix 3.4.0
+          ## Ayushflix 3.5.0
 
-          Last update until a big bug found.
-
-          Built cleanly via GitHub Actions:
-          - **Mobile Android**: `Ayushflix-3.4.0.apk` (universal) & `Ayushflix-Mobile-3.4.0-*.apk`
-          - **Android TV**: `Ayushflix-TV-3.4.0-*.apk`
-          - **Desktop**: Windows `.exe` / `.msi`, macOS `.dmg` (`arm64` / `x86_64`)
-          - **Smart TV**: LG webOS `Ayushflix-WebOS-3.4.0.ipk`, Samsung Tizen `Ayushflix-Tizen-3.4.0.wgt`
+          Built cleanly via GitHub Actions across all platforms & installers:
+          - **Mobile**: Android `Ayushflix-3.5.0.apk` / `Ayushflix-Mobile-3.5.0-*.apk` & unsigned iOS `Ayushflix-iOS-3.5.0.ipa`
+          - **Android TV**: `Ayushflix-TV-3.5.0-*.apk` (including `Ayushflix-TV-3.5.0-legacy-armeabi-v7a.apk` for Android 5.1.1 / Fire OS 5 API 22 devices)
+          - **Desktop**: Windows `.exe` / `.msi`, macOS `.dmg` (`arm64` / `x86_64`), Linux `.AppImage` / `.deb` / `.rpm`
+          - **Smart TV**: LG webOS `Ayushflix-WebOS-3.5.0.ipk`, Samsung Tizen `Ayushflix-Tizen-3.5.0.wgt`
+          - **Smart TV Installers (Tizen & webOS)**: Windows `.exe`, macOS `.zip` (`arm64` / `x64`), Linux `.AppImage`, Android `.apk`, iOS `.ipa`
           EOF
 
           mapfile -t assets < <(find release-flat -maxdepth 1 -type f | sort)

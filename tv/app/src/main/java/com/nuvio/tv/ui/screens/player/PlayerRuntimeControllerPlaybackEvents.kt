@@ -490,7 +490,23 @@ internal fun PlayerRuntimeController.startProgressUpdates() {
                 if (playerDuration > lastKnownDuration) {
                     lastKnownDuration = playerDuration
                 }
-                val displayPosition = pendingPreviewSeekPosition ?: pos
+                val activePendingSeek = pendingExoSeekTargetMs
+                val nowElapsed = android.os.SystemClock.elapsedRealtime()
+                val resolvedPosition = if (activePendingSeek != null) {
+                    val settled = (player.playbackState == Player.STATE_READY &&
+                        kotlin.math.abs(pos - activePendingSeek) <= 2_500L) ||
+                        nowElapsed >= pendingExoSeekSettleUntilElapsedMs
+                    if (settled) {
+                        pendingExoSeekTargetMs = null
+                        pendingExoSeekSettleUntilElapsedMs = 0L
+                        pos
+                    } else {
+                        activePendingSeek
+                    }
+                } else {
+                    pos
+                }
+                val displayPosition = pendingPreviewSeekPosition ?: resolvedPosition
                 publishPlaybackTimeline(
                     currentPosition = displayPosition,
                     duration = playerDuration.coerceAtLeast(0L),
@@ -1746,16 +1762,24 @@ fun PlayerRuntimeController.onEvent(
         is PlayerEvent.OnSeekBy -> {
             if (_playbackTimeline.value.isLive) return
             pendingPreviewSeekPosition = null
-            val current = currentPlaybackPositionMs() ?: 0L
+            val activePendingSeek = pendingExoSeekTargetMs?.takeIf {
+                android.os.SystemClock.elapsedRealtime() < pendingExoSeekSettleUntilElapsedMs
+            }
+            val current = activePendingSeek ?: currentPlaybackPositionMs() ?: 0L
             val maxDuration = currentPlaybackDurationMs().takeIf { it >= 0 } ?: Long.MAX_VALUE
+            val safeMaxDuration = if (maxDuration > 2_000L && maxDuration < Long.MAX_VALUE) {
+                maxDuration - 1_000L
+            } else {
+                maxDuration
+            }
             val requested = (current + event.deltaMs)
                 .coerceAtLeast(0L)
-                .coerceAtMost(maxDuration)
+                .coerceAtMost(safeMaxDuration)
             val target = if (isPartyControlLocked) ownSeekTarget(requested) ?: return else requested
             val seekParameters = if (event.deltaMs < 0L) {
                 SeekParameters.PREVIOUS_SYNC
             } else {
-                SeekParameters.NEXT_SYNC
+                SeekParameters.CLOSEST_SYNC
             }
             seekPlaybackTo(target, seekParameters)
             updatePlaybackTimeline(currentPosition = target)

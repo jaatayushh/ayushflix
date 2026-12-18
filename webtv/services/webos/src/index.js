@@ -12,6 +12,9 @@ var getBitmapSubtitleWindow = bitmapSubtitles.getBitmapSubtitleWindow;
 var getEmbeddedTextSubtitleWindow = bitmapSubtitles.getEmbeddedTextSubtitleWindow;
 var getEmbeddedTextSubtitleTimeline = bitmapSubtitles.getEmbeddedTextSubtitleTimeline;
 var prepareBitmapSubtitleSource = bitmapSubtitles.prepareBitmapSubtitleSource;
+var registerDevModeRenewalCommands =
+  require("./devModeRenewalService").registerDevModeRenewalCommands;
+var registerAppUpdateCommands = require("./appUpdateService").registerAppUpdateCommands;
 
 var RUNTIME_PATH = path.resolve(__dirname, "..", "runtime", "media-http.cjs");
 var RUNTIME_RESTART_COOLDOWN_MS = 1500;
@@ -1585,6 +1588,8 @@ registerEmbeddedTextSubtitleCommand();
 registerEmbeddedTextSubtitleTimelineCommand();
 registerTorrentProxyCommands();
 registerEngineFsDiagnosticCommand();
+registerDevModeRenewalCommands(service);
+registerAppUpdateCommands(service);
 
 var audioTranscode = require("./audioTranscode");
 service.register("audioTranscodeCreate", function (message) {
@@ -1593,8 +1598,13 @@ service.register("audioTranscodeCreate", function (message) {
     function (result) {
       message.respond(Object.assign({ returnValue: true }, result));
     },
-    function () {
-      message.respond({ returnValue: false, errorText: "Audio conversion unavailable" });
+    function (error) {
+      // The page logs this reason: without it a failed session is indistinguishable
+      // from a source the TV refused (#2085).
+      message.respond({
+        returnValue: false,
+        errorText: String((error && error.message) || "Audio conversion unavailable")
+      });
     }
   );
 });

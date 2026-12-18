@@ -23,11 +23,16 @@ export function renderMemberBrandWordmark({
   wrapperClass = "",
   imageAlt = "Ayushflix"
 } = {}) {
-  const hasTier = false;
+  const tier = String(access?.tier || "")
+    .trim()
+    .toUpperCase();
+  const hasTier = tier === "SUPPORTER" || tier === "SUPPORTER_PLUS";
   const safeWrapperClass = wrapperClass ? ` ${escapeHtml(wrapperClass)}` : "";
   const imageClassSuffix = imageClass ? ` ${imageClass}` : "";
-  const suffix = "";
-  const accessibleLabel = `${imageAlt}`;
+  const suffix = hasTier
+    ? `<span class="member-brand-suffix member-brand-suffix-${tier.toLowerCase().replace(/_/g, "-")}">${escapeHtml(tierLabel(tier))}</span>`
+    : "";
+  const accessibleLabel = `${imageAlt}${hasTier ? ` ${tierLabel(tier)}` : ""}`;
 
   return `<span class="member-brand-wordmark${safeWrapperClass}" aria-label="${escapeHtml(accessibleLabel)}">
     ${renderBrandWordmarkImage({

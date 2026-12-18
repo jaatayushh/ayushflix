@@ -46,6 +46,36 @@ export function normalizeMdbSnapshot(snapshot) {
     playback: normalize(snapshot.playback)
   };
 }
+// Android buildShowIdSiblings: rows that share any alias belong to the same
+// show, so the calendar can follow one season entry only once.
+export function buildMdbShowIdSiblings(snapshot = {}) {
+  const groups = new Map();
+  const merged = {};
+  for (const row of [...(snapshot.watched || []), ...(snapshot.playback || [])]) {
+    if (row.type === "movie" || !row.media?.ids) continue;
+    const aliases = Array.from(
+      new Set(
+        mdbAliases(row.media.ids)
+          .map((alias) => String(alias).toLowerCase())
+          .filter(Boolean)
+      )
+    );
+    if (aliases.length <= 1) continue;
+    const group = new Set();
+    for (const alias of aliases) {
+      const existing = groups.get(alias);
+      if (!existing) continue;
+      existing.forEach((value) => group.add(value));
+    }
+    aliases.forEach((alias) => group.add(alias));
+    aliases.forEach((alias) => groups.set(alias, group));
+  }
+  groups.forEach((group, alias) => {
+    if (group.size > 1) merged[alias] = Array.from(group).filter((value) => value !== alias);
+  });
+  return merged;
+}
+
 export function projectMdbTracking(snapshot) {
   const watchedItems = [],
     historyItems = [],
@@ -95,7 +125,7 @@ export function projectMdbTracking(snapshot) {
       episode,
       episodeTitle: row.episodeTitle || null,
       positionMs: 0,
-      durationMs: (row.runtime || media.runtime || 0) * 60000,
+      durationMs: (row.runtime || (row.type === "movie" ? media.runtime : 0) || 0) * 60000,
       progressPercent: progress,
       updatedAt: row.updatedAt,
       source,
@@ -119,13 +149,21 @@ export function projectMdbTracking(snapshot) {
     }
   }
   for (const row of snapshot.playback) {
-    if (
-      row.progress >= 80 ||
-      hidden(row.media.ids, row.season) ||
-      (history.get(key(row)) || 0) >= row.updatedAt
-    )
+    // Android da8dc1bc: with min_progress MDBList keeps a stop below the threshold as a pause, so a
+    // paused row can be above 80%; it stays until a recorded watch supersedes it.
+    if (hidden(row.media.ids, row.season) || (history.get(key(row)) || 0) >= row.updatedAt)
       continue;
-    playbackItems.push(base(row, row.progress, "mdblist_playback"));
+    playbackItems.push({
+      ...base(row, row.progress, "mdblist_playback"),
+      isProviderPlaybackPosition: true
+    });
   }
-  return { watchedItems, historyItems, playbackItems, watchedShowSeedItems, hiddenById };
+  return {
+    watchedItems,
+    historyItems,
+    playbackItems,
+    watchedShowSeedItems,
+    hiddenById,
+    showIdSiblings: buildMdbShowIdSiblings(snapshot)
+  };
 }

@@ -15,6 +15,19 @@ export function createPlayerScreenMethods70() {
         return true;
       }
 
+      if (this.subtitleSyncPanelVisible) {
+        const syncActionNode = target.closest?.("[data-sync-action]");
+        if (syncActionNode) {
+          const action = String(syncActionNode.dataset.syncAction || "");
+          if (action === "close") {
+            this.closeSubtitleSyncPanel();
+          } else {
+            void this.applySubtitleSyncAction(action);
+          }
+        }
+        return true;
+      }
+
       if (this.subtitleTimingDialogVisible && this.handleSubtitleTimingDialogPointer(target)) {
         return true;
       }
@@ -31,7 +44,7 @@ export function createPlayerScreenMethods70() {
           return true;
         }
         if (action === "back") {
-          this.navigateBackToStreamScreen();
+          this.navigateBackToStreamScreen({ forceSourceList: true });
           return true;
         }
         return false;
@@ -223,7 +236,7 @@ export function createPlayerScreenMethods70() {
         return true;
       }
       if (this.isStartupErrorVisible()) {
-        const backResult = this.navigateBackToStreamScreen();
+        const backResult = this.navigateBackToStreamScreen({ forceSourceList: true });
         if (backResult) {
           return backResult;
         }

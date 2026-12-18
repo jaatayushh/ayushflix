@@ -15,8 +15,8 @@ internal object NuvioExoPlayerPerformanceHelper {
     const val NATIVE_ARENA_CHUNK_SIZE = 64 * 1024
     private const val MIN_BUFFER_MB = 25
     private const val MIN_BUFFER_MS = 15_000
-    private const val MAX_BUFFER_MS = 45_000
-    private const val BUFFER_FOR_PLAYBACK_MS = 3_000
+    private const val MAX_BUFFER_MS = 60_000
+    private const val BUFFER_FOR_PLAYBACK_MS = 2_000
     private const val BACK_BUFFER_TARGET_SHARE_NUM = 1L
     private const val BACK_BUFFER_TARGET_SHARE_DEN = 2L
 

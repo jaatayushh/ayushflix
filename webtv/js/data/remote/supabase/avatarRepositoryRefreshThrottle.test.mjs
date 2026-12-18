@@ -30,42 +30,32 @@ function createRepository({ now, rpc }) {
       downloadStorageObject: async () => ({ type: "image/png" })
     },
     createStorageAssetUrl: async () => "blob:avatar",
-    revokeStorageAssetUrl() {}
+    revokeStorageAssetUrl() {},
+    AYUSHFLIX_AVATARS: [standardRow]
   });
   return vm.runInContext(`${source}\nAvatarRepository`, context);
 }
 
-test("a failed standard catalog refresh is throttled until the refresh interval", async () => {
+test("bundled standard avatar catalog loads without remote RPC failures", async () => {
   let nowMs = 1_800_000_000_000;
   let calls = 0;
-  let offline = false;
   const repository = createRepository({
     now: () => nowMs,
     rpc: async (name) => {
-      if (name !== "get_avatar_catalog") return [];
-      calls += 1;
-      if (offline) throw new Error("offline");
-      return [standardRow];
+      if (name === "get_avatar_catalog") calls += 1;
+      return [];
     }
   });
 
-  await repository.getAvatarCatalog(false);
-  assert.equal(calls, 1);
+  const first = await repository.getAvatarCatalog(false);
+  assert.equal(first.length, 1);
+  assert.equal(first[0].id, standardRow.id);
+  assert.equal(calls, 0);
 
   nowMs += refreshIntervalMs + 1000;
-  offline = true;
-  calls = 0;
-  for (let attempt = 0; attempt < 5; attempt += 1) {
-    await repository.getAvatarCatalog(false);
-    await tick();
-  }
-  assert.equal(calls, 1);
-
-  nowMs += refreshIntervalMs + 1000;
-  offline = false;
-  await repository.getAvatarCatalog(false);
-  await tick();
-  assert.equal(calls, 2);
+  const second = await repository.getAvatarCatalog(false);
+  assert.equal(second.length, 1);
+  assert.equal(calls, 0);
 });
 
 test("a failed supporter catalog refresh is throttled until the refresh interval", async () => {

@@ -436,11 +436,17 @@ self.onmessage = async (event) => {
 // but it is decoding natively while this has to re-encode in JavaScript. An LG
 // k8lp reports four cores, and filling all four starved the renderer that has
 // to paint the rows badly enough to stall it for seconds, so leave one free.
-export function artworkWorkerCount(cores, deviceMemory) {
+export function artworkWorkerCount(cores, deviceMemory, profile = null) {
   // A full-size decode is held per job while the source is re-encoded, so the
   // native client gives a 1 GB set two network threads instead of four. One
   // worker keeps two jobs in flight, which is that ceiling.
-  if (isLowMemoryDevice(deviceMemory)) {
+  //
+  // The same ceiling applies once the TV is on the constrained profile
+  // (including a modern set demoted for losing frames): its UI thread is
+  // already unable to keep up, and re-encoding posters in parallel workers
+  // competes for the same cores. Artwork stays bounded there, just on one
+  // worker instead of the full pool.
+  if (isLowMemoryDevice(deviceMemory) || profile?.isPerformanceConstrained) {
     return 1;
   }
   const value = Number(cores) || 4;
@@ -448,7 +454,11 @@ export function artworkWorkerCount(cores, deviceMemory) {
 }
 
 function workerCount() {
-  return artworkWorkerCount(globalThis.navigator?.hardwareConcurrency, getDeviceMemoryGb());
+  return artworkWorkerCount(
+    globalThis.navigator?.hardwareConcurrency,
+    getDeviceMemoryGb(),
+    getTvRuntimePerformanceProfile()
+  );
 }
 
 // Each entry holds a re-encoded JPEG of roughly 10-25KB, so even the larger
@@ -499,7 +509,10 @@ export function shouldRescaleHomeArtwork() {
 
 // A worker that hangs would hold its slot forever and every later poster
 // would stay blank, which is worse than the oversized decode this replaces.
+// Poster downloads abort earlier, matching the native image client's call
+// timeout so a stalled host cannot block the workers for every visible row.
 const JOB_TIMEOUT_MS = 15000;
+const POSTER_FETCH_TIMEOUT_MS = 8000;
 const WORKER_JOB_SLOTS = 2;
 
 function createPool() {
@@ -630,6 +643,8 @@ function pump(state) {
       if (job.timeoutMs > 0) {
         message.timeoutMs = job.timeoutMs;
       }
+    } else {
+      message.timeoutMs = POSTER_FETCH_TIMEOUT_MS;
     }
     worker.postMessage(message);
   }

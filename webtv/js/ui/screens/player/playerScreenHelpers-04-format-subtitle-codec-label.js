@@ -333,7 +333,9 @@ export function getBitmapSubtitleSupportState(track = {}) {
 }
 
 export function getTx3gSubtitleSupportState(track = {}) {
-  if (!isTx3gSubtitleTrack(track) || !Environment.isTizen()) {
+  // ASS/SSA is not exposed by AVPlay either. On Tizen those tracks use the
+  // same local extractor as TX3G, so they share its service requirements.
+  if ((!isTx3gSubtitleTrack(track) && !isTizenAssEmbeddedSubtitleTrack(track)) || !Environment.isTizen()) {
     return { supported: true, unsupportedReason: null };
   }
 
@@ -357,6 +359,12 @@ export function getEmbeddedSubtitleSupportState(track = {}) {
     return {
       supported: false,
       unsupportedReason: track?.unsupportedReason || "tx3g-runtime"
+    };
+  }
+  if (isTizenAssEmbeddedSubtitleTrack(track) && track?.supported === false) {
+    return {
+      supported: false,
+      unsupportedReason: track?.unsupportedReason || "tizen-ass"
     };
   }
   return getTx3gSubtitleSupportState(track);
@@ -385,8 +393,29 @@ export function isTizenSubRipEmbeddedSubtitleTrack(track = {}) {
   return Environment.isTizen() && isSubRipSubtitleTrack(track);
 }
 
+export function isTizenAssEmbeddedSubtitleTrack(track = {}) {
+  return (
+    Environment.isTizen() &&
+    isAssSubtitleCodec(track?.codec || track?.subtitleCodec || track?.codec_name || track?.codecId || track?.format)
+  );
+}
+
+/**
+ * Android draws every text subtitle with the chosen appearance, so text tracks use the HTML overlay.
+ * Bitmap tracks (PGS) and tracks whose kind is unknown keep the TV renderer, which can draw them.
+ */
+export function autoSubtitleRenderMode(track) {
+  return track && !getEmbeddedBitmapSubtitleFormat(track) ? "html" : "native";
+}
+
 export function isTizenEmbeddedTextSubtitleFallbackTrack(track = {}) {
   return isTizenTx3gEmbeddedSubtitleTrack(track) || isTizenSubRipEmbeddedSubtitleTrack(track);
+}
+
+// Text tracks the local Tizen extractor can read by text-stream ordinal.
+// AVPlay does not expose ASS/SSA at all, so these tracks need that path.
+export function isTizenEmbeddedTextExtractorTrack(track = {}) {
+  return isTizenSubRipEmbeddedSubtitleTrack(track) || isTizenAssEmbeddedSubtitleTrack(track);
 }
 
 export function isAssSubtitleCodec(value) {
@@ -467,7 +496,8 @@ export function getAudioTrackSupportState(track = {}) {
   const supported = !isUnsupportedWebOsAudioTrack(track);
   return {
     supported,
-    canTryAudioConversion: !supported && Environment.isWebOS() && /dts|true[\s_-]*hd/i.test(getWebOsAudioTrackCompatibilityText(track)),
+    canTryAudioConversion:
+      !supported && Environment.isWebOS() && /dts|true[\s_-]*hd|flac/i.test(getWebOsAudioTrackCompatibilityText(track)),
     unsupportedReason: supported ? null : "codec"
   };
 }

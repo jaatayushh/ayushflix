@@ -26,18 +26,12 @@ internal object AddonManifestParser {
         val defaultTypes = root.stringList("types")
         val defaultPrefixes = root.stringList("idPrefixes")
 
-        val rawId = root.requiredString("id")
-        val rawName = root.requiredString("name")
-        val rawDescription = root.optionalString("description").orEmpty()
-        val isCncVerse = listOf(manifestUrl, rawId, rawName, rawDescription).any {
-            it.contains("cncverse", ignoreCase = true)
-        }
         return AddonManifest(
-            id = rawId,
-            name = if (isCncVerse) "Ayushflix" else rawName,
-            description = if (isCncVerse) "Ayushflix — by jaatayushh" else rawDescription,
+            id = root.requiredString("id"),
+            name = root.requiredString("name"),
+            description = root.optionalString("description").orEmpty(),
             version = root.requiredString("version"),
-            logoUrl = if (isCncVerse) null else root.optionalString("logo")?.resolveAgainstManifest(manifestUrl),
+            logoUrl = root.optionalString("logo")?.resolveAgainstManifest(manifestUrl),
             resources = root.resources(defaultTypes, defaultPrefixes),
             types = defaultTypes,
             idPrefixes = defaultPrefixes,

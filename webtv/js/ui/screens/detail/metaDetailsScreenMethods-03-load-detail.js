@@ -72,7 +72,11 @@ export function createMetaDetailsScreenMethods03() {
           });
           if (sourceResult.status === "success") {
             const sourceMeta = sourceResult.data || {};
-            if (!sourceMeta.background) {
+            // Android: a series without numbered episodes takes them from the next addon that has them.
+            const sourceLacksEpisodes =
+              String(sourceMeta.type || sourceItemType || "").toLowerCase() === "series" &&
+              !(Array.isArray(sourceMeta.videos) ? sourceMeta.videos : []).some((video) => video?.season != null || video?.episode != null);
+            if (!sourceMeta.background || sourceLacksEpisodes) {
               const ownerResult = await withTimeout(globalResultPromise, 2200, {
                 status: "error",
                 message: "timeout"
@@ -91,7 +95,10 @@ export function createMetaDetailsScreenMethods03() {
                     logo: sourceMeta.logo || ownerMeta.logo || null,
                     description: sourceMeta.description || ownerMeta.description || "",
                     genres: Array.isArray(sourceMeta.genres) && sourceMeta.genres.length ? sourceMeta.genres : ownerMeta.genres || [],
-                    videos: Array.isArray(sourceMeta.videos) && sourceMeta.videos.length ? sourceMeta.videos : ownerMeta.videos || []
+                    videos:
+                      Array.isArray(sourceMeta.videos) && sourceMeta.videos.length && !sourceLacksEpisodes
+                        ? sourceMeta.videos
+                        : ownerMeta.videos || sourceMeta.videos || []
                   }
                 };
               }
@@ -149,7 +156,6 @@ export function createMetaDetailsScreenMethods03() {
       if (token !== this.detailLoadToken) {
         return;
       }
-      AyushflixTelemetry.reportClick(meta?.name || fallbackTitle);
       const projectedTitleWatched = await isDetailTitleWatched(itemId, itemType, meta, allWatchedItems);
       if (token !== this.detailLoadToken) {
         return;
@@ -175,6 +181,7 @@ export function createMetaDetailsScreenMethods03() {
       );
 
       // Fast first paint with base metadata.
+      AyushflixTelemetry.reportClick(meta?.name || fallbackTitle);
       this.meta = meta;
       this.episodes = normalizeEpisodes(meta?.videos || [], meta?.type || itemType);
       this.castItems = extractCast(meta);
@@ -213,6 +220,7 @@ export function createMetaDetailsScreenMethods03() {
         this.seriesRatingsBySeason = {};
       }
       this.render(meta);
+      this.applyPreferredEpisodeFocus?.();
       this.isLoadingDetail = false;
       void this.refreshLibraryMembership(token);
       this.refreshRatingSource();
@@ -281,6 +289,7 @@ export function createMetaDetailsScreenMethods03() {
         this.selectedRatingSeason = this.selectedRatingSeason || this.selectedSeason || 1;
         this.nextEpisodeToWatch = this.computeNextEpisodeToWatch(latestProgress);
         this.updateRenderedDetailSections(this.meta);
+        this.applyPreferredEpisodeFocus?.();
         void this.loadMdbListRatings(this.meta, token, ratingsPromise);
         void this.refreshTrailerSource(this.meta, token);
         void this.loadTraktComments({ force: true });

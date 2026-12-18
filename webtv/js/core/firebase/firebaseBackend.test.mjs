@@ -326,6 +326,51 @@ test("FirebaseBackend handles Firebase Auth, legacy migration, Firestore Watch P
     assert.equal(triggered, false);
     assert.equal(shown, false);
 
+    // Profile lock PIN set, verify (even with whitespace), change error, array coercion, and clear
+    const setPinRes = await FirebaseBackend.handleHttpRequest(`${FIREBASE_RTDB_BASE_URL}/rest/v1/rpc/set_profile_pin`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${session.access_token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ p_profile_id: 1, p_pin: "2580" })
+    });
+    assert.equal(setPinRes.status, 200);
+
+    const verifyOk = JSON.parse(
+      await (
+        await FirebaseBackend.handleHttpRequest(`${FIREBASE_RTDB_BASE_URL}/rest/v1/rpc/verify_profile_pin`, {
+          method: "POST",
+          headers: { Authorization: `Bearer ${session.access_token}`, "Content-Type": "application/json" },
+          body: JSON.stringify({ p_profile_id: 1, p_pin: " 2580 " })
+        })
+      ).text()
+    );
+    assert.equal(verifyOk[0]?.unlocked, true);
+
+    const verifyBad = JSON.parse(
+      await (
+        await FirebaseBackend.handleHttpRequest(`${FIREBASE_RTDB_BASE_URL}/rest/v1/rpc/verify_profile_pin`, {
+          method: "POST",
+          headers: { Authorization: `Bearer ${session.access_token}`, "Content-Type": "application/json" },
+          body: JSON.stringify({ p_profile_id: 1, p_pin: "1111" })
+        })
+      ).text()
+    );
+    assert.equal(verifyBad[0]?.unlocked, false);
+
+    const missingCurrent = await FirebaseBackend.handleHttpRequest(`${FIREBASE_RTDB_BASE_URL}/rest/v1/rpc/set_profile_pin`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${session.access_token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ p_profile_id: 1, p_pin: "9999" })
+    });
+    assert.equal(missingCurrent.status, 400);
+    assert.match(await missingCurrent.text(), /Current PIN is required/);
+
+    const clearPinRes = await FirebaseBackend.handleHttpRequest(`${FIREBASE_RTDB_BASE_URL}/rest/v1/rpc/clear_profile_pin`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${session.access_token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ p_profile_id: 1, p_current_pin: "2580" })
+    });
+    assert.equal(clearPinRes.status, 200);
+
     // WebTV QR Login flow works signed out in Firebase mode
     const hadDocument = Object.prototype.hasOwnProperty.call(globalThis, "document");
     const prevDocument = globalThis.document;

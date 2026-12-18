@@ -10,8 +10,19 @@ export function createPlayerControllerMethods10() {
       if (this.prepareTizenDtsAudioSeek?.(targetMs)) {
         return true;
       }
-      if (!this.isUsingAvPlay() || this.avplaySeekInFlight) {
+      if (!this.isUsingAvPlay()) {
         return false;
+      }
+      if (this.avplaySeekInFlight) {
+        const queuedTargetMs = Math.max(0, Math.floor(Number(targetMs) || 0));
+        this.avplayQueuedSeekTargetMs = queuedTargetMs;
+        this.avplayQueuedSeekOptions = { emitEvents };
+        this.avplayCurrentTimeMs = queuedTargetMs;
+        this.avplayTimelinePolledAt = 0;
+        if (emitEvents) {
+          this.emitVideoEvent("timeupdate", { playbackEngine: this.playbackEngine });
+        }
+        return true;
       }
 
       const avplay = this.getAvPlay();
@@ -81,6 +92,11 @@ export function createPlayerControllerMethods10() {
         this.clearAvPlaySeekTimeout();
 
         this.avplaySeekInFlight = false;
+        // A prepared Tizen DTS/TrueHD seek window can now release its pinned
+        // units so the conversion worker has the cache budget to continue.
+        this.releaseTizenDtsAudioSeek?.();
+        const pauseAfterSeek = Boolean(this.avplayPauseAfterSeek);
+        this.avplayPauseAfterSeek = false;
         // Apply the display rect that was held back while seekTo() was
         // pending (for example the post-play mini window).
         if (this.avplayDisplayRectDeferred) {
@@ -110,7 +126,7 @@ export function createPlayerControllerMethods10() {
         this.applyPendingAvPlayAudioTrackSelection();
         this.applyPendingAvPlaySubtitleTrackSelection();
         this.applyAvPlayExternalSubtitleDelay();
-        if (shouldRestartTick) {
+        if (shouldRestartTick && !pauseAfterSeek) {
           this.startAvPlayTickTimer();
         }
         if (!success) {
@@ -136,7 +152,33 @@ export function createPlayerControllerMethods10() {
         // play() was requested while this seek was in flight (startup resume):
         // start playback only now that Samsung has completed the seek.
         const pendingStart = this.avplayStartAfterSeek;
-        if (pendingStart && !this.avplaySeekInFlight) {
+        if (pauseAfterSeek) {
+          // The user paused while the seek was pending. Pause now that the
+          // native player accepts calls again and drop any queued start.
+          this.avplayStartAfterSeek = null;
+          this.avplayQueuedSeekTargetMs = null;
+          this.avplayQueuedSeekOptions = null;
+          this.isPlaying = false;
+          this.syncPlaybackKeepAwake();
+          try {
+            avplay.pause?.();
+          } catch (_) {
+            // Ignore pause failures right after a native seek.
+          }
+        } else if (this.avplayQueuedSeekTargetMs != null && !this.avplaySeekInFlight) {
+          const nextSeekMs = this.avplayQueuedSeekTargetMs;
+          const nextSeekOpts = this.avplayQueuedSeekOptions || { emitEvents: true };
+          this.avplayQueuedSeekTargetMs = null;
+          this.avplayQueuedSeekOptions = null;
+          if (Math.abs(nextSeekMs - normalizedTargetMs) > 250) {
+            this.seekAvPlayTo(nextSeekMs, nextSeekOpts);
+            return;
+          }
+          if (pendingStart) {
+            this.avplayStartAfterSeek = null;
+            this.startPreparedAvPlayPlayback(pendingStart);
+          }
+        } else if (pendingStart && !this.avplaySeekInFlight) {
           this.avplayStartAfterSeek = null;
           logTizenAvPlayDebug("Tizen AVPlay seek settled; starting delayed playback", {
             targetMs: normalizedTargetMs
@@ -194,10 +236,33 @@ export function createPlayerControllerMethods10() {
         if (settled) {
           return;
         }
-        settled = true;
         if (seekToken !== Number(this.avplaySeekRequestToken || 0) || !this.isUsingAvPlay()) {
+          settled = true;
           return;
         }
+        let postTimeoutState = "";
+        let postTimeoutCurrentMs = NaN;
+        try {
+          postTimeoutState = String(avplay.getState?.() || "").trim().toUpperCase();
+          postTimeoutCurrentMs = Number(avplay.getCurrentTime?.());
+        } catch (_) {
+          postTimeoutState = "";
+        }
+        // Some Tizen firmware completes the seek silently or stalls waiting on the seek callback
+        // while keeping the decoder alive. Settle instead of tearing down healthy playback.
+        if (postTimeoutState === "PLAYING" || postTimeoutState === "PAUSED" || postTimeoutState === "READY") {
+          const movedNearTarget =
+            Number.isFinite(postTimeoutCurrentMs) && Math.abs(postTimeoutCurrentMs - normalizedTargetMs) <= 15_000;
+          logTizenAvPlayDebug("Tizen AVPlay seek callback timed out on live session; recovering", {
+            targetMs: normalizedTargetMs,
+            state: postTimeoutState,
+            currentMs: Number.isFinite(postTimeoutCurrentMs) ? postTimeoutCurrentMs : null,
+            movedNearTarget
+          });
+          settle(movedNearTarget, movedNearTarget ? null : "PLAYER_ERROR_SEEK_FAILED (timeout)");
+          return;
+        }
+        settled = true;
         this.clearAvPlaySeekTimeout();
         this.avplaySeekSettledAt = Date.now();
         this.avplayLastSeekOutcome = {

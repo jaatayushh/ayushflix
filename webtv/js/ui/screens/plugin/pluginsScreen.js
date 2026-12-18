@@ -65,7 +65,7 @@ function dateLabel(value) {
 
 function repositoryTypeLabel(type) {
   if (type === PLUGIN_REPOSITORY_TYPES.NUVIO_JS) {
-    return t("plugin_type_nuvio_js", {}, "Nuvio JS · executable");
+    return t("plugin_type_nuvio_js", {}, "Ayushflix JS · executable");
   }
   if (type === PLUGIN_REPOSITORY_TYPES.EXTERNAL_DEX) {
     return t("plugin_type_external_dex", {}, "CloudStream DEX · metadata only");

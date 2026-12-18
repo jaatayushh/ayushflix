@@ -82,6 +82,8 @@ export function createPlayerScreenMethods49() {
           pushUniqueText(metaParts, getTx3gSubtitleSupportMessage("tizen-tx3g"));
         } else if (entry.unsupportedReason === "tx3g-runtime") {
           pushUniqueText(metaParts, getTx3gSubtitleSupportMessage("tx3g-runtime"));
+        } else if (entry.unsupportedReason === "tizen-ass") {
+          pushUniqueText(metaParts, getTx3gSubtitleSupportMessage("tizen-ass"));
         } else if (entry.unsupportedReason === "tizen-dash-text") {
           pushUniqueText(
             metaParts,
@@ -131,7 +133,7 @@ export function createPlayerScreenMethods49() {
           languageLabel,
           // Android: the Stremio subtitle label is the title; the id stays the description.
           title: cleanDisplayText(track?.stremioLabel) || languageLabel,
-          sourceLabel: "",
+          sourceLabel: entry.secondary || track?.addonName || t("subtitle_tab_addons", {}, "Addons"),
           meta,
           secondary: meta,
           formatBadge: getAddonSubtitleFormatBadge(track),

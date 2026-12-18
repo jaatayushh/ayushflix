@@ -56,7 +56,7 @@ object NuvioExoPlayerPerformanceHelper {
     const val DEFAULT_NUVIO_TARGET_BUFFER_MB = 175
     const val DEFAULT_NUVIO_TARGET_BUFFER_BYTES = DEFAULT_NUVIO_TARGET_BUFFER_MB * 1024 * 1024
     const val DEFAULT_NUVIO_MIN_BUFFER_MS = 15_000
-    const val DEFAULT_NUVIO_MAX_BUFFER_MS = 45_000
+    const val DEFAULT_NUVIO_MAX_BUFFER_MS = 60_000
     // Native holds its buffers in the arena rather than the java heap, so it can afford a back
     // buffer that keeps a short seek back off the network.
     const val DEFAULT_NUVIO_BACK_BUFFER_MS = 15_000
@@ -73,10 +73,10 @@ object NuvioExoPlayerPerformanceHelper {
     var maxBufferMs: Int = DEFAULT_NUVIO_MAX_BUFFER_MS
 
     @Volatile
-    var bufferForPlaybackMs: Int = 3_000
+    var bufferForPlaybackMs: Int = 2_000
 
     @Volatile
-    var bufferForPlaybackAfterRebufferMs: Int = 3_000
+    var bufferForPlaybackAfterRebufferMs: Int = 2_500
 
     @Volatile
     var backBufferMs: Int = DEFAULT_NUVIO_BACK_BUFFER_MS
@@ -345,10 +345,12 @@ object NuvioExoPlayerPerformanceHelper {
      */
     fun buildScrubbingParams(): ScrubbingModeParameters? {
         if (!enabled) return null
+        // Keep audio enabled and always flush MediaCodec on seek; disabling audio tracks or
+        // skipping codec flushes during TV D-pad seeks causes snap-backs and decoder freezes.
         return ScrubbingModeParameters.Builder()
-            .setDisabledTrackTypes(setOf(C.TRACK_TYPE_AUDIO, C.TRACK_TYPE_METADATA))
+            .setDisabledTrackTypes(setOf(C.TRACK_TYPE_METADATA))
             .setShouldIncreaseCodecOperatingRate(true)
-            .setAllowSkippingMediaCodecFlush(true)
+            .setAllowSkippingMediaCodecFlush(false)
             .setShouldEnableDynamicScheduling(true)
             .build()
     }

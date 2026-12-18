@@ -61,7 +61,7 @@
     <string name="servers_failure_incomplete">Vérification de la bibliothèque de ce serveur en cours. Réessayez dans un instant.</string>
     <string name="servers_failure_remote_playback">Plex n’autorise la lecture depuis ce serveur en dehors de son réseau local qu’avec Plex Pass ou un Remote Watch Pass.</string>
     <string name="plex_add_description">Connectez-vous avec votre compte Plex.</string>
-    <string name="plex_sign_in_subtitle">Connectez-vous sur plex.tv. Votre mot de passe Plex n’est jamais saisi dans Nuvio.</string>
+    <string name="plex_sign_in_subtitle">Connectez-vous sur plex.tv. Votre mot de passe Plex n’est jamais saisi dans Ayushflix.</string>
     <string name="plex_continue">Continuer avec Plex</string>
     <string name="plex_browser_waiting">Terminez la connexion sur plex.tv, puis revenez ici.</string>
     <string name="plex_use_code">Se connecter sur un autre appareil</string>
@@ -81,7 +81,7 @@
     <string name="plex_server_shared">Partagé avec vous</string>
     <string name="plex_reach_local">Réseau local</string>
     <string name="plex_reach_remote">Internet</string>
-    <string name="plex_reach_relay_detail">Plex Relay limite la qualité vidéo</string>
+    <string name="plex_reach_relay_detail">Plex Relay limite la qualité vidéo.</string>
     <string name="plex_reach_offline_detail">Inaccessible depuis cet appareil</string>
     <string name="plex_users_title">Choisir un utilisateur Plex Home</string>
     <string name="plex_users_subtitle">Qui regarde sur %1$s&#160;?</string>

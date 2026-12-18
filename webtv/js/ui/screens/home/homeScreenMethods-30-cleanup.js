@@ -31,6 +31,14 @@ export function createHomeScreenMethods30() {
         this.unsubscribeInstalledAddonChanges();
         this.unsubscribeInstalledAddonChanges = null;
       }
+      if (this.unsubscribeSimklRewatch) {
+        this.unsubscribeSimklRewatch();
+        this.unsubscribeSimklRewatch = null;
+      }
+      if (this.homeSimklRewatchRefreshTimer) {
+        clearTimeout(this.homeSimklRewatchRefreshTimer);
+        this.homeSimklRewatchRefreshTimer = null;
+      }
       this.homeBackgroundRefreshPending = false;
       this.homeBackgroundRefreshPreserveReturnState = false;
       this.homeBackgroundRefreshReason = "";
@@ -57,6 +65,11 @@ export function createHomeScreenMethods30() {
       if (this.continueWatchingReleaseTimer) {
         clearTimeout(this.continueWatchingReleaseTimer);
         this.continueWatchingReleaseTimer = null;
+      }
+      if (this._libraryPremiereRefreshTimer) {
+        clearTimeout(this._libraryPremiereRefreshTimer);
+        this._libraryPremiereRefreshTimer = null;
+        this._libraryPremiereRefreshAt = 0;
       }
       this._trackPaginationInFlight?.clear();
       this.cancelScheduledRender();
@@ -92,6 +105,7 @@ export function createHomeScreenMethods30() {
       this.cancelFocusedPosterFlow();
       this.clearFocusedPosterFlowState();
       this.collapseFocusedPoster();
+      this.resetModernRowFade?.();
       this.clearHomeTrailerLayers();
       this.teardownGridStickyHeader();
       this.teardownModernTrackScrollPagination();

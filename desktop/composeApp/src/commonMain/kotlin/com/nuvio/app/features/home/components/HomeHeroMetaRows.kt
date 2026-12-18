@@ -48,21 +48,15 @@ internal fun HomeHeroMetaRows(
     val typeLabel = when (type) {
         "movie" -> stringResource(Res.string.media_movie)
         "series" -> stringResource(Res.string.media_series)
-        "other" -> "Ayushflix"
         else -> item.type.replaceFirstChar(Char::uppercase)
     }
-    val genre = item.genres
-        .firstOrNull { it.isNotBlank() && !com.nuvio.app.core.util.isJunkHeroTag(it) }
+    val genre = item.genres.firstOrNull()?.takeIf { it.isNotBlank() }
     val runtime = formatRuntimeForDisplay(item.runtime)?.takeIf { it.isNotBlank() }
-    val release = item.releaseInfo
-        ?.takeIf { it.isNotBlank() && !com.nuvio.app.core.util.isJunkHeroTag(it) }
-        ?.let(::formatReleaseDateForDisplay)
+    val release = item.releaseInfo?.takeIf { it.isNotBlank() }?.let(::formatReleaseDateForDisplay)
     val status = item.status?.trim()?.takeIf { it.isNotBlank() }
         ?.let { localizedMediaStatusLabel(it, isSeries).uppercase() }
     val badges = listOfNotNull(item.ageRating?.trim()?.takeIf { it.isNotBlank() }, status)
-    val language = item.language?.trim()
-        ?.takeIf { it.isNotBlank() && !com.nuvio.app.core.util.isJunkHeroTag(it) }
-        ?.uppercase()
+    val language = item.language?.trim()?.takeIf { it.isNotBlank() }?.uppercase()
     val ratings = if (showMdbListRatings) item.externalRatings else emptyList()
     val imdbRating = item.imdbRating?.trim()
         ?.takeIf { showImdbRating && ratings.isEmpty() }

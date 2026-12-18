@@ -317,25 +317,28 @@ object ProfileRepository {
     }
 
     suspend fun verifyPin(profileIndex: Int, pin: String): PinVerifyResult {
+        val normalizedPin = pin.trim()
         if (AuthRepository.state.value !is AuthState.Authenticated) {
-            return verifyPinLocally(profileIndex, pin)
+            return verifyPinLocally(profileIndex, normalizedPin)
         }
 
         return runCatching {
             val params = buildJsonObject {
                 put("p_profile_id", profileIndex)
-                put("p_pin", pin)
+                put("p_pin", normalizedPin)
             }
             val result = SupabaseProvider.client.postgrest.rpc("verify_profile_pin", params)
-            result.decodeSingle<PinVerifyResult>().also { verifyResult ->
-                if (verifyResult.unlocked) {
+            val verifyResult = runCatching { result.decodeList<PinVerifyResult>().firstOrNull() }.getOrNull()
+                ?: result.decodeSingle<PinVerifyResult>()
+            verifyResult.also { decoded ->
+                if (decoded.unlocked) {
                     pullProfiles()
-                    rememberVerifiedPin(profileIndex = profileIndex, pin = pin)
+                    rememberVerifiedPin(profileIndex = profileIndex, pin = normalizedPin)
                 }
             }
         }.getOrElse { e ->
             log.e(e) { "Failed to verify pin" }
-            verifyPinLocally(profileIndex, pin)
+            verifyPinLocally(profileIndex, normalizedPin)
         }
     }
 
@@ -344,20 +347,25 @@ object ProfileRepository {
             return PinVerifyResult(unlocked = false, message = getString(Res.string.profile_pin_set_requires_internet))
         }
 
+        val normalizedPin = pin.trim()
+        val normalizedCurrentPin = currentPin?.trim()?.takeIf { it.isNotEmpty() }
         return runCatching {
             val params = buildJsonObject {
                 put("p_profile_id", profileIndex)
-                put("p_pin", pin)
-                currentPin?.let { put("p_current_pin", it) }
+                put("p_pin", normalizedPin)
+                normalizedCurrentPin?.let { put("p_current_pin", it) }
             }
             SupabaseProvider.client.postgrest.rpc("set_profile_pin", params)
             pullProfiles()
-            rememberVerifiedPin(profileIndex = profileIndex, pin = pin)
+            rememberVerifiedPin(profileIndex = profileIndex, pin = normalizedPin)
             PinVerifyResult(unlocked = true)
         }.onFailure { e ->
             log.e(e) { "Failed to set pin" }
-        }.getOrElse {
-            PinVerifyResult(unlocked = false, message = getString(Res.string.profile_pin_set_failed))
+        }.getOrElse { e ->
+            val msg = e.message?.takeIf {
+                it.contains("PIN", ignoreCase = true)
+            } ?: getString(Res.string.profile_pin_set_failed)
+            PinVerifyResult(unlocked = false, message = msg)
         }
     }
 
@@ -366,10 +374,11 @@ object ProfileRepository {
             return PinVerifyResult(unlocked = false, message = getString(Res.string.profile_pin_clear_requires_internet))
         }
 
+        val normalizedCurrentPin = currentPin?.trim()?.takeIf { it.isNotEmpty() }
         return runCatching {
             val params = buildJsonObject {
                 put("p_profile_id", profileIndex)
-                currentPin?.let { put("p_current_pin", it) }
+                normalizedCurrentPin?.let { put("p_current_pin", it) }
             }
             SupabaseProvider.client.postgrest.rpc("clear_profile_pin", params)
             pullProfiles()
@@ -377,8 +386,11 @@ object ProfileRepository {
             PinVerifyResult(unlocked = true)
         }.onFailure { e ->
             log.e(e) { "Failed to clear pin" }
-        }.getOrElse {
-            PinVerifyResult(unlocked = false, message = getString(Res.string.profile_pin_clear_failed))
+        }.getOrElse { e ->
+            val msg = e.message?.takeIf {
+                it.contains("PIN", ignoreCase = true)
+            } ?: getString(Res.string.profile_pin_clear_failed)
+            PinVerifyResult(unlocked = false, message = msg)
         }
     }
 

@@ -207,6 +207,8 @@ private val formatBadgeSpecs = listOf(
 
 private val negativeSubPattern = Regex("""\bno\s+(?:included\s+)?subtitles?\b|🙊""", RegexOption.IGNORE_CASE)
 private val positiveSubPattern = Regex("""\b(?:included\s+subtitles?|esubs?|softsubs?|multi[\s._-]*subs?)\b""", RegexOption.IGNORE_CASE)
+private val mkvContainerRegex = Regex("""\.mkv(?:$|[/?#&])|\bmkv\b|matroska""", RegexOption.IGNORE_CASE)
+private val mp4ContainerRegex = Regex("""\.mp4(?:$|[/?#&])|\bmp4\b|video/mp4|mpeg4""", RegexOption.IGNORE_CASE)
 
 private fun qualityStickerColors(quality: String): Pair<String, String> = when (quality) {
     "4K" -> "#6D28D9" to "#A78BFA"
@@ -268,6 +270,44 @@ internal fun StreamItem.builtInStickerBadges(): List<StreamBadge> {
                 borderColor = spec.borderColor,
             )
         }
+    }
+
+    val containerSourceText = listOfNotNull(
+        url,
+        externalUrl,
+        streamType,
+        behaviorHints.filename,
+        behaviorHints.bingeGroup,
+        name,
+        title,
+        description,
+    ).joinToString(" ")
+    if (isDashStream(name = name, title = title, description = description, url = url)) {
+        badges += StreamBadge(
+            name = "DASH",
+            tagColor = "#7C2D12",
+            tagStyle = "label",
+            textColor = "#FFEDD5",
+            borderColor = "#F97316",
+        )
+    }
+    if (mkvContainerRegex.containsMatchIn(containerSourceText)) {
+        badges += StreamBadge(
+            name = "MKV",
+            tagColor = "#4C1D95",
+            tagStyle = "label",
+            textColor = "#EDE9FE",
+            borderColor = "#A78BFA",
+        )
+    }
+    if (mp4ContainerRegex.containsMatchIn(containerSourceText)) {
+        badges += StreamBadge(
+            name = "MP4",
+            tagColor = "#0C4A6E",
+            tagStyle = "label",
+            textColor = "#E0F2FE",
+            borderColor = "#38BDF8",
+        )
     }
 
     val rawMeta = listOfNotNull(title, description, name).joinToString("\n")

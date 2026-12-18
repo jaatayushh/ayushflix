@@ -1178,7 +1178,10 @@ async function handleRpc(fn, params, caller) {
             items = [defaultProfileJson(ownerId, new Date().toISOString())];
             await rtdbPut(`users/${ownerSeg}/profiles/items`, items);
           }
-          const locks = (await rtdbGet(`users/${ownerSeg}/profiles/locks`)) || {};
+          const locksRaw = (await rtdbGet(`users/${ownerSeg}/profiles/locks`)) || {};
+          const locks = Array.isArray(locksRaw)
+            ? Object.fromEntries(locksRaw.map((v, i) => [String(i), v]).filter(([, v]) => v && typeof v === "object"))
+            : locksRaw;
           const enriched = items.map((p) => {
             const idx = String(p?.profile_index ?? 1);
             return { ...p, pin_enabled: locks[idx]?.pin_enabled === true };
@@ -1249,9 +1252,12 @@ async function handleRpc(fn, params, caller) {
           ]);
         }
         case "sync_pull_profile_locks": {
-          const locks = (await rtdbGet(`users/${ownerSeg}/profiles/locks`)) || {};
-          const list = Object.entries(locks).map(([idx, val]) => ({
-            profile_index: Number(idx),
+          const locksRaw = (await rtdbGet(`users/${ownerSeg}/profiles/locks`)) || {};
+          const entries = Array.isArray(locksRaw)
+            ? locksRaw.map((val, idx) => [String(idx), val]).filter(([, val]) => val && typeof val === "object")
+            : Object.entries(locksRaw).filter(([, val]) => val && typeof val === "object");
+          const list = entries.map(([idx, val]) => ({
+            profile_index: Number(String(idx).replace(/^p/, "")),
             pin_enabled: val?.pin_enabled === true,
             pin_locked_until: val?.pin_locked_until ?? null
           }));
@@ -1259,12 +1265,15 @@ async function handleRpc(fn, params, caller) {
         }
         case "set_profile_pin": {
           const idx = Number(params.p_profile_id || 1);
-          const newPin = String(params.p_pin || "");
+          const newPin = String(params.p_pin ?? "").trim();
           const existing = await rtdbGet(`users/${ownerSeg}/profiles/locks/${idx}`);
           if (existing?.pin_enabled) {
-            const cur = String(params.p_current_pin || "");
-            if (!cur || sha256Hex(`${existing.pin_salt}:${cur}`) !== existing.pin_hash) {
-              return makeResponse(400, jsonError("Incorrect PIN"));
+            const cur = String(params.p_current_pin ?? "").trim();
+            if (!cur) {
+              return makeResponse(400, jsonError("Current PIN is required"));
+            }
+            if (sha256Hex(`${existing.pin_salt}:${cur}`) !== existing.pin_hash) {
+              return makeResponse(400, jsonError("Current PIN is incorrect"));
             }
           }
           const salt = generateRandomHex(8);
@@ -1302,7 +1311,7 @@ async function handleRpc(fn, params, caller) {
                 return makeResponse(400, jsonError("Invalid login credentials"));
               }
             } else {
-              const cur = String(params.p_current_pin || "");
+              const cur = String(params.p_current_pin ?? "").trim();
               if (sha256Hex(`${existing.pin_salt}:${cur}`) !== existing.pin_hash) {
                 return makeResponse(400, jsonError("Incorrect PIN"));
               }
@@ -1313,7 +1322,7 @@ async function handleRpc(fn, params, caller) {
         }
         case "verify_profile_pin": {
           const idx = Number(params.p_profile_id || 1);
-          const pin = String(params.p_pin || "");
+          const pin = String(params.p_pin ?? "").trim();
           const existing = await rtdbGet(`users/${ownerSeg}/profiles/locks/${idx}`);
           const unlocked =
             !existing?.pin_enabled ||

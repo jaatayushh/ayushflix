@@ -30,9 +30,9 @@ if [[ ! -f "$rpm_path" ]]; then
 fi
 
 vendor="$(rpm -qp --qf '%{VENDOR}\n' "$rpm_path")"
-if [[ "$vendor" != "Nuvio Media" ]]; then
+if [[ "$vendor" != "Ayush" ]]; then
     echo "Unexpected Vendor: '$vendor'" >&2
-    echo "Expected: 'Nuvio Media'" >&2
+    echo "Expected: 'Ayush'" >&2
     exit 1
 fi
 

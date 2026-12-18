@@ -16,8 +16,11 @@ async function loadContinueWatchingRenderer() {
     LayoutPreferences: { get: () => ({}) },
     customPosterForItem: (item) => item,
     normalizeContinueWatchingItem: (item) => item,
-    continueWatchingUsesEpisodeThumbnails: () => false,
-    continueWatchingImageSources: (sources) => [sources.poster],
+    continueWatchingUsesEpisodeThumbnails: (style, useEpisodeThumbnails) =>
+      useEpisodeThumbnails === true && style !== "poster",
+    continueWatchingImageSources: (sources, options) =>
+      options.useEpisodeThumbnails ? [sources.episodeThumbnail, sources.poster] : [sources.poster],
+    isWatchProgressCompleted: (item) => item.progressFraction >= 0.9,
     isSeriesTypeForContinueWatching: (type) => type === "tv",
     uniqueNonEmptyValues: (values) => values.filter(Boolean),
     encodeHeroBackdropFallbacks: () => "",
@@ -97,4 +100,70 @@ test("card style keeps the overlaid copy and badge", async () => {
   assert.ok(markup.includes("home-continue-badge"));
   assert.ok(markup.includes("home-continue-subtitle"));
   assert.match(markup, /<div class="home-continue-copy">/);
+});
+
+async function readCssRule(file, selector) {
+  const css = await readFile(here(`../../../../css/${file}`), "utf8");
+  const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const match = css.match(new RegExp(`${escaped}\\s*\\{([^}]*)\\}`));
+  assert.ok(match, `CSS rule ${selector} not found in ${file}`);
+  return match[1];
+}
+
+// Issue #2217: Android TV keeps overlaid Continue Watching titles and episode
+// titles on one line with an ellipsis; poster titles still wrap to two lines.
+test("overlaid Continue Watching copy is single-line with ellipsis", async () => {
+  const title = await readCssRule("components-14.css", ".home-screen-shell .home-continue-title");
+  assert.match(title, /white-space:\s*nowrap;/);
+  assert.match(title, /overflow:\s*hidden;/);
+  assert.match(title, /text-overflow:\s*ellipsis;/);
+
+  const subtitle = await readCssRule(
+    "components-15.css",
+    ".home-screen-shell .home-continue-subtitle"
+  );
+  assert.match(subtitle, /white-space:\s*nowrap;/);
+  assert.match(subtitle, /overflow:\s*hidden;/);
+  assert.match(subtitle, /text-overflow:\s*ellipsis;/);
+
+  const posterTitle = await readCssRule(
+    "components-29.css",
+    ".home-screen-shell .home-row-continue-poster .home-continue-copy-below .home-continue-title"
+  );
+  assert.match(posterTitle, /white-space:\s*normal;/);
+  assert.match(posterTitle, /-webkit-line-clamp:\s*2;/);
+});
+
+// Issue #2081: Android blurs unwatched episodes, in progress or next up, while the
+// card shows the episode's own still (continueWatchingShouldBlur).
+test("unwatched episode stills are blurred like Android", async () => {
+  const api = await loadContinueWatchingRenderer();
+  const options = { cardStyle: "card", blurNextUp: true, useEpisodeThumbnails: true };
+  const still = "https://stills.example/s1e2";
+  const blurred = (overrides, extra = {}) =>
+    api
+      .renderContinueWatchingCard(item(overrides), 0, { ...options, ...extra })
+      .includes("home-continue-card-blur-next-up");
+
+  assert.ok(blurred({ episodeThumbnail: still }), "in-progress episode still");
+  assert.ok(
+    blurred({ episodeThumbnail: still, isNextUp: true, progressFraction: 0 }),
+    "next-up episode still"
+  );
+  assert.ok(!blurred({ episodeThumbnail: still, progressFraction: 0.95 }), "completed episode");
+  assert.ok(!blurred({}), "no episode still, the card shows series art");
+  assert.ok(!blurred({ episodeThumbnail: still }, { blurNextUp: false }), "setting off");
+  assert.ok(
+    !blurred({ episodeThumbnail: still }, { useEpisodeThumbnails: false }),
+    "episode thumbnails off"
+  );
+  assert.ok(
+    !blurred({ episodeThumbnail: still }, { cardStyle: "poster" }),
+    "poster style shows posters"
+  );
+  const backdrop = "https://backdrops.example/tt1";
+  assert.ok(
+    !blurred({ episodeThumbnail: backdrop, backdrop }),
+    "series backdrop sent as the episode still"
+  );
 });

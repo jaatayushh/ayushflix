@@ -22,7 +22,8 @@ export function createStreamScreenMethods04() {
     preloadMatchedStreamBadgeImages,
     sortStreamsByAddonOrder,
     TizenStreamingServerResolver,
-    DirectDebridResolver
+    DirectDebridResolver,
+    selectRecommendedStream
   } = internals;
 
   return {
@@ -39,6 +40,7 @@ export function createStreamScreenMethods04() {
 
       this.loading = preserveExistingResults ? false : true;
       this.streamSearchCompleted = false;
+      this.recommendedStreamKey = "";
       this.error = "";
       if (this.errorChipTimer) {
         clearTimeout(this.errorChipTimer);
@@ -316,6 +318,24 @@ export function createStreamScreenMethods04() {
         this.scheduleErrorChipCleanup();
         this.maybeAutoResumeStream({ allLoaded: true });
         this.maybeAutoPlayStream({ allLoaded: true });
+        if (typeof selectRecommendedStream === "function" && this.streams.length) {
+          void selectRecommendedStream(this.streams, {
+            signal: loadAbortController?.signal || null
+          })
+            .then((recommendation) => {
+              if (token !== this.loadToken || !recommendation?.key) {
+                return;
+              }
+              this.recommendedStreamKey = recommendation.key;
+              this._filteredStreamsCache = null;
+              this.renderedMarkup = null;
+              if (!this.streamUserMovedFocus && this.focusState?.zone === "card") {
+                this.focusState = { zone: "card", row: 0, index: 0, action: "play" };
+              }
+              this.requestRender({ delayMs: 0 });
+            })
+            .catch(() => {});
+        }
       } catch (error) {
         if (token !== this.loadToken) {
           return;

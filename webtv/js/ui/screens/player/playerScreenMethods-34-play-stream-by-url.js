@@ -19,6 +19,7 @@ export function createPlayerScreenMethods34() {
         preservePanel = false,
         resetSilentAudioState = true,
         preservePlaybackState = false,
+        recoveryPositionSeconds = 0,
         preservePendingRestore = false,
         preserveStartupRecoveryState = false,
         preservePlaybackRecoveryState = false,
@@ -164,14 +165,17 @@ export function createPlayerScreenMethods34() {
         }
         this.cancelSeekPreview({ commit: false });
         if (preservePlaybackState) {
-          const restoreTimeSeconds = this.getPlaybackCurrentSeconds();
+          const currentSeconds = this.getPlaybackCurrentSeconds();
+          const hasUsefulCurrentPosition = Number.isFinite(currentSeconds) && currentSeconds > 1;
+          // A clock below one second is the start of the reopened stream, not a
+          // resume target: keep the position captured before the retry delay.
+          const restoreTimeSeconds = hasUsefulCurrentPosition ? currentSeconds : recoveryPositionSeconds;
           const video = PlayerController.video;
           const usingAvPlay = typeof PlayerController.isUsingAvPlay === "function" ? PlayerController.isUsingAvPlay() : false;
           const hasExistingResumeRestore = Boolean(
             this.pendingPlaybackRestore &&
             (Number(this.pendingPlaybackRestore.timeSeconds || 0) > 1 || Number(this.pendingPlaybackRestore.progressPercent || 0) > 0)
           );
-          const hasUsefulCurrentPosition = Number.isFinite(restoreTimeSeconds) && restoreTimeSeconds > 1;
           if (!(hasExistingResumeRestore && !hasUsefulCurrentPosition)) {
             this.pendingPlaybackRestore = {
               timeSeconds: Number.isFinite(restoreTimeSeconds) ? restoreTimeSeconds : 0,
@@ -211,6 +215,7 @@ export function createPlayerScreenMethods34() {
           this.selectedManifestSubtitleTrackId = null;
           this.startupSubtitlePreferenceApplied = false;
           this.startupSubtitlePreferenceApplying = false;
+          this.userSubtitleTrackSelected = false;
           this.startupAudioPreferenceApplied = false;
           this.startupAudioPreferenceApplying = false;
           this.startupAudioFallbackApplied = false;

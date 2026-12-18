@@ -1,4 +1,5 @@
 /* eslint-disable no-unused-vars */
+import { requestAppExit } from "./appExit.js";
 import * as internals from "./router.js";
 
 const HISTORY_BACK_FALLBACK_MS = 220;
@@ -31,6 +32,12 @@ function detachScreenTrailerIframesForHistoryBack(screen) {
       screen.stopTrailerPlaybackForNavigation();
     }
   } catch (_) {}
+}
+
+function notifyRouteChanged() {
+  if (typeof globalThis.dispatchEvent === "function" && typeof Event === "function") {
+    globalThis.dispatchEvent(new Event("nuvio-route-changed"));
+  }
 }
 
 export function createRouterMethods03() {
@@ -68,7 +75,7 @@ export function createRouterMethods03() {
       }
 
       if (this.current === "home") {
-        Platform.exitApp();
+        requestAppExit();
         return;
       }
 
@@ -138,6 +145,7 @@ export function createRouterMethods03() {
             this.routes[this.current].cleanup?.();
             this.current = "home";
             this.currentParams = {};
+            notifyRouteChanged();
             await this.routes.home.mount(
               {},
               {
@@ -160,7 +168,7 @@ export function createRouterMethods03() {
           return;
         }
 
-        Platform.exitApp();
+        requestAppExit();
         return;
       }
 
@@ -179,6 +187,7 @@ export function createRouterMethods03() {
         this.routes[this.current].cleanup?.();
         this.current = previousRoute;
         this.currentParams = previousParams;
+        notifyRouteChanged();
         const navigationContext = this.resolveNavigationContext(previousRoute, previousParams, {
           isBackNavigation: true,
           previousRoute: fromRoute

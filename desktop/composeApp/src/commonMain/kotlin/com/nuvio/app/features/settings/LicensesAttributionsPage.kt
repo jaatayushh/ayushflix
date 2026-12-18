@@ -49,8 +49,8 @@ private const val PremiumizeUrl = "https://www.premiumize.me"
 private const val TorboxUrl = "https://torbox.app"
 private const val MdbListUrl = "https://mdblist.com"
 private const val IntroDbUrl = "https://introdb.app/"
-private const val NuvioRepositoryUrl = "https://github.com/jaatayushh"
-private const val DesktopRepositoryUrl = "https://github.com/jaatayushh"
+private const val NuvioRepositoryUrl = "https://github.com/jaatayushh/ayushflix"
+private const val DesktopRepositoryUrl = "https://github.com/jaatayushh/ayushflix"
 private const val MpvUrl = "https://github.com/mpv-player/mpv"
 private const val MpvKitUrl = "https://github.com/mpvkit/MPVKit"
 private const val ApacheLicenseUrl = "https://www.apache.org/licenses/LICENSE-2.0"
@@ -151,7 +151,12 @@ private fun LicensesAttributionsBody(
                 LicenseRow(
                     item = LicenseItem(
                         titleRes = Res.string.settings_licenses_attributions_usenet_title,
-                        bodyRes = Res.string.settings_licenses_attributions_usenet_body,
+                        // iOS links the engine into the app instead of starting it.
+                        bodyRes = if (isIos) {
+                            Res.string.settings_licenses_attributions_usenet_body_ios
+                        } else {
+                            Res.string.settings_licenses_attributions_usenet_body
+                        },
                         licenseRes = Res.string.settings_licenses_attributions_usenet_license,
                         link = UsenetEngineUrl,
                     ),
