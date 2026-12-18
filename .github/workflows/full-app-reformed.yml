@@ -96,6 +96,7 @@ jobs:
 
   mobile-ios:
     name: Mobile iOS IPA
+    if: ${{ github.event_name == 'workflow_dispatch' }}
     runs-on: macos-26
     timeout-minutes: 60
     env:
@@ -772,7 +773,7 @@ jobs:
 
   publish-release:
     name: Publish 3.5.0 (Ayushflix 3.5.0)
-    if: ${{ !cancelled() && needs.mobile-android.result == 'success' && needs.mobile-ios.result == 'success' && needs.tv-android.result == 'success' && needs.webtv-packages.result == 'success' && needs.desktop-windows.result == 'success' && needs.desktop-macos.result == 'success' && needs.desktop-linux.result == 'success' && needs.smarttv-installer-desktop.result == 'success' && needs.smarttv-installer-android.result == 'success' && needs.smarttv-installer-ios.result == 'success' }}
+    if: ${{ !cancelled() && needs.mobile-android.result == 'success' && needs.tv-android.result == 'success' && needs.webtv-packages.result == 'success' && needs.smarttv-installer-desktop.result == 'success' && needs.smarttv-installer-android.result == 'success' && needs.smarttv-installer-ios.result == 'success' }}
     needs:
       - mobile-android
       - mobile-ios
@@ -806,12 +807,12 @@ jobs:
           cat <<'EOF' | sed 's/^          //' > release-notes.md
           ## Ayushflix 3.5.0
 
-          Built cleanly via GitHub Actions across all platforms & installers:
-          - **Mobile**: Android `Ayushflix-3.5.0.apk` / `Ayushflix-Mobile-3.5.0-*.apk` & unsigned iOS `Ayushflix-iOS-3.5.0.ipa`
+          Built cleanly via GitHub Actions:
+          - **Mobile**: Android `Ayushflix-3.5.0.apk` / `Ayushflix-Mobile-3.5.0-*.apk`
           - **Android TV**: `Ayushflix-TV-3.5.0-*.apk` (including `Ayushflix-TV-3.5.0-legacy-armeabi-v7a.apk` for Android 5.1.1 / Fire OS 5 API 22 devices)
-          - **Desktop**: Windows `.exe` / `.msi`, macOS `.dmg` (`arm64` / `x86_64`), Linux `.AppImage` / `.deb` / `.rpm`
           - **Smart TV**: LG webOS `Ayushflix-WebOS-3.5.0.ipk`, Samsung Tizen `Ayushflix-Tizen-3.5.0.wgt`
           - **Smart TV Installers (Tizen & webOS)**: Windows `.exe`, macOS `.zip` (`arm64` / `x64`), Linux `.AppImage`, Android `.apk`, iOS `.ipa`
+          - **Highlights**: Custom Admin Panel Popups & Notifications (with multi-button links, launch cadence, duration & platform targeting), Smart Recommended Stream (`Green` card), parallel segmented downloads + buffer tuning, MKV/DASH badges, Continue Watching metadata & Tizen/TV seek + profile PIN fixes, full Ayushflix branding across apps & installers.
           EOF
 
           mapfile -t assets < <(find release-assets -maxdepth 1 -type f | sort)
