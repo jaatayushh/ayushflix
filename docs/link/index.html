@@ -14,7 +14,13 @@
     label { display: block; font-size: 12px; color: #9ca3af; margin-bottom: 6px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; }
     input { width: 100%; padding: 12px 14px; margin-bottom: 14px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.14); background: #101016; color: #fff; font-size: 15px; outline: none; }
     input:focus { border-color: #e50914; }
-    .code-input { text-transform: uppercase; letter-spacing: 0.2em; font-weight: 700; font-size: 18px; text-align: center; }
+    .code-row { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin-bottom: 8px; align-items: stretch; }
+    .code-input { text-transform: uppercase; letter-spacing: 0.2em; font-weight: 700; font-size: 18px; text-align: center; margin-bottom: 0; }
+    .btn-check { width: auto; min-width: 96px; margin-bottom: 0; padding: 0 14px; font-size: 13px; background: rgba(255,255,255,0.1); color: #fff; border: 1px solid rgba(255,255,255,0.14); }
+    .code-status { font-size: 12px; font-weight: 600; min-height: 18px; margin: 0 0 14px; color: #9ca3af; }
+    .code-status.ok { color: #6ee7b7; }
+    .code-status.warn { color: #fcd34d; }
+    .code-status.err { color: #fca5a5; }
     button { width: 100%; padding: 13px 16px; border: 0; border-radius: 10px; font-size: 15px; font-weight: 700; cursor: pointer; transition: opacity 0.15s, background 0.15s; margin-bottom: 10px; display: inline-flex; align-items: center; justify-content: center; gap: 10px; }
     button:hover:not(:disabled) { opacity: 0.92; }
     button:disabled { opacity: 0.55; cursor: default; }
@@ -45,7 +51,11 @@
     <p>Sign in with your Ayushflix account to authorize your TV or Desktop app.</p>
 
     <label for="codeInput">6-Character Device Code</label>
-    <input id="codeInput" class="code-input" maxlength="7" placeholder="ABC123" />
+    <div class="code-row">
+      <input id="codeInput" class="code-input" maxlength="7" placeholder="ABC123" />
+      <button id="checkCodeBtn" class="btn-check" type="button">Check Code</button>
+    </div>
+    <div id="codeStatus" class="code-status"></div>
 
     <div id="signedOutBox">
       <button id="googleBtn" class="btn-google" type="button">
@@ -92,6 +102,8 @@
 
     const params = new URLSearchParams(window.location.search);
     const codeInput = document.getElementById('codeInput');
+    const checkCodeBtn = document.getElementById('checkCodeBtn');
+    const codeStatus = document.getElementById('codeStatus');
     const emailInput = document.getElementById('emailInput');
     const passInput = document.getElementById('passInput');
     const signedOutBox = document.getElementById('signedOutBox');
@@ -102,8 +114,62 @@
     const accountProvider = document.getElementById('accountProvider');
     const statusMsg = document.getElementById('statusMsg');
 
-    const rawCode = (params.get('code') || localStorage.getItem('ayushflix_pending_code') || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    let codeCheckSeq = 0;
+    const normalizeCode = (v) => String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+    const rawCode = normalizeCode(params.get('code') || localStorage.getItem('ayushflix_pending_code') || '');
     if (rawCode) codeInput.value = rawCode;
+
+    function setCodeStatus(text, tone = '') {
+      codeStatus.textContent = text || '';
+      codeStatus.className = 'code-status' + (tone ? ' ' + tone : '');
+    }
+
+    async function checkCode({ silentShort = false } = {}) {
+      const cleanCode = normalizeCode(codeInput.value);
+      if (!cleanCode) {
+        if (!silentShort) setCodeStatus('Enter the 6-character code shown on your device.', 'err');
+        else setCodeStatus('');
+        return null;
+      }
+      if (cleanCode.length < 6) {
+        if (!silentShort) setCodeStatus('Device code must be 6 characters.', 'err');
+        else setCodeStatus('');
+        return null;
+      }
+      const seq = ++codeCheckSeq;
+      checkCodeBtn.disabled = true;
+      setCodeStatus('Checking code...');
+      try {
+        const rows = await sbFetch('/rest/v1/rpc/poll_tv_login_session', {
+          p_code: cleanCode,
+          p_device_nonce: ''
+        });
+        if (seq !== codeCheckSeq) return null;
+        const row = Array.isArray(rows) ? rows[0] : rows;
+        const status = String(row?.status || 'expired').toLowerCase();
+        if (status === 'pending') {
+          const msLeft = row?.expires_at ? (Date.parse(row.expires_at) - Date.now()) : 0;
+          const mins = msLeft > 0 ? Math.max(1, Math.ceil(msLeft / 60000)) : 0;
+          setCodeStatus('Valid code — ready to link' + (mins ? ' (~' + mins + 'm left)' : '') + '.', 'ok');
+          return 'pending';
+        }
+        if (status === 'approved') {
+          setCodeStatus('Code approved — waiting for your device to finish sign-in.', 'ok');
+          return 'approved';
+        }
+        if (status === 'consumed') {
+          setCodeStatus('This code was already used to link a device.', 'warn');
+          return 'consumed';
+        }
+        setCodeStatus('Code not found or expired. Generate a new code on your device.', 'err');
+        return 'expired';
+      } catch (e) {
+        if (seq === codeCheckSeq) setCodeStatus('Could not check code: ' + e.message, 'err');
+        return null;
+      } finally {
+        if (seq === codeCheckSeq) checkCodeBtn.disabled = false;
+      }
+    }
 
     function showStatus(text, ok) {
       if (!text) {
@@ -268,6 +334,7 @@
         throw new Error(data.error || 'Invalid or expired code.');
       }
       localStorage.removeItem('ayushflix_pending_code');
+      setCodeStatus('Linked successfully!', 'ok');
       showStatus('Device linked to ' + (buildUserMeta(fresh).email || 'your account') + '! Return to your TV or Desktop app—it will sign in automatically.', true);
     }
 
@@ -315,6 +382,9 @@
       }
 
       renderSession();
+      if (rawCode.length === 6) {
+        checkCode({ silentShort: true });
+      }
       const existing = readSession();
       if (existing) {
         try {
@@ -330,6 +400,12 @@
       }
     })();
 
+    codeInput.addEventListener('input', () => {
+      const clean = normalizeCode(codeInput.value);
+      if (clean.length === 6) checkCode({ silentShort: true });
+      else setCodeStatus('');
+    });
+    checkCodeBtn.addEventListener('click', () => checkCode({ silentShort: false }));
     document.getElementById('googleBtn').addEventListener('click', startGoogleOAuth);
 
     async function handleEmail(isSignUp) {
