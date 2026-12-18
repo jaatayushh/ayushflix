@@ -57,4 +57,13 @@ internal actual object SupportPopupPlatform {
             true
         }.getOrDefault(false)
     }
+
+    actual fun readAnnouncementState(): String? =
+        prefs?.getString("admin_ann_state_json", null)
+
+    actual fun writeAnnouncementState(value: String) {
+        prefs?.edit()?.putString("admin_ann_state_json", value)?.apply()
+    }
+
+    actual fun platformKey(): String = "android"
 }

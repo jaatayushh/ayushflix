@@ -28,4 +28,13 @@ internal actual object SupportPopupPlatform {
         }
         return false
     }
+
+    actual fun readAnnouncementState(): String? =
+        store.getString("admin_ann_state_json")
+
+    actual fun writeAnnouncementState(value: String) {
+        store.putString("admin_ann_state_json", value)
+    }
+
+    actual fun platformKey(): String = "desktop"
 }

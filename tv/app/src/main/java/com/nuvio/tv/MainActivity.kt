@@ -154,7 +154,10 @@ import com.nuvio.tv.core.profile.ProfileManager
 import com.nuvio.tv.core.sync.ProfileSyncService
 import com.nuvio.tv.core.sync.StartupSyncService
 import com.nuvio.tv.core.sync.SyncClientIdentity
+import com.nuvio.tv.core.firebase.TvAdminAnnouncementController
 import com.nuvio.tv.core.firebase.TvSupportPopupController
+import com.nuvio.tv.ui.components.TvAdminAnnouncementBanner
+import com.nuvio.tv.ui.components.TvAdminAnnouncementDialog
 import com.nuvio.tv.ui.components.TvSupportPopupDialog
 import com.nuvio.tv.core.tracking.TrackingProgressRefreshCoordinator
 import com.nuvio.tv.core.tracking.TrackingRefreshIntent
@@ -1313,20 +1316,36 @@ open class MainActivity : ComponentActivity() {
                              * `MainAppContent.kt` at the same level.
                              */
                             RewatchPromptOverlay(repository = rewatchConsentRepository)
+                            val adminAnnouncementPopup by TvAdminAnnouncementController.activePopup.collectAsState()
+                            val adminAnnouncementBanner by TvAdminAnnouncementController.activeBanner.collectAsState()
                             val supportPopupVisible by TvSupportPopupController.visible.collectAsState()
                             LaunchedEffect(Unit) {
+                                val shownAdminPopup = TvAdminAnnouncementController.evaluateOnAppLaunch(this@MainActivity)
                                 val resolvedAuth = withTimeoutOrNull(2_500L) {
                                     authManager.authState.first { it !is AuthState.Loading }
                                 }
                                 val fullAuth = resolvedAuth as? AuthState.FullAccount
-                                TvSupportPopupController.evaluateOnAppLaunch(
-                                    context = this@MainActivity,
-                                    deviceId = syncClientIdentity.currentClientId(),
-                                    userId = fullAuth?.userId,
-                                    email = fullAuth?.email
+                                if (!shownAdminPopup) {
+                                    TvSupportPopupController.evaluateOnAppLaunch(
+                                        context = this@MainActivity,
+                                        deviceId = syncClientIdentity.currentClientId(),
+                                        userId = fullAuth?.userId,
+                                        email = fullAuth?.email
+                                    )
+                                }
+                            }
+                            adminAnnouncementBanner?.let { banner ->
+                                TvAdminAnnouncementBanner(
+                                    announcement = banner,
+                                    onDismiss = { TvAdminAnnouncementController.dismissBanner() }
                                 )
                             }
-                            if (supportPopupVisible) {
+                            if (adminAnnouncementPopup != null) {
+                                TvAdminAnnouncementDialog(
+                                    announcement = adminAnnouncementPopup!!,
+                                    onDismiss = { TvAdminAnnouncementController.dismissPopup() }
+                                )
+                            } else if (supportPopupVisible) {
                                 TvSupportPopupDialog(
                                     supportId = syncClientIdentity.currentClientId(),
                                     onDismiss = { TvSupportPopupController.dismiss() }

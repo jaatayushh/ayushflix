@@ -60,4 +60,13 @@ internal actual object SupportPopupPlatform {
         }
         return controller
     }
+
+    actual fun readAnnouncementState(): String? =
+        NSUserDefaults.standardUserDefaults.stringForKey("ayushflix_admin_ann_state_json")
+
+    actual fun writeAnnouncementState(value: String) {
+        NSUserDefaults.standardUserDefaults.setObject(value, forKey = "ayushflix_admin_ann_state_json")
+    }
+
+    actual fun platformKey(): String = "ios"
 }

@@ -987,3 +987,67 @@
 .player-playback-badges .stream-route-stream-badge + .stream-route-stream-badge {
   margin-left: 8px;
 }
+
+.admin-ann-banner {
+  position: fixed;
+  top: 32px;
+  right: 40px;
+  z-index: 9200;
+  max-width: 680px;
+  padding: 20px 26px;
+  border-radius: 16px;
+  border: 2px solid #333333;
+  border-left-width: 6px;
+  background: rgba(20, 20, 20, 0.96);
+  color: #ffffff;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.65);
+}
+.admin-ann-banner-copy > * + * {
+  margin-top: 8px;
+}
+.admin-ann-badge-row {
+  margin-bottom: 16px;
+  text-align: center;
+}
+.admin-ann-badge {
+  display: inline-block;
+  padding: 4px 12px;
+  border-radius: 999px;
+  color: #ffffff;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.admin-ann-banner-title {
+  font-size: 26px;
+  font-weight: 700;
+  color: #ffffff;
+}
+.admin-ann-banner-msg {
+  font-size: 21px;
+  line-height: 1.35;
+  color: #d0d5dd;
+}
+.admin-ann-banner-link {
+  font-size: 18px;
+  color: #98a2b3;
+  word-break: break-all;
+}
+.admin-ann-content {
+  text-align: center;
+}
+.admin-ann-image {
+  display: block;
+  width: 100%;
+  max-height: 220px;
+  object-fit: cover;
+  border-radius: 12px;
+  margin-bottom: 16px;
+}
+.admin-ann-url-caption {
+  margin-top: 10px;
+  font-size: 18px;
+  color: #98a2b3;
+  word-break: break-all;
+}

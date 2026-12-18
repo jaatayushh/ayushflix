@@ -64,6 +64,9 @@ import com.nuvio.app.core.auth.DeviceSessionRegistration
 import com.nuvio.app.core.build.AppFeaturePolicy
 import com.nuvio.app.core.deeplink.AppDeepLink
 import com.nuvio.app.core.deeplink.AppDeepLinkRepository
+import com.nuvio.app.core.firebase.AdminAnnouncementBanner
+import com.nuvio.app.core.firebase.AdminAnnouncementController
+import com.nuvio.app.core.firebase.AdminAnnouncementDialog
 import com.nuvio.app.core.firebase.SupportPopupController
 import com.nuvio.app.core.firebase.SupportPopupDialog
 import com.nuvio.app.core.format.formatReleaseDateForDisplay
@@ -708,10 +711,15 @@ internal fun MainAppContent(
                 SyncManager.pullAllForProfile(syncProfileId)
             }
         }
-        SupportPopupController.evaluateOnAppLaunch(
-            userId = authenticatedState?.takeUnless { it.isAnonymous }?.userId,
-            email = authenticatedState?.takeUnless { it.isAnonymous }?.email,
+        val shownAdminPopup = AdminAnnouncementController.evaluateOnAppLaunch(
+            platform = if (isDesktop) "desktop" else "mobile"
         )
+        if (!shownAdminPopup) {
+            SupportPopupController.evaluateOnAppLaunch(
+                userId = authenticatedState?.takeUnless { it.isAnonymous }?.userId,
+                email = authenticatedState?.takeUnless { it.isAnonymous }?.email,
+            )
+        }
         try {
             AppForegroundMonitor.events().collect { visibility ->
                 when (visibility) {
@@ -2306,9 +2314,21 @@ internal fun MainAppContent(
 
             ControllerMainOverlay(currentRoute = currentRoute)
 
+            val adminPopup by AdminAnnouncementController.activePopup.collectAsStateWithLifecycle()
+            val adminBanner by AdminAnnouncementController.activeBanner.collectAsStateWithLifecycle()
             val showSupportPopup by SupportPopupController.visible.collectAsStateWithLifecycle()
+            AdminAnnouncementBanner(
+                announcement = adminBanner,
+                visible = ownsAppRuntime && adminBanner != null,
+                onDismiss = AdminAnnouncementController::dismissBanner,
+            )
+            AdminAnnouncementDialog(
+                announcement = adminPopup,
+                visible = ownsAppRuntime && adminPopup != null,
+                onDismiss = AdminAnnouncementController::dismissPopup,
+            )
             SupportPopupDialog(
-                visible = ownsAppRuntime && showSupportPopup,
+                visible = ownsAppRuntime && adminPopup == null && showSupportPopup,
                 showShareOption = true,
                 onDismiss = SupportPopupController::dismiss,
             )

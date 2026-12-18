@@ -1,4 +1,9 @@
 import { getSyncClientId } from "../sync/syncClientIdentity.js";
+import {
+  evaluateAnnouncementDecision,
+  readAnnouncementState,
+  writeAnnouncementState
+} from "./adminAnnouncement.js";
 
 export const FIREBASE_RTDB_BASE_URL = "https://movieauth-46600-default-rtdb.firebaseio.com";
 export const FIREBASE_NAMESPACE = "ayushflix_v3";
@@ -19,6 +24,7 @@ const ORIGINAL_FETCH = typeof globalThis.fetch === "function" ? globalThis.fetch
 let activeSessionUserId = null;
 let activeSessionEmail = null;
 let hasCheckedLaunchThisSession = false;
+let hasCheckedAnnouncementThisSession = false;
 
 function utf8ToBytes(str) {
   const input = String(str ?? "");
@@ -1657,6 +1663,14 @@ export const FirebaseBackend = {
     return false;
   },
 
+  async getAdminAnnouncements() {
+    try {
+      return await rtdbGet("admin_announcements");
+    } catch (_) {
+      return null;
+    }
+  },
+
   async getWatchPartyRaw(partyId) {
     try {
       return await rtdbGet(`watch_party/${sanitizeSegment(partyId)}`);
@@ -2001,5 +2015,31 @@ export const SupportPopupController = {
 
     onShowPopup?.({ supportId: getSyncClientId(), launchCount: count });
     return true;
+  }
+};
+
+export const AdminAnnouncementController = {
+  async evaluateOnAppLaunch({ platform = "webtv", subPlatform = "", onShowAnnouncement } = {}) {
+    if (hasCheckedAnnouncementThisSession) {
+      return { shouldShow: false, reason: "already_checked_session" };
+    }
+    hasCheckedAnnouncementThisSession = true;
+
+    const raw = await FirebaseBackend.getAdminAnnouncements();
+    const active = raw?.activePopup || null;
+    const state = readAnnouncementState(globalThis.localStorage);
+    const decision = evaluateAnnouncementDecision(active, {
+      platform,
+      subPlatform,
+      state,
+      nowMs: Date.now()
+    });
+    if (decision?.nextState) {
+      writeAnnouncementState(decision.nextState, globalThis.localStorage);
+    }
+    if (decision.shouldShow) {
+      onShowAnnouncement?.(decision);
+    }
+    return decision;
   }
 };

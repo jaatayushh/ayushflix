@@ -60,8 +60,12 @@ import { SubtitleFontStore } from "./core/player/subtitleFonts.js";
 import { getLatestAppUpdateWithRetry } from "./core/update/appUpdateService.js";
 import { shouldShowUpdate } from "./core/update/updateBannerPolicy.js";
 import { showAppUpdatePrompt } from "./ui/components/appUpdatePrompt.js";
-import { SupportPopupController } from "./core/firebase/firebaseBackend.js";
+import { AdminAnnouncementController, SupportPopupController } from "./core/firebase/firebaseBackend.js";
 import { showSupportPopupPrompt } from "./ui/components/supportPopupPrompt.js";
+import {
+  showAdminAnnouncementPopup,
+  showAdminAnnouncementNotification
+} from "./ui/components/adminAnnouncementPrompt.js";
 import { SessionStore } from "./core/storage/sessionStore.js";
 import { autoUpdate } from "./core/update/tizenSelfUpdate.js";
 import { hasHomebrewChannel } from "./core/update/homebrewUpdateInstaller.js";
@@ -1047,13 +1051,34 @@ async function bootstrapApp() {
           email = claims?.email || null;
         }
       } catch (_) {}
-      void SupportPopupController.evaluateOnAppLaunch({
-        userId,
-        email,
-        onShowPopup: ({ supportId }) => {
-          showSupportPopupPrompt({ supportId });
+      const evaluateSupport = () =>
+        SupportPopupController.evaluateOnAppLaunch({
+          userId,
+          email,
+          onShowPopup: ({ supportId }) => {
+            showSupportPopupPrompt({ supportId });
+          }
+        });
+
+      void AdminAnnouncementController.evaluateOnAppLaunch({
+        platform: "webtv",
+        subPlatform: Platform.getName?.() || "",
+        onShowAnnouncement: (decision) => {
+          if (decision.showNotification) {
+            showAdminAnnouncementNotification({ announcement: decision.announcement });
+          }
+          if (decision.showPopup) {
+            showAdminAnnouncementPopup({
+              announcement: decision.announcement
+            });
+          }
         }
-      });
+      }).then((decision) => {
+        if (!decision?.showPopup) {
+          return evaluateSupport();
+        }
+        return false;
+      }).catch(() => evaluateSupport());
     }, 1500);
   });
 

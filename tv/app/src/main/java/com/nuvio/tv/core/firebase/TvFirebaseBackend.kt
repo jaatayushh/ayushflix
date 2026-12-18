@@ -433,6 +433,9 @@ internal object TvFirebaseBackend {
         return false
     }
 
+    suspend fun getAdminAnnouncementsJson(): JsonObject? =
+        runCatching { rtdbGet("admin_announcements") as? JsonObject }.getOrNull()
+
     suspend fun getWatchPartyRaw(partyId: String): JsonObject? =
         runCatching { rtdbGet("watch_party/${sanitizeSegment(partyId)}") as? JsonObject }.getOrNull()
 
