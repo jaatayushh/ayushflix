@@ -1721,7 +1721,7 @@ $$;
 
 CREATE OR REPLACE FUNCTION public.start_device_login_session(
   p_device_nonce text DEFAULT '',
-  p_redirect_base_url text DEFAULT 'https://ayushflix-admin-panel.vercel.app/link',
+  p_redirect_base_url text DEFAULT 'https://jaatayushh.github.io/ayushflix/link',
   p_device_name text DEFAULT 'Device',
   p_device_type text DEFAULT 'tv'
 )
@@ -1738,7 +1738,7 @@ DECLARE
   v_dc text := encode(extensions.gen_random_bytes(12), 'hex');
   v_uc text := public.random_short_code(6);
   v_exp timestamptz := now() + interval '10 minutes';
-  v_base text := rtrim(COALESCE(NULLIF(trim(p_redirect_base_url), ''), 'https://ayushflix-admin-panel.vercel.app/link'), '/');
+  v_base text := rtrim(COALESCE(NULLIF(trim(p_redirect_base_url), ''), 'https://jaatayushh.github.io/ayushflix/link'), '/');
   v_full text := v_base || '?code=' || v_uc;
 BEGIN
   INSERT INTO public.tv_login_sessions (device_code, user_code, device_nonce, device_name, device_type, status, expires_at)
@@ -1749,7 +1749,7 @@ $$;
 
 CREATE OR REPLACE FUNCTION public.start_tv_login_session(
   p_device_nonce text DEFAULT '',
-  p_redirect_base_url text DEFAULT 'https://ayushflix-admin-panel.vercel.app/link',
+  p_redirect_base_url text DEFAULT 'https://jaatayushh.github.io/ayushflix/link',
   p_device_name text DEFAULT 'Smart TV',
   p_device_type text DEFAULT 'tv'
 )

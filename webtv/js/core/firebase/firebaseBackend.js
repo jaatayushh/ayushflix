@@ -16,7 +16,7 @@ export const IDENTITY_TOOLKIT_BASE = "https://identitytoolkit.googleapis.com/v1"
 export const SECURE_TOKEN_BASE = "https://securetoken.googleapis.com/v1";
 export const KOFI_URL = "https://ko-fi.com/jaatayushh";
 export const RELEASE_URL = "https://github.com/jaatayushh/ayushflix/releases/latest";
-export const DEVICE_LINK_URL = "https://ayushflix-admin-panel.vercel.app/link";
+export const DEVICE_LINK_URL = "https://jaatayushh.github.io/ayushflix/link";
 
 const LAUNCH_COUNT_KEY = "ayushflix_launch_count";
 const DONOR_SUPPRESSED_KEY = "ayushflix_donor_suppressed";

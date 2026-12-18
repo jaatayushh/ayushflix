@@ -59,7 +59,7 @@ internal object TvFirebaseBackend {
     private const val SECURE_TOKEN_BASE = "https://securetoken.googleapis.com/v1"
     const val KOFI_URL = "https://ko-fi.com/jaatayushh"
     const val RELEASE_URL = "https://github.com/jaatayushh/ayushflix/releases/latest"
-    const val DEVICE_LINK_URL = "https://ayushflix-admin-panel.vercel.app/link"
+    const val DEVICE_LINK_URL = "https://jaatayushh.github.io/ayushflix/link"
 
     private val json = Json {
         ignoreUnknownKeys = true

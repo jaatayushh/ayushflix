@@ -8,10 +8,10 @@ export const SUPABASE_ANON_KEY = String(
 ).trim();
 export const SUPABASE_FALLBACK_URL = String(runtimeEnv.NUVIO_SUPABASE_FALLBACK_URL || "").trim();
 export const TV_LOGIN_WEB_BASE_URL = String(
-  runtimeEnv.TV_LOGIN_WEB_BASE_URL || "https://ayushflix-admin-panel.vercel.app/link"
+  runtimeEnv.TV_LOGIN_WEB_BASE_URL || "https://jaatayushh.github.io/ayushflix/link"
 ).trim();
 export const DEVICE_LOGIN_WEB_BASE_URL = String(
-  runtimeEnv.DEVICE_LOGIN_WEB_BASE_URL || "https://ayushflix-admin-panel.vercel.app/link"
+  runtimeEnv.DEVICE_LOGIN_WEB_BASE_URL || "https://jaatayushh.github.io/ayushflix/link"
 ).trim();
 export const YOUTUBE_PROXY_URL = String(
   runtimeEnv.YOUTUBE_PROXY_URL || "youtube-proxy.html"

@@ -1,937 +1,203 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="utf-8" />
+  <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Ayushflix — Approve Device Sign-In</title>
+  <title>Link Your Device — Ayushflix</title>
   <style>
-    :root {
-      color-scheme: dark;
-      --bg: #0b0d12;
-      --card: #131722;
-      --card-border: rgba(255, 255, 255, 0.09);
-      --field: rgba(255, 255, 255, 0.05);
-      --field-border: rgba(255, 255, 255, 0.14);
-      --text: #f5f7f8;
-      --muted: #98a2b3;
-      --accent: #e50914;
-      --accent-hover: #ff2531;
-      --success: #22c55e;
-      --warning: #f59e0b;
-      --error: #ef4444;
-    }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      min-height: 100vh;
-      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background:
-        radial-gradient(circle at 20% 0%, rgba(229, 9, 20, 0.18), transparent 45%),
-        radial-gradient(circle at 80% 100%, rgba(59, 130, 246, 0.12), transparent 45%),
-        var(--bg);
-      color: var(--text);
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      padding: 20px 14px;
-    }
-    .shell {
-      width: 100%;
-      max-width: 440px;
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
-    }
-    .brand {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 10px;
-      margin-bottom: 4px;
-    }
-    .brand-badge {
-      background: var(--accent);
-      color: #fff;
-      font-weight: 800;
-      font-size: 13px;
-      letter-spacing: 0.14em;
-      padding: 6px 12px;
-      border-radius: 999px;
-      text-transform: uppercase;
-    }
-    .card {
-      background: var(--card);
-      border: 1px solid var(--card-border);
-      border-radius: 18px;
-      padding: 20px;
-      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
-    }
-    h1 {
-      margin: 0 0 6px;
-      font-size: 20px;
-      font-weight: 700;
-      text-align: center;
-    }
-    .subtitle {
-      margin: 0;
-      color: var(--muted);
-      font-size: 14px;
-      line-height: 1.45;
-      text-align: center;
-    }
-    .code-row {
-      display: flex;
-      gap: 8px;
-      margin-top: 14px;
-    }
-    input {
-      width: 100%;
-      background: var(--field);
-      border: 1px solid var(--field-border);
-      border-radius: 12px;
-      color: var(--text);
-      padding: 12px 14px;
-      font-size: 15px;
-      outline: none;
-    }
-    input:focus {
-      border-color: rgba(255, 255, 255, 0.42);
-    }
-    input.code-input {
-      font-weight: 700;
-      letter-spacing: 0.18em;
-      text-transform: uppercase;
-      text-align: center;
-      font-size: 18px;
-    }
-    button {
-      border: 0;
-      border-radius: 12px;
-      padding: 12px 16px;
-      font-size: 15px;
-      font-weight: 600;
-      cursor: pointer;
-      transition: background 0.15s ease, opacity 0.15s ease;
-    }
-    button:disabled {
-      opacity: 0.5;
-      cursor: not-allowed;
-    }
-    .btn-primary {
-      background: var(--accent);
-      color: #fff;
-      width: 100%;
-    }
-    .btn-primary:hover:not(:disabled) { background: var(--accent-hover); }
-    .btn-secondary {
-      background: rgba(255, 255, 255, 0.09);
-      color: var(--text);
-      white-space: nowrap;
-    }
-    .btn-secondary:hover:not(:disabled) { background: rgba(255, 255, 255, 0.16); }
-    .btn-ghost {
-      background: transparent;
-      color: var(--muted);
-      padding: 8px 10px;
-      font-size: 13px;
-    }
-    .btn-ghost:hover:not(:disabled) { color: var(--text); }
-    .device-box {
-      margin-top: 14px;
-      padding: 14px;
-      border-radius: 14px;
-      background: rgba(255, 255, 255, 0.03);
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
-    .device-meta {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
-      font-size: 14px;
-    }
-    .pill {
-      display: inline-block;
-      padding: 4px 10px;
-      border-radius: 999px;
-      font-size: 12px;
-      font-weight: 600;
-    }
-    .pill-pending { background: rgba(245, 158, 11, 0.16); color: #fcd34d; }
-    .pill-approved { background: rgba(34, 197, 94, 0.16); color: #86efac; }
-    .pill-error { background: rgba(239, 68, 68, 0.16); color: #fca5a5; }
-    .tabs {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
-      margin-bottom: 14px;
-    }
-    .tab {
-      background: rgba(255, 255, 255, 0.05);
-      color: var(--muted);
-      padding: 10px;
-      border-radius: 10px;
-      font-size: 14px;
-    }
-    .tab.active {
-      background: #f5f7f8;
-      color: #0b0d12;
-    }
-    .stack {
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-    .status-banner {
-      margin-top: 12px;
-      padding: 12px 14px;
-      border-radius: 12px;
-      font-size: 14px;
-      line-height: 1.45;
-    }
-    .banner-error { background: rgba(239, 68, 68, 0.15); border: 1px solid rgba(239, 68, 68, 0.35); color: #fecaca; }
-    .banner-success { background: rgba(34, 197, 94, 0.15); border: 1px solid rgba(34, 197, 94, 0.35); color: #bbf7d0; }
-    .banner-info { background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.12); color: #e2e8f0; }
-    .hidden { display: none !important; }
-    .account-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      margin-bottom: 12px;
-    }
-    .email-label {
-      font-size: 14px;
-      color: var(--text);
-      font-weight: 600;
-      word-break: break-all;
-    }
-    .muted-small { font-size: 12px; color: var(--muted); }
-    .btn-google {
-      width: 100%;
-      background: #ffffff;
-      color: #111111;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 10px;
-      padding: 12px 16px;
-      border-radius: 12px;
-      font-weight: 600;
-    }
-    .btn-google:hover:not(:disabled) { background: #e8eaed; }
-    .btn-google.highlight { box-shadow: 0 0 0 2px #e50914, 0 0 18px rgba(229, 9, 20, 0.35); }
-    .divider {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      margin: 14px 0;
-      color: var(--muted);
-      font-size: 12px;
-      text-transform: uppercase;
-      letter-spacing: 0.08em;
-    }
-    .divider::before, .divider::after {
-      content: "";
-      flex: 1;
-      height: 1px;
-      background: rgba(255, 255, 255, 0.12);
-    }
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { margin: 0; min-height: 100vh; background: radial-gradient(circle at top, #280a0e, #0b0b0e 65%); color: #f5f5f5; display: flex; align-items: center; justify-content: center; padding: 20px; }
+    .card { width: 100%; max-width: 420px; background: rgba(20, 20, 26, 0.94); border: 1px solid rgba(255,255,255,0.1); border-radius: 18px; padding: 28px; box-shadow: 0 24px 64px rgba(0,0,0,0.65); }
+    .brand { color: #e50914; font-weight: 800; font-size: 22px; letter-spacing: 0.08em; margin-bottom: 6px; }
+    h1 { margin: 0 0 8px; font-size: 20px; font-weight: 700; }
+    p { margin: 0 0 18px; color: #a1a7b3; font-size: 14px; line-height: 1.5; }
+    label { display: block; font-size: 12px; color: #9ca3af; margin-bottom: 6px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; }
+    input { width: 100%; padding: 12px 14px; margin-bottom: 14px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.14); background: #101016; color: #fff; font-size: 15px; outline: none; }
+    input:focus { border-color: #e50914; }
+    .code-input { text-transform: uppercase; letter-spacing: 0.2em; font-weight: 700; font-size: 18px; text-align: center; }
+    button { width: 100%; padding: 13px 16px; border: 0; border-radius: 10px; font-size: 15px; font-weight: 700; cursor: pointer; transition: opacity 0.15s; margin-bottom: 10px; }
+    button:disabled { opacity: 0.55; cursor: default; }
+    .btn-primary { background: #e50914; color: #fff; }
+    .btn-google { background: #fff; color: #111; }
+    .btn-ghost { background: rgba(255,255,255,0.08); color: #ddd; }
+    .msg { padding: 12px 14px; border-radius: 10px; font-size: 14px; margin-top: 8px; display: none; }
+    .msg.ok { display: block; background: rgba(16,185,129,0.15); border: 1px solid rgba(16,185,129,0.4); color: #6ee7b7; }
+    .msg.err { display: block; background: rgba(239,68,68,0.15); border: 1px solid rgba(239,68,68,0.4); color: #fca5a5; }
+    .divider { text-align: center; color: #6b7280; font-size: 12px; margin: 12px 0; }
+    .hidden { display: none; }
   </style>
-  <script src="https://www.gstatic.com/firebasejs/11.0.2/firebase-app-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/11.0.2/firebase-auth-compat.js"></script>
 </head>
 <body>
-  <main class="shell">
-    <div class="brand">
-      <span class="brand-badge">Ayushflix</span>
+  <div class="card">
+    <div class="brand">AYUSHFLIX</div>
+    <h1>Link Your Device</h1>
+    <p>Sign in with your Ayushflix account to authorize your TV or Desktop app.</p>
+
+    <label for="codeInput">6-Character Device Code</label>
+    <input id="codeInput" class="code-input" maxlength="7" placeholder="ABC123" />
+
+    <div id="signedOutBox">
+      <button id="googleBtn" class="btn-google" type="button">Continue with Google</button>
+      <div class="divider">OR EMAIL &amp; PASSWORD</div>
+      <label for="emailInput">Email</label>
+      <input id="emailInput" type="email" placeholder="you@example.com" autocomplete="email" />
+      <label for="passInput">Password</label>
+      <input id="passInput" type="password" placeholder="Password" autocomplete="current-password" />
+      <button id="signInBtn" class="btn-primary" type="button">Sign In &amp; Link Device</button>
+      <button id="signUpBtn" class="btn-ghost" type="button">Create Account &amp; Link Device</button>
     </div>
 
-    <section class="card">
-      <h1>Approve Device Sign-In</h1>
-      <p class="subtitle">Verify the code shown on your TV or device screen, then confirm below.</p>
+    <div id="signedInBox" class="hidden">
+      <p id="signedInUser"></p>
+      <button id="approveBtn" class="btn-primary" type="button">Approve &amp; Link Device</button>
+      <button id="switchBtn" class="btn-ghost" type="button">Use a Different Account</button>
+    </div>
 
-      <div class="code-row">
-        <input id="code-input" class="code-input" type="text" maxlength="8" placeholder="ABC123" autocomplete="off" />
-        <button id="lookup-btn" class="btn-secondary" type="button">Check</button>
-      </div>
-
-      <div id="device-box" class="device-box hidden">
-        <div class="device-meta">
-          <span class="muted-small">Device</span>
-          <strong id="device-name">-</strong>
-        </div>
-        <div class="device-meta">
-          <span class="muted-small">Status</span>
-          <span id="device-status" class="pill pill-pending">Pending</span>
-        </div>
-        <div class="device-meta">
-          <span class="muted-small">Time left</span>
-          <span id="device-expiry" class="muted-small">--:--</span>
-        </div>
-      </div>
-
-      <div id="code-banner" class="status-banner hidden"></div>
-    </section>
-
-    <section id="auth-card" class="card">
-      <div id="signed-out-panel">
-        <button id="google-signin-btn" class="btn-google" type="button">
-          <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
-            <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"/>
-            <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"/>
-            <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"/>
-            <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"/>
-          </svg>
-          <span>Continue with Google</span>
-        </button>
-
-        <div class="divider"><span>or use email</span></div>
-
-        <div class="tabs">
-          <button id="tab-signin" class="tab active" type="button">Sign In</button>
-          <button id="tab-signup" class="tab" type="button">Create Account</button>
-        </div>
-        <form id="auth-form" class="stack">
-          <input id="email-input" type="email" placeholder="Email address" autocomplete="email" required />
-          <input id="password-input" type="password" placeholder="Password (min 6 characters)" autocomplete="current-password" required />
-          <button id="auth-submit-btn" class="btn-primary" type="submit">Sign In &amp; Approve Device</button>
-        </form>
-      </div>
-
-      <div id="signed-in-panel" class="hidden">
-        <div class="account-header">
-          <div>
-            <div class="muted-small">Signed in as</div>
-            <div id="signed-in-email" class="email-label"></div>
-          </div>
-          <button id="signout-btn" class="btn-ghost" type="button">Switch Account</button>
-        </div>
-        <button id="approve-btn" class="btn-primary" type="button">Approve Device Sign-In</button>
-      </div>
-
-      <div id="action-banner" class="status-banner hidden"></div>
-    </section>
-  </main>
+    <div id="statusMsg" class="msg"></div>
+  </div>
 
   <script>
-    (function () {
-      const firebaseConfig = {
-        apiKey: "AIzaSyC3_PQOTM1nKWBSwGeUclofBKIVYfx2E6A",
-        authDomain: "movieauth-46600.firebaseapp.com",
-        projectId: "movieauth-46600",
-        storageBucket: "movieauth-46600.firebasestorage.app",
-        messagingSenderId: "235797133248",
-        appId: "1:235797133248:web:3a9f91b482cd7f1652fa25"
-      };
-      const FIRESTORE_KV_BASE = `https://firestore.googleapis.com/v1/projects/${firebaseConfig.projectId}/databases/(default)/documents/ayushflix_kv`;
-      const LEGACY_RTDB_BASE = `${firebaseConfig.databaseURL}/ayushflix_v3`;
-      const SESSION_STORAGE_KEY = "ayushflix_qr_web_auth_v2";
+    const SB_URL = 'https://vxdhcweqpssaawohmsbd.supabase.co';
+    const SB_KEY = 'sb_publishable_ZCSRlBGG78IJFvfFCR4Lgg_c0q23hqE';
+    const SESSION_KEY = 'ayushflix_link_session_v1';
 
-      if (window.firebase && !window.firebase.apps.length) {
-        window.firebase.initializeApp(firebaseConfig);
+    const params = new URLSearchParams(window.location.search);
+    const codeInput = document.getElementById('codeInput');
+    const emailInput = document.getElementById('emailInput');
+    const passInput = document.getElementById('passInput');
+    const signedOutBox = document.getElementById('signedOutBox');
+    const signedInBox = document.getElementById('signedInBox');
+    const signedInUser = document.getElementById('signedInUser');
+    const statusMsg = document.getElementById('statusMsg');
+
+    const rawCode = (params.get('code') || localStorage.getItem('ayushflix_pending_code') || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (rawCode) codeInput.value = rawCode;
+
+    function showStatus(text, ok) {
+      statusMsg.textContent = text;
+      statusMsg.className = 'msg ' + (ok ? 'ok' : 'err');
+    }
+
+    function readSession() {
+      try {
+        const s = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null');
+        return s && s.access_token && s.refresh_token ? s : null;
+      } catch { return null; }
+    }
+
+    function saveSession(s) {
+      if (s && s.access_token && s.refresh_token) {
+        localStorage.setItem(SESSION_KEY, JSON.stringify(s));
+      } else {
+        localStorage.removeItem(SESSION_KEY);
       }
-      const fbAuth = window.firebase ? window.firebase.auth() : null;
+      renderSession();
+    }
 
-      const SHA256_K = [
-        0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
-        0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
-        0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
-        0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
-        0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
-        0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
-        0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
-        0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2
-      ];
-
-      function utf8Bytes(str) {
-        if (typeof TextEncoder !== "undefined") {
-          return Array.from(new TextEncoder().encode(String(str || "")));
-        }
-        const raw = unescape(encodeURIComponent(String(str || "")));
-        const arr = [];
-        for (let i = 0; i < raw.length; i += 1) arr.push(raw.charCodeAt(i));
-        return arr;
+    function renderSession() {
+      const s = readSession();
+      if (s) {
+        signedOutBox.classList.add('hidden');
+        signedInBox.classList.remove('hidden');
+        signedInUser.textContent = 'Signed in' + (s.email ? ' as ' + s.email : '') + '. Tap below to link your device.';
+      } else {
+        signedOutBox.classList.remove('hidden');
+        signedInBox.classList.add('hidden');
       }
+    }
 
-      function rotr(x, n) {
-        return (x >>> n) | (x << (32 - n));
+    async function sbFetch(path, body, token) {
+      const res = await fetch(SB_URL + path, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          apikey: SB_KEY,
+          ...(token ? { Authorization: 'Bearer ' + token } : {})
+        },
+        body: JSON.stringify(body)
+      });
+      const text = await res.text();
+      let data = null;
+      try { data = text ? JSON.parse(text) : null; } catch {}
+      if (!res.ok) {
+        throw new Error(data?.msg || data?.error_description || data?.message || data?.error || ('Request failed (' + res.status + ')'));
       }
+      return data;
+    }
 
-      function sha256Hex(str) {
-        const bytes = utf8Bytes(str);
-        const bitLen = bytes.length * 8;
-        bytes.push(0x80);
-        while ((bytes.length + 8) % 64 !== 0) bytes.push(0);
-        const hi = Math.floor(bitLen / 0x100000000);
-        const lo = bitLen >>> 0;
-        for (let i = 3; i >= 0; i -= 1) bytes.push((hi >>> (i * 8)) & 0xff);
-        for (let i = 3; i >= 0; i -= 1) bytes.push((lo >>> (i * 8)) & 0xff);
+    async function approveCode(session) {
+      const cleanCode = codeInput.value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+      if (!cleanCode) return showStatus('Enter the 6-character code shown on your device.', false);
+      const data = await sbFetch('/rest/v1/rpc/approve_tv_login_session', {
+        p_user_code: cleanCode,
+        p_access_token: session.access_token,
+        p_refresh_token: session.refresh_token,
+        p_expires_in: session.expires_in || 3600
+      }, session.access_token);
+      if (data && data.success === false) {
+        throw new Error(data.error || 'Invalid or expired code.');
+      }
+      localStorage.removeItem('ayushflix_pending_code');
+      showStatus('Device linked! Return to your TV or Desktop app—it will sign in automatically.', true);
+    }
 
-        const h = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
-        const w = new Array(64);
-        for (let offset = 0; offset < bytes.length; offset += 64) {
-          for (let i = 0; i < 16; i += 1) {
-            const j = offset + i * 4;
-            w[i] = (bytes[j] << 24) | (bytes[j + 1] << 16) | (bytes[j + 2] << 8) | bytes[j + 3];
+    // Handle OAuth hash redirect from Google Sign-In
+    (async () => {
+      if (window.location.hash && window.location.hash.includes('access_token=')) {
+        const hash = new URLSearchParams(window.location.hash.slice(1));
+        const access_token = hash.get('access_token');
+        const refresh_token = hash.get('refresh_token');
+        const expires_in = Number(hash.get('expires_in') || 3600);
+        if (access_token && refresh_token) {
+          saveSession({ access_token, refresh_token, expires_in, email: '' });
+          history.replaceState(null, '', window.location.pathname + window.location.search);
+          if (codeInput.value.trim()) {
+            try { await approveCode(readSession()); } catch (e) { showStatus(e.message, false); }
           }
-          for (let i = 16; i < 64; i += 1) {
-            const s0 = rotr(w[i - 15], 7) ^ rotr(w[i - 15], 18) ^ (w[i - 15] >>> 3);
-            const s1 = rotr(w[i - 2], 17) ^ rotr(w[i - 2], 19) ^ (w[i - 2] >>> 10);
-            w[i] = (w[i - 16] + s0 + w[i - 7] + s1) | 0;
-          }
-          let [a, b, c, d, e, f, g, hh] = h;
-          for (let i = 0; i < 64; i += 1) {
-            const S1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
-            const ch = (e & f) ^ (~e & g);
-            const t1 = (hh + S1 + ch + SHA256_K[i] + w[i]) | 0;
-            const S0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22);
-            const maj = (a & b) ^ (a & c) ^ (b & c);
-            const t2 = (S0 + maj) | 0;
-            hh = g; g = f; f = e; e = (d + t1) | 0;
-            d = c; c = b; b = a; a = (t1 + t2) | 0;
-          }
-          h[0] = (h[0] + a) | 0; h[1] = (h[1] + b) | 0; h[2] = (h[2] + c) | 0; h[3] = (h[3] + d) | 0;
-          h[4] = (h[4] + e) | 0; h[5] = (h[5] + f) | 0; h[6] = (h[6] + g) | 0; h[7] = (h[7] + hh) | 0;
-        }
-        return h.map((v) => (v >>> 0).toString(16).padStart(8, "0")).join("");
-      }
-
-      function randomHex(byteCount) {
-        const arr = new Uint8Array(byteCount);
-        if (window.crypto && window.crypto.getRandomValues) {
-          window.crypto.getRandomValues(arr);
-        } else {
-          for (let i = 0; i < arr.length; i += 1) arr[i] = Math.floor(Math.random() * 256);
-        }
-        return Array.from(arr, (b) => b.toString(16).padStart(2, "0")).join("");
-      }
-
-      function uuidV4() {
-        const r = randomHex(16);
-        return `${r.slice(0, 8)}-${r.slice(8, 12)}-4${r.slice(13, 16)}-a${r.slice(17, 20)}-${r.slice(20, 32)}`;
-      }
-
-      function sanitizeSeg(raw) {
-        return String(raw || "").trim().replace(/[^A-Za-z0-9_-]/g, "_") || "default";
-      }
-
-      async function legacyRtdb(path, method = "GET", body = null) {
-        const clean = String(path || "").replace(/^\/+/, "");
-        const res = await fetch(`${LEGACY_RTDB_BASE}/${clean}.json`, {
-          method,
-          headers: {
-            Accept: "application/json",
-            ...(body !== null ? { "Content-Type": "application/json" } : {})
-          },
-          ...(body !== null ? { body: JSON.stringify(body) } : {})
-        });
-        if (!res.ok) return null;
-        const text = (await res.text()).trim();
-        if (!text || text === "null") return null;
-        return JSON.parse(text);
-      }
-
-      function normalizeCode(raw) {
-        return String(raw || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
-      }
-
-      function pathToDocId(rawPath) {
-        return String(rawPath || "").replace(/^\/+|\/+$/g, "").replace(/\//g, "~");
-      }
-
-      function makeKvFields(rawPath, data) {
-        const clean = String(rawPath || "").replace(/^\/+|\/+$/g, "");
-        const parts = clean.split("/").filter(Boolean);
-        const root = parts[0] || "";
-        const scope = parts.length >= 2 ? `${parts[0]}/${parts[1]}` : clean;
-        return {
-          path: { stringValue: clean },
-          root: { stringValue: root },
-          scope: { stringValue: scope },
-          valueJson: { stringValue: JSON.stringify(data) },
-          updatedAt: { integerValue: String(Date.now()) }
-        };
-      }
-
-      async function fsGet(path) {
-        const clean = String(path || "").replace(/^\/+|\/+$/g, "");
-        const res = await fetch(`${FIRESTORE_KV_BASE}/${encodeURIComponent(pathToDocId(clean))}?key=${firebaseConfig.apiKey}`, {
-          method: "GET",
-          headers: { Accept: "application/json" }
-        });
-        if (res.status === 404) return null;
-        if (!res.ok) throw new Error(`Firestore GET failed (HTTP ${res.status})`);
-        const doc = await res.json();
-        const raw = doc?.fields?.valueJson?.stringValue;
-        return raw ? JSON.parse(raw) : null;
-      }
-
-      async function fsPut(path, data) {
-        const clean = String(path || "").replace(/^\/+|\/+$/g, "");
-        const res = await fetch(`${FIRESTORE_KV_BASE}/${encodeURIComponent(pathToDocId(clean))}?key=${firebaseConfig.apiKey}`, {
-          method: "PATCH",
-          headers: { Accept: "application/json", "Content-Type": "application/json" },
-          body: JSON.stringify({ fields: makeKvFields(clean, data) })
-        });
-        if (!res.ok) throw new Error(`Firestore PUT failed (HTTP ${res.status})`);
-        return data;
-      }
-
-      async function fsPatch(path, patchObj) {
-        const existing = (await fsGet(path)) || {};
-        const merged = typeof existing === "object" && existing !== null && !Array.isArray(existing)
-          ? { ...existing, ...patchObj }
-          : patchObj;
-        return await fsPut(path, merged);
-      }
-
-      async function fsDelete(path) {
-        const clean = String(path || "").replace(/^\/+|\/+$/g, "");
-        await fetch(`${FIRESTORE_KV_BASE}/${encodeURIComponent(pathToDocId(clean))}?key=${firebaseConfig.apiKey}`, {
-          method: "DELETE"
-        }).catch(() => {});
-      }
-
-      const codeInput = document.getElementById("code-input");
-      const lookupBtn = document.getElementById("lookup-btn");
-      const deviceBox = document.getElementById("device-box");
-      const deviceNameEl = document.getElementById("device-name");
-      const deviceStatusEl = document.getElementById("device-status");
-      const deviceExpiryEl = document.getElementById("device-expiry");
-      const codeBanner = document.getElementById("code-banner");
-
-      const signedOutPanel = document.getElementById("signed-out-panel");
-      const signedInPanel = document.getElementById("signed-in-panel");
-      const signedInEmailEl = document.getElementById("signed-in-email");
-      const googleSignInBtn = document.getElementById("google-signin-btn");
-      const tabSignIn = document.getElementById("tab-signin");
-      const tabSignUp = document.getElementById("tab-signup");
-      const authForm = document.getElementById("auth-form");
-      const emailInput = document.getElementById("email-input");
-      const passwordInput = document.getElementById("password-input");
-      const authSubmitBtn = document.getElementById("auth-submit-btn");
-      const approveBtn = document.getElementById("approve-btn");
-      const signOutBtn = document.getElementById("signout-btn");
-      const actionBanner = document.getElementById("action-banner");
-
-      let authMode = "signin";
-      let currentCode = "";
-      let currentRecord = null;
-      let expiryTimer = null;
-      let activeSession = loadSavedSession();
-
-      function loadSavedSession() {
-        try {
-          const parsed = JSON.parse(localStorage.getItem(SESSION_STORAGE_KEY) || "null");
-          if (parsed && parsed.userId && parsed.email) return parsed;
-        } catch (_) {}
-        return null;
-      }
-
-      function saveSession(session) {
-        activeSession = session;
-        try {
-          if (session) {
-            localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(session));
-          } else {
-            localStorage.removeItem(SESSION_STORAGE_KEY);
-          }
-        } catch (_) {}
-        renderAuthState();
-      }
-
-      function showBanner(el, kind, message) {
-        if (!message) {
-          el.className = "status-banner hidden";
-          el.textContent = "";
           return;
         }
-        el.className = `status-banner banner-${kind}`;
-        el.textContent = message;
       }
-
-      function renderAuthState() {
-        if (activeSession) {
-          signedOutPanel.classList.add("hidden");
-          signedInPanel.classList.remove("hidden");
-          signedInEmailEl.textContent = activeSession.email;
-        } else {
-          signedInPanel.classList.add("hidden");
-          signedOutPanel.classList.remove("hidden");
-        }
-        updateSubmitLabels();
-      }
-
-      function updateSubmitLabels() {
-        authSubmitBtn.textContent =
-          authMode === "signin" ? "Sign In & Approve Device" : "Create Account & Approve Device";
-        tabSignIn.classList.toggle("active", authMode === "signin");
-        tabSignUp.classList.toggle("active", authMode === "signup");
-        passwordInput.autocomplete = authMode === "signin" ? "current-password" : "new-password";
-      }
-
-      function stopTimer() {
-        if (expiryTimer) {
-          clearInterval(expiryTimer);
-          expiryTimer = null;
-        }
-      }
-
-      function startTimer(expiresAtMs) {
-        stopTimer();
-        if (!expiresAtMs) {
-          deviceExpiryEl.textContent = "--:--";
-          return;
-        }
-        const tick = () => {
-          const remaining = Math.max(0, Math.floor((expiresAtMs - Date.now()) / 1000));
-          const mins = String(Math.floor(remaining / 60)).padStart(2, "0");
-          const secs = String(remaining % 60).padStart(2, "0");
-          deviceExpiryEl.textContent = `${mins}:${secs}`;
-          if (remaining <= 0) {
-            stopTimer();
-            deviceStatusEl.className = "pill pill-error";
-            deviceStatusEl.textContent = "Expired";
-            showBanner(codeBanner, "error", "This QR code has expired. Refresh QR on your TV/device and try again.");
-          }
-        };
-        tick();
-        expiryTimer = setInterval(tick, 1000);
-      }
-
-      async function lookupCode(raw) {
-        const code = normalizeCode(raw);
-        currentCode = code;
-        currentRecord = null;
-        stopTimer();
-        showBanner(codeBanner, "info", "");
-        if (code.length < 4) {
-          deviceBox.classList.add("hidden");
-          if (raw) showBanner(codeBanner, "error", "Enter the 6-character code displayed on your TV or device.");
-          return null;
-        }
-        codeInput.value = code;
-        lookupBtn.disabled = true;
-        try {
-          let sourceStore = "firestore";
-          let record = await fsGet(`tv_login_user_codes/${sanitizeSeg(code)}`);
-          let detail = record && record.device_code
-            ? await fsGet(`tv_logins/${sanitizeSeg(record.device_code)}`).catch(() => null)
-            : null;
-          if (!record || !record.device_code) {
-            const legacyRec = await legacyRtdb(`tv_login_user_codes/${sanitizeSeg(code)}`).catch(() => null);
-            if (legacyRec && legacyRec.device_code) {
-              sourceStore = "rtdb";
-              record = legacyRec;
-              detail = await legacyRtdb(`tv_logins/${sanitizeSeg(legacyRec.device_code)}`).catch(() => null);
-            }
-          }
-          if (!record || !record.device_code) {
-            deviceBox.classList.add("hidden");
-            showBanner(codeBanner, "error", "Code not found or expired. Refresh the QR code on your TV and retry.");
-            return null;
-          }
-          const merged = { ...record, ...(detail || {}), _sourceStore: sourceStore };
-          currentRecord = merged;
-
-          deviceBox.classList.remove("hidden");
-          const label = [merged.device_name, merged.device_type && `(${merged.device_type})`]
-            .filter(Boolean)
-            .join(" ");
-          deviceNameEl.textContent = label || "Ayushflix Device";
-
-          const expired = Number(merged.expires_at_ms || 0) > 0 && Date.now() > Number(merged.expires_at_ms);
-          const status = expired ? "expired" : String(merged.status || "pending").toLowerCase();
-          if (status === "approved" || status === "consumed") {
-            deviceStatusEl.className = "pill pill-approved";
-            deviceStatusEl.textContent = status === "consumed" ? "Completed" : "Approved";
-            startTimer(0);
-            showBanner(codeBanner, "success", "This device sign-in has already been approved.");
-          } else if (status === "expired") {
-            deviceStatusEl.className = "pill pill-error";
-            deviceStatusEl.textContent = "Expired";
-            startTimer(0);
-            showBanner(codeBanner, "error", "This code has expired. Refresh QR on your device to get a new one.");
-          } else {
-            deviceStatusEl.className = "pill pill-pending";
-            deviceStatusEl.textContent = "Waiting for approval";
-            startTimer(Number(merged.expires_at_ms || 0));
-          }
-          return merged;
-        } catch (err) {
-          deviceBox.classList.add("hidden");
-          showBanner(codeBanner, "error", err?.message || "Could not verify code.");
-          return null;
-        } finally {
-          lookupBtn.disabled = false;
-        }
-      }
-
-      async function ensureFirebaseUserLinked(user) {
-        const uid = String(user?.uid || "");
-        const email = String(user?.email || "").trim().toLowerCase();
-        if (!uid) throw new Error("Firebase user session is missing UID.");
-
-        let ownerId = uid;
-        const existingMap = await fsGet(`uid_map/${sanitizeSeg(uid)}`).catch(() => null);
-        if (existingMap && existingMap.ownerId) {
-          ownerId = String(existingMap.ownerId);
-        } else if (email) {
-          const emailKey = sha256Hex(email);
-          const legacy = await fsGet(`legacy_accounts/${emailKey}`).catch(() => null);
-          if (legacy && legacy.userId) {
-            ownerId = String(legacy.userId);
-          }
-          await fsPut(`uid_map/${sanitizeSeg(uid)}`, { ownerId, email, linkedAt: Date.now() });
-        }
-
-        const existingProfiles = await fsGet(`users/${sanitizeSeg(ownerId)}/profiles/items`).catch(() => null);
-        if (!Array.isArray(existingProfiles) || existingProfiles.length === 0) {
-          const isoNow = new Date().toISOString();
-          await fsPut(`users/${sanitizeSeg(ownerId)}/profiles/items`, [
-            {
-              id: `${sanitizeSeg(ownerId)}_1`,
-              user_id: ownerId,
-              profile_index: 1,
-              name: "Default",
-              avatar_color_hex: "#1E88E5",
-              uses_primary_addons: false,
-              uses_primary_plugins: false,
-              pin_enabled: false,
-              created_at: isoNow,
-              updated_at: isoNow
-            }
-          ]);
-        }
-
-        const idToken = await user.getIdToken(true);
-        const refreshToken = String(user.refreshToken || "");
-        return { userId: uid, email, refreshToken, idToken };
-      }
-
-      async function authenticateWithEmail(email, password) {
-        if (!fbAuth) throw new Error("Firebase Auth SDK failed to load. Check your connection.");
-        const cleanEmail = String(email || "").trim().toLowerCase();
-        if (!cleanEmail.includes("@") || !cleanEmail.includes(".")) {
-          throw new Error("Enter a valid email address.");
-        }
-        if (String(password || "").length < 6) {
-          throw new Error("Password must be at least 6 characters.");
-        }
-        const emailKey = sha256Hex(cleanEmail);
-
-        if (authMode === "signin") {
-          try {
-            const cred = await fbAuth.signInWithEmailAndPassword(cleanEmail, password);
-            return await ensureFirebaseUserLinked(cred.user);
-          } catch (fbErr) {
-            const code = String(fbErr?.code || "");
-            if (code === "auth/invalid-credential" || code === "auth/user-not-found" || code === "auth/wrong-password") {
-              const legacy = await fsGet(`legacy_accounts/${emailKey}`).catch(() => null);
-              if (legacy && sha256Hex(`${legacy.passwordSalt}:${password}`) === legacy.passwordHash) {
-                const created = await fbAuth.createUserWithEmailAndPassword(cleanEmail, password);
-                await fsPut(`uid_map/${sanitizeSeg(created.user.uid)}`, {
-                  ownerId: legacy.userId,
-                  email: cleanEmail,
-                  migratedAt: Date.now()
-                });
-                await fsDelete(`legacy_accounts/${emailKey}`);
-                return await ensureFirebaseUserLinked(created.user);
-              }
-            }
-            throw new Error(fbErr?.message || "Invalid email or password.");
-          }
-        }
-
-        const legacy = await fsGet(`legacy_accounts/${emailKey}`).catch(() => null);
-        if (legacy) {
-          throw new Error("Account already exists for this email. Switch to Sign In.");
-        }
-        const cred = await fbAuth.createUserWithEmailAndPassword(cleanEmail, password);
-        return await ensureFirebaseUserLinked(cred.user);
-      }
-
-      async function authenticateWithGoogle() {
-        if (!fbAuth) throw new Error("Firebase Auth SDK failed to load.");
-        const provider = new window.firebase.auth.GoogleAuthProvider();
-        provider.setCustomParameters({ prompt: "select_account" });
-        try {
-          const cred = await fbAuth.signInWithPopup(provider);
-          return await ensureFirebaseUserLinked(cred.user);
-        } catch (err) {
-          const code = String(err?.code || "");
-          if (code === "auth/popup-blocked" || code === "auth/operation-not-supported-in-this-environment") {
-            await fbAuth.signInWithRedirect(provider);
-            return null;
-          }
-          throw err;
-        }
-      }
-
-      async function approveCurrentCode(session) {
-        const code = normalizeCode(codeInput.value || currentCode);
-        if (code.length < 4) {
-          throw new Error("Enter the code shown on your TV or device first.");
-        }
-        const latest = await lookupCode(code);
-        if (!latest || !latest.device_code) {
-          throw new Error("Code not found or expired.");
-        }
-        if (Number(latest.expires_at_ms || 0) > 0 && Date.now() > Number(latest.expires_at_ms)) {
-          throw new Error("This code has expired. Refresh QR on your TV and retry.");
-        }
-        const status = String(latest.status || "pending").toLowerCase();
-        if (status === "consumed") {
-          throw new Error("This code was already used.");
-        }
-        let freshSession = session;
-        if (fbAuth && fbAuth.currentUser) {
-          freshSession = await ensureFirebaseUserLinked(fbAuth.currentUser);
-          saveSession(freshSession);
-        }
-        const nowMs = Date.now();
-        const patch = {
-          status: "approved",
-          userId: freshSession.userId,
-          email: freshSession.email,
-          sessionToken: freshSession.refreshToken || "",
-          idToken: freshSession.idToken || "",
-          approved_at_ms: nowMs
-        };
-        await fsPatch(`tv_logins/${sanitizeSeg(latest.device_code)}`, patch);
-        await fsPatch(`tv_login_user_codes/${sanitizeSeg(code)}`, patch);
-        if (latest._sourceStore === "rtdb") {
-          const rtdbPatchBody = { ...patch, approved_at_ms: nowMs };
-          await legacyRtdb(`sessions/${sanitizeSeg(freshSession.refreshToken || freshSession.userId)}`, "PUT", {
-            userId: freshSession.userId,
-            email: freshSession.email,
-            createdAt: nowMs
-          }).catch(() => {});
-          await legacyRtdb(`tv_logins/${sanitizeSeg(latest.device_code)}`, "PATCH", rtdbPatchBody).catch(() => {});
-          await legacyRtdb(`tv_login_user_codes/${sanitizeSeg(code)}`, "PATCH", rtdbPatchBody).catch(() => {});
-        }
-        await lookupCode(code);
-        showBanner(
-          actionBanner,
-          "success",
-          "Approved! Your device will sign into " + freshSession.email + " within a few seconds."
-        );
-      }
-
-      tabSignIn.addEventListener("click", () => {
-        authMode = "signin";
-        showBanner(actionBanner, "info", "");
-        updateSubmitLabels();
-      });
-
-      tabSignUp.addEventListener("click", () => {
-        authMode = "signup";
-        showBanner(actionBanner, "info", "");
-        updateSubmitLabels();
-      });
-
-      lookupBtn.addEventListener("click", () => {
-        showBanner(actionBanner, "info", "");
-        void lookupCode(codeInput.value);
-      });
-
-      codeInput.addEventListener("keydown", (event) => {
-        if (event.key === "Enter") {
-          event.preventDefault();
-          void lookupCode(codeInput.value);
-        }
-      });
-
-      signOutBtn.addEventListener("click", async () => {
-        showBanner(actionBanner, "info", "");
-        if (fbAuth) {
-          await fbAuth.signOut().catch(() => {});
-        }
-        saveSession(null);
-      });
-
-      googleSignInBtn.addEventListener("click", async () => {
-        showBanner(actionBanner, "info", "");
-        googleSignInBtn.disabled = true;
-        try {
-          const session = await authenticateWithGoogle();
-          if (!session) return; // Redirect flow in progress
-          saveSession(session);
-          if (normalizeCode(codeInput.value).length >= 4) {
-            await approveCurrentCode(session);
-          } else {
-            showBanner(actionBanner, "info", "Signed in with Google! Now enter your device code above and tap Approve.");
-          }
-        } catch (err) {
-          showBanner(actionBanner, "error", err?.message || "Google sign-in failed.");
-        } finally {
-          googleSignInBtn.disabled = false;
-        }
-      });
-
-      authForm.addEventListener("submit", async (event) => {
-        event.preventDefault();
-        showBanner(actionBanner, "info", "");
-        authSubmitBtn.disabled = true;
-        try {
-          const session = await authenticateWithEmail(emailInput.value, passwordInput.value);
-          saveSession(session);
-          passwordInput.value = "";
-          if (normalizeCode(codeInput.value).length >= 4) {
-            await approveCurrentCode(session);
-          } else {
-            showBanner(actionBanner, "info", "Signed in! Now enter your TV code above and tap Approve.");
-          }
-        } catch (err) {
-          showBanner(actionBanner, "error", err?.message || "Authentication failed.");
-        } finally {
-          authSubmitBtn.disabled = false;
-        }
-      });
-
-      approveBtn.addEventListener("click", async () => {
-        if (!activeSession) return;
-        showBanner(actionBanner, "info", "");
-        approveBtn.disabled = true;
-        try {
-          await approveCurrentCode(activeSession);
-        } catch (err) {
-          showBanner(actionBanner, "error", err?.message || "Failed to approve device.");
-        } finally {
-          approveBtn.disabled = false;
-        }
-      });
-
-      renderAuthState();
-      const params = new URLSearchParams(window.location.search);
-      const initialCode = normalizeCode(params.get("code") || params.get("user_code") || "");
-      const providerHint = String(params.get("provider") || "").toLowerCase();
-      if (initialCode) {
-        codeInput.value = initialCode;
-        void lookupCode(initialCode);
-      }
-      if (providerHint === "google" && !activeSession) {
-        googleSignInBtn.classList.add("highlight");
-        showBanner(actionBanner, "info", "Tap \"Continue with Google\" below to finish signing into Ayushflix.");
-      }
-      if (fbAuth) {
-        void fbAuth.getRedirectResult().then(async (res) => {
-          if (res && res.user) {
-            const session = await ensureFirebaseUserLinked(res.user);
-            saveSession(session);
-            if (normalizeCode(codeInput.value).length >= 4) {
-              await approveCurrentCode(session);
-            }
-          }
-        }).catch((err) => {
-          if (err?.message) showBanner(actionBanner, "error", err.message);
-        });
+      renderSession();
+      if (params.get('provider') === 'google' && !readSession()) {
+        document.getElementById('googleBtn').click();
       }
     })();
+
+    document.getElementById('googleBtn').addEventListener('click', () => {
+      const cleanCode = codeInput.value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+      if (cleanCode) localStorage.setItem('ayushflix_pending_code', cleanCode);
+      const redirectTo = window.location.origin + window.location.pathname + (cleanCode ? '?code=' + encodeURIComponent(cleanCode) : '');
+      window.location.href = SB_URL + '/auth/v1/authorize?provider=google&redirect_to=' + encodeURIComponent(redirectTo);
+    });
+
+    async function handleEmail(isSignUp) {
+      const email = emailInput.value.trim();
+      const password = passInput.value;
+      if (!email || !password) return showStatus('Enter your email and password.', false);
+      try {
+        const path = isSignUp ? '/auth/v1/signup' : '/auth/v1/token?grant_type=password';
+        const data = await sbFetch(path, { email, password });
+        if (!data?.access_token || !data?.refresh_token) {
+          throw new Error('Could not complete sign-in. Check Supabase email confirmation setting.');
+        }
+        const session = { access_token: data.access_token, refresh_token: data.refresh_token, expires_in: data.expires_in || 3600, email };
+        saveSession(session);
+        await approveCode(session);
+      } catch (e) {
+        showStatus(e.message, false);
+      }
+    }
+
+    document.getElementById('signInBtn').addEventListener('click', () => handleEmail(false));
+    document.getElementById('signUpBtn').addEventListener('click', () => handleEmail(true));
+    document.getElementById('approveBtn').addEventListener('click', async () => {
+      try {
+        const s = readSession();
+        if (!s) return showStatus('Please sign in first.', false);
+        await approveCode(s);
+      } catch (e) { showStatus(e.message, false); }
+    });
+    document.getElementById('switchBtn').addEventListener('click', () => saveSession(null));
   </script>
 </body>
 </html>

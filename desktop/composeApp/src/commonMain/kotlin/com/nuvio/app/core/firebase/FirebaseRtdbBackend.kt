@@ -412,6 +412,7 @@ internal object FirebaseRtdbBackend {
                 method = "GET",
                 url = "https://ayushflix-admin-panel.vercel.app/api/announcements",
                 headers = mapOf("Accept" to "application/json"),
+                body = "",
             )
         }.getOrNull()
         if (vercelRes != null && vercelRes.status in 200..299) {
