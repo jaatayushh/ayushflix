@@ -40,7 +40,7 @@
   "build": {
     "appId": "com.ayushflix.tvinstaller",
     "productName": "Ayushflix TV Installer",
-    "icon": "icon.png",
+    "icon": "build/icon.png",
     "asar": true,
     "npmRebuild": false,
     "directories": {
@@ -79,7 +79,7 @@
       ]
     },
     "linux": {
-      "icon": "icon.png",
+      "icon": "build/icon.png",
       "category": "Utility",
       "target": [
         {

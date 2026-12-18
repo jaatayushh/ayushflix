@@ -722,7 +722,7 @@ jobs:
           export NUVIO_ANDROID_KEYSTORE="${keystore_path}"
           export NUVIO_ANDROID_KEY_ALIAS="${NUVIO_ANDROID_KEY_ALIAS:-ayushflix}"
           export NUVIO_ANDROID_KEY_PASSWORD="${NUVIO_ANDROID_KEY_PASSWORD:-${NUVIO_ANDROID_KEYSTORE_PASSWORD}}"
-          npm ci --omit=dev
+          npm ci
           bash ./android/build-apk.sh "3.5.0" "dist-stage/AyushflixTVSmart-Installer-3.5.0-Android.apk"
 
       - name: Upload Android Installer APK
@@ -760,7 +760,7 @@ jobs:
         run: |
           set -euo pipefail
           chmod +x ios/*.sh ios/core/*.sh || true
-          npm ci --omit=dev
+          npm ci
           bash ./ios/build-ipa.sh "3.5.0" "dist-stage/AyushflixTVSmart-Installer-3.5.0-iOS.ipa"
 
       - name: Upload iOS Installer IPA

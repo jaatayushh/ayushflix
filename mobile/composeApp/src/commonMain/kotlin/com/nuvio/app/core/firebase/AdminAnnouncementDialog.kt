@@ -93,8 +93,8 @@ internal fun AdminAnnouncementBanner(
                     }
                 },
             shape = RoundedCornerShape(16.dp),
-            color = MaterialTheme.nuvio.backgroundElevated.copy(alpha = 0.97f),
-            border = BorderStroke(1.dp, MaterialTheme.nuvio.borderStrong.copy(alpha = 0.6f)),
+            color = MaterialTheme.nuvio.colors.surfaceDialog.copy(alpha = 0.97f),
+            border = BorderStroke(1.dp, MaterialTheme.nuvio.colors.borderDefault.copy(alpha = 0.8f)),
             shadowElevation = 12.dp,
         ) {
             Row(
@@ -132,14 +132,14 @@ internal fun AdminAnnouncementBanner(
                         text = announcement.title,
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.nuvio.textPrimary,
+                        color = MaterialTheme.nuvio.colors.textPrimary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
                         text = announcement.message,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.nuvio.textSecondary,
+                        color = MaterialTheme.nuvio.colors.textSecondary,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -164,7 +164,7 @@ internal fun AdminAnnouncementBanner(
                     Icon(
                         imageVector = Icons.Rounded.Close,
                         contentDescription = "Dismiss notification",
-                        tint = MaterialTheme.nuvio.textSecondary,
+                        tint = MaterialTheme.nuvio.colors.textSecondary,
                         modifier = Modifier.size(18.dp),
                     )
                 }
@@ -224,8 +224,8 @@ internal fun AdminAnnouncementDialog(
                 .padding(horizontal = 20.dp)
                 .widthIn(max = 420.dp),
             shape = RoundedCornerShape(24.dp),
-            color = MaterialTheme.nuvio.backgroundElevated,
-            border = BorderStroke(1.dp, MaterialTheme.nuvio.borderStrong.copy(alpha = 0.65f)),
+            color = MaterialTheme.nuvio.colors.surfaceDialog,
+            border = BorderStroke(1.dp, MaterialTheme.nuvio.colors.borderDefault),
             tonalElevation = 8.dp,
         ) {
             Column(
@@ -266,14 +266,14 @@ internal fun AdminAnnouncementDialog(
                     text = announcement.title,
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.nuvio.textPrimary,
+                    color = MaterialTheme.nuvio.colors.textPrimary,
                     textAlign = TextAlign.Center,
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
                     text = announcement.message,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.nuvio.textSecondary,
+                    color = MaterialTheme.nuvio.colors.textSecondary,
                     textAlign = TextAlign.Center,
                 )
 
@@ -305,13 +305,13 @@ internal fun AdminAnnouncementDialog(
                                 onClick = { triggerAction(btn) },
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(14.dp),
-                                border = BorderStroke(1.dp, MaterialTheme.nuvio.borderStrong),
+                                border = BorderStroke(1.dp, MaterialTheme.nuvio.colors.borderDefault),
                                 contentPadding = PaddingValues(vertical = 11.dp),
                             ) {
                                 Text(
                                     text = btn.label,
                                     style = MaterialTheme.typography.labelLarge,
-                                    color = MaterialTheme.nuvio.textPrimary,
+                                    color = MaterialTheme.nuvio.colors.textPrimary,
                                 )
                             }
                         }
