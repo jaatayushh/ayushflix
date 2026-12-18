@@ -7,7 +7,7 @@
   <style>
     * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
     body { margin: 0; min-height: 100vh; background: radial-gradient(circle at top, #280a0e, #0b0b0e 65%); color: #f5f5f5; display: flex; align-items: center; justify-content: center; padding: 20px; }
-    .card { width: 100%; max-width: 420px; background: rgba(20, 20, 26, 0.94); border: 1px solid rgba(255,255,255,0.1); border-radius: 18px; padding: 28px; box-shadow: 0 24px 64px rgba(0,0,0,0.65); }
+    .card { width: 100%; max-width: 430px; background: rgba(20, 20, 26, 0.95); border: 1px solid rgba(255,255,255,0.1); border-radius: 18px; padding: 28px; box-shadow: 0 24px 64px rgba(0,0,0,0.65); }
     .brand { color: #e50914; font-weight: 800; font-size: 22px; letter-spacing: 0.08em; margin-bottom: 6px; }
     h1 { margin: 0 0 8px; font-size: 20px; font-weight: 700; }
     p { margin: 0 0 18px; color: #a1a7b3; font-size: 14px; line-height: 1.5; }
@@ -15,12 +15,23 @@
     input { width: 100%; padding: 12px 14px; margin-bottom: 14px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.14); background: #101016; color: #fff; font-size: 15px; outline: none; }
     input:focus { border-color: #e50914; }
     .code-input { text-transform: uppercase; letter-spacing: 0.2em; font-weight: 700; font-size: 18px; text-align: center; }
-    button { width: 100%; padding: 13px 16px; border: 0; border-radius: 10px; font-size: 15px; font-weight: 700; cursor: pointer; transition: opacity 0.15s; margin-bottom: 10px; }
+    button { width: 100%; padding: 13px 16px; border: 0; border-radius: 10px; font-size: 15px; font-weight: 700; cursor: pointer; transition: opacity 0.15s, background 0.15s; margin-bottom: 10px; display: inline-flex; align-items: center; justify-content: center; gap: 10px; }
+    button:hover:not(:disabled) { opacity: 0.92; }
     button:disabled { opacity: 0.55; cursor: default; }
     .btn-primary { background: #e50914; color: #fff; }
-    .btn-google { background: #fff; color: #111; }
-    .btn-ghost { background: rgba(255,255,255,0.08); color: #ddd; }
-    .msg { padding: 12px 14px; border-radius: 10px; font-size: 14px; margin-top: 8px; display: none; }
+    .btn-google { background: #fff; color: #1f1f1f; border: 1px solid rgba(255,255,255,0.2); }
+    .btn-ghost { background: rgba(255,255,255,0.08); color: #e5e7eb; }
+    .btn-danger-ghost { background: rgba(239,68,68,0.12); color: #fca5a5; border: 1px solid rgba(239,68,68,0.28); }
+    .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 2px; }
+    .btn-row button { margin-bottom: 0; font-size: 14px; padding: 11px 12px; }
+    .account-box { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 12px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); margin-bottom: 14px; }
+    .avatar { width: 42px; height: 42px; border-radius: 50%; background: #e50914; color: #fff; font-weight: 800; font-size: 16px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; overflow: hidden; }
+    .avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .account-meta { min-width: 0; flex: 1; }
+    .account-name { font-size: 14px; font-weight: 700; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .account-email { font-size: 13px; color: #a1a7b3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .account-badge { font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 999px; background: rgba(255,255,255,0.09); color: #d1d5db; text-transform: uppercase; letter-spacing: 0.04em; flex-shrink: 0; }
+    .msg { padding: 12px 14px; border-radius: 10px; font-size: 14px; margin-top: 12px; display: none; line-height: 1.45; }
     .msg.ok { display: block; background: rgba(16,185,129,0.15); border: 1px solid rgba(16,185,129,0.4); color: #6ee7b7; }
     .msg.err { display: block; background: rgba(239,68,68,0.15); border: 1px solid rgba(239,68,68,0.4); color: #fca5a5; }
     .divider { text-align: center; color: #6b7280; font-size: 12px; margin: 12px 0; }
@@ -37,7 +48,15 @@
     <input id="codeInput" class="code-input" maxlength="7" placeholder="ABC123" />
 
     <div id="signedOutBox">
-      <button id="googleBtn" class="btn-google" type="button">Continue with Google</button>
+      <button id="googleBtn" class="btn-google" type="button">
+        <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
+          <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
+          <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
+          <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>
+          <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
+        </svg>
+        <span>Continue with Google</span>
+      </button>
       <div class="divider">OR EMAIL &amp; PASSWORD</div>
       <label for="emailInput">Email</label>
       <input id="emailInput" type="email" placeholder="you@example.com" autocomplete="email" />
@@ -48,9 +67,19 @@
     </div>
 
     <div id="signedInBox" class="hidden">
-      <p id="signedInUser"></p>
+      <div class="account-box">
+        <div id="accountAvatar" class="avatar">A</div>
+        <div class="account-meta">
+          <div id="accountName" class="account-name">Signed in</div>
+          <div id="accountEmail" class="account-email"></div>
+        </div>
+        <span id="accountProvider" class="account-badge">Account</span>
+      </div>
       <button id="approveBtn" class="btn-primary" type="button">Approve &amp; Link Device</button>
-      <button id="switchBtn" class="btn-ghost" type="button">Use a Different Account</button>
+      <div class="btn-row">
+        <button id="switchBtn" class="btn-ghost" type="button">Switch Account</button>
+        <button id="logoutBtn" class="btn-danger-ghost" type="button">Log Out</button>
+      </div>
     </div>
 
     <div id="statusMsg" class="msg"></div>
@@ -67,15 +96,46 @@
     const passInput = document.getElementById('passInput');
     const signedOutBox = document.getElementById('signedOutBox');
     const signedInBox = document.getElementById('signedInBox');
-    const signedInUser = document.getElementById('signedInUser');
+    const accountAvatar = document.getElementById('accountAvatar');
+    const accountName = document.getElementById('accountName');
+    const accountEmail = document.getElementById('accountEmail');
+    const accountProvider = document.getElementById('accountProvider');
     const statusMsg = document.getElementById('statusMsg');
 
     const rawCode = (params.get('code') || localStorage.getItem('ayushflix_pending_code') || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
     if (rawCode) codeInput.value = rawCode;
 
     function showStatus(text, ok) {
+      if (!text) {
+        statusMsg.textContent = '';
+        statusMsg.className = 'msg';
+        return;
+      }
       statusMsg.textContent = text;
       statusMsg.className = 'msg ' + (ok ? 'ok' : 'err');
+    }
+
+    function decodeJwtPayload(token) {
+      try {
+        const part = String(token || '').split('.')[1];
+        if (!part) return null;
+        const b64 = part.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(part.length / 4) * 4, '=');
+        const bytes = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+        return JSON.parse(new TextDecoder().decode(bytes));
+      } catch {
+        return null;
+      }
+    }
+
+    function buildUserMeta(session) {
+      const jwt = decodeJwtPayload(session?.access_token) || {};
+      const meta = { ...(jwt.user_metadata || {}), ...(session?.user_metadata || {}) };
+      const appMeta = { ...(jwt.app_metadata || {}), ...(session?.app_metadata || {}) };
+      const email = session?.email || jwt.email || meta.email || '';
+      const name = session?.name || meta.full_name || meta.name || (email ? email.split('@')[0] : 'Ayushflix Account');
+      const avatarUrl = session?.avatar_url || meta.avatar_url || meta.picture || '';
+      const provider = session?.provider || appMeta.provider || ((appMeta.providers && appMeta.providers[0]) || 'email');
+      return { email, name, avatarUrl, provider, exp: Number(jwt.exp || 0) };
     }
 
     function readSession() {
@@ -87,7 +147,16 @@
 
     function saveSession(s) {
       if (s && s.access_token && s.refresh_token) {
-        localStorage.setItem(SESSION_KEY, JSON.stringify(s));
+        const meta = buildUserMeta(s);
+        localStorage.setItem(SESSION_KEY, JSON.stringify({
+          access_token: s.access_token,
+          refresh_token: s.refresh_token,
+          expires_in: s.expires_in || 3600,
+          email: meta.email,
+          name: meta.name,
+          avatar_url: meta.avatarUrl,
+          provider: meta.provider
+        }));
       } else {
         localStorage.removeItem(SESSION_KEY);
       }
@@ -99,49 +168,130 @@
       if (s) {
         signedOutBox.classList.add('hidden');
         signedInBox.classList.remove('hidden');
-        signedInUser.textContent = 'Signed in' + (s.email ? ' as ' + s.email : '') + '. Tap below to link your device.';
+        const info = buildUserMeta(s);
+        accountName.textContent = info.name || 'Ayushflix Account';
+        accountEmail.textContent = info.email || 'Signed in';
+        accountProvider.textContent = info.provider === 'google' ? 'Google' : 'Email';
+        accountAvatar.replaceChildren();
+        if (info.avatarUrl) {
+          const img = document.createElement('img');
+          img.src = info.avatarUrl;
+          img.alt = info.name || 'Avatar';
+          img.referrerPolicy = 'no-referrer';
+          img.onerror = () => {
+            accountAvatar.textContent = (info.name || info.email || 'A').trim().charAt(0).toUpperCase();
+          };
+          accountAvatar.appendChild(img);
+        } else {
+          accountAvatar.textContent = (info.name || info.email || 'A').trim().charAt(0).toUpperCase();
+        }
       } else {
         signedOutBox.classList.remove('hidden');
         signedInBox.classList.add('hidden');
       }
     }
 
-    async function sbFetch(path, body, token) {
+    async function sbFetch(path, body, token, method = 'POST') {
       const res = await fetch(SB_URL + path, {
-        method: 'POST',
+        method,
         headers: {
           'Content-Type': 'application/json',
           apikey: SB_KEY,
           ...(token ? { Authorization: 'Bearer ' + token } : {})
         },
-        body: JSON.stringify(body)
+        ...(body !== undefined ? { body: JSON.stringify(body) } : {})
       });
       const text = await res.text();
       let data = null;
       try { data = text ? JSON.parse(text) : null; } catch {}
       if (!res.ok) {
-        throw new Error(data?.msg || data?.error_description || data?.message || data?.error || ('Request failed (' + res.status + ')'));
+        const err = new Error(data?.msg || data?.error_description || data?.message || data?.error || ('Request failed (' + res.status + ')'));
+        err.status = res.status;
+        throw err;
       }
       return data;
+    }
+
+    async function ensureFreshSession(session) {
+      if (!session) return null;
+      const info = buildUserMeta(session);
+      const nowSec = Math.floor(Date.now() / 1000);
+      let active = session;
+      if (info.exp && info.exp <= nowSec + 30) {
+        const refreshed = await sbFetch('/auth/v1/token?grant_type=refresh_token', {
+          refresh_token: session.refresh_token
+        });
+        if (!refreshed?.access_token || !refreshed?.refresh_token) {
+          throw new Error('Session expired. Please sign in again.');
+        }
+        active = {
+          ...session,
+          access_token: refreshed.access_token,
+          refresh_token: refreshed.refresh_token,
+          expires_in: refreshed.expires_in || 3600,
+          email: refreshed.user?.email || session.email,
+          user_metadata: refreshed.user?.user_metadata || session.user_metadata,
+          app_metadata: refreshed.user?.app_metadata || session.app_metadata
+        };
+        saveSession(active);
+      }
+      if (!buildUserMeta(active).email || !active.avatar_url) {
+        try {
+          const u = await sbFetch('/auth/v1/user', undefined, active.access_token, 'GET');
+          if (u && (u.email || u.user_metadata)) {
+            active = {
+              ...active,
+              email: u.email || active.email,
+              user_metadata: u.user_metadata || {},
+              app_metadata: u.app_metadata || {}
+            };
+            saveSession(active);
+          }
+        } catch (e) {
+          if (e.status === 401 || e.status === 403) throw e;
+        }
+      }
+      return active;
     }
 
     async function approveCode(session) {
       const cleanCode = codeInput.value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
       if (!cleanCode) return showStatus('Enter the 6-character code shown on your device.', false);
+      const fresh = await ensureFreshSession(session);
       const data = await sbFetch('/rest/v1/rpc/approve_tv_login_session', {
         p_user_code: cleanCode,
-        p_access_token: session.access_token,
-        p_refresh_token: session.refresh_token,
-        p_expires_in: session.expires_in || 3600
-      }, session.access_token);
+        p_access_token: fresh.access_token,
+        p_refresh_token: fresh.refresh_token,
+        p_expires_in: fresh.expires_in || 3600
+      }, fresh.access_token);
       if (data && data.success === false) {
         throw new Error(data.error || 'Invalid or expired code.');
       }
       localStorage.removeItem('ayushflix_pending_code');
-      showStatus('Device linked! Return to your TV or Desktop app—it will sign in automatically.', true);
+      showStatus('Device linked to ' + (buildUserMeta(fresh).email || 'your account') + '! Return to your TV or Desktop app—it will sign in automatically.', true);
     }
 
-    // Handle OAuth hash redirect from Google Sign-In
+    async function performSignOut({ redirectToGoogle = false, statusText = '' } = {}) {
+      const existing = readSession();
+      saveSession(null);
+      if (existing?.access_token) {
+        sbFetch('/auth/v1/logout', {}, existing.access_token).catch(() => {});
+      }
+      if (redirectToGoogle) {
+        startGoogleOAuth();
+        return;
+      }
+      showStatus(statusText, !!statusText);
+    }
+
+    function startGoogleOAuth() {
+      const cleanCode = codeInput.value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+      if (cleanCode) localStorage.setItem('ayushflix_pending_code', cleanCode);
+      const redirectTo = window.location.origin + window.location.pathname + (cleanCode ? '?code=' + encodeURIComponent(cleanCode) : '');
+      window.location.href = SB_URL + '/auth/v1/authorize?provider=google&prompt=select_account&redirect_to=' + encodeURIComponent(redirectTo);
+    }
+
+    // Handle OAuth hash redirect from Google Sign-In or hydrate existing session
     (async () => {
       if (window.location.hash && window.location.hash.includes('access_token=')) {
         const hash = new URLSearchParams(window.location.hash.slice(1));
@@ -149,26 +299,38 @@
         const refresh_token = hash.get('refresh_token');
         const expires_in = Number(hash.get('expires_in') || 3600);
         if (access_token && refresh_token) {
-          saveSession({ access_token, refresh_token, expires_in, email: '' });
+          saveSession({ access_token, refresh_token, expires_in });
           history.replaceState(null, '', window.location.pathname + window.location.search);
-          if (codeInput.value.trim()) {
-            try { await approveCode(readSession()); } catch (e) { showStatus(e.message, false); }
+          try {
+            const hydrated = await ensureFreshSession(readSession());
+            if (codeInput.value.trim()) {
+              await approveCode(hydrated);
+            }
+          } catch (e) {
+            if (e.status === 401 || e.status === 403) saveSession(null);
+            showStatus(e.message, false);
           }
           return;
         }
       }
+
       renderSession();
+      const existing = readSession();
+      if (existing) {
+        try {
+          await ensureFreshSession(existing);
+        } catch (e) {
+          saveSession(null);
+          showStatus('Your previous session expired. Please sign in again.', false);
+          return;
+        }
+      }
       if (params.get('provider') === 'google' && !readSession()) {
-        document.getElementById('googleBtn').click();
+        startGoogleOAuth();
       }
     })();
 
-    document.getElementById('googleBtn').addEventListener('click', () => {
-      const cleanCode = codeInput.value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
-      if (cleanCode) localStorage.setItem('ayushflix_pending_code', cleanCode);
-      const redirectTo = window.location.origin + window.location.pathname + (cleanCode ? '?code=' + encodeURIComponent(cleanCode) : '');
-      window.location.href = SB_URL + '/auth/v1/authorize?provider=google&redirect_to=' + encodeURIComponent(redirectTo);
-    });
+    document.getElementById('googleBtn').addEventListener('click', startGoogleOAuth);
 
     async function handleEmail(isSignUp) {
       const email = emailInput.value.trim();
@@ -180,7 +342,14 @@
         if (!data?.access_token || !data?.refresh_token) {
           throw new Error('Could not complete sign-in. Check Supabase email confirmation setting.');
         }
-        const session = { access_token: data.access_token, refresh_token: data.refresh_token, expires_in: data.expires_in || 3600, email };
+        const session = {
+          access_token: data.access_token,
+          refresh_token: data.refresh_token,
+          expires_in: data.expires_in || 3600,
+          email: data.user?.email || email,
+          user_metadata: data.user?.user_metadata || {},
+          app_metadata: data.user?.app_metadata || { provider: 'email' }
+        };
         saveSession(session);
         await approveCode(session);
       } catch (e) {
@@ -195,9 +364,13 @@
         const s = readSession();
         if (!s) return showStatus('Please sign in first.', false);
         await approveCode(s);
-      } catch (e) { showStatus(e.message, false); }
+      } catch (e) {
+        if (e.status === 401 || e.status === 403) saveSession(null);
+        showStatus(e.message, false);
+      }
     });
-    document.getElementById('switchBtn').addEventListener('click', () => saveSession(null));
+    document.getElementById('switchBtn').addEventListener('click', () => performSignOut({ statusText: 'Choose another account below to sign in.' }));
+    document.getElementById('logoutBtn').addEventListener('click', () => performSignOut({ statusText: 'Logged out.' }));
   </script>
 </body>
 </html>
