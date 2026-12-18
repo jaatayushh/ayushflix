@@ -16,6 +16,7 @@ concurrency:
 jobs:
   mobile-android:
     name: Mobile Android APK
+    if: ${{ !(github.event_name == 'push' && contains(github.event.head_commit.message, '[only-linux]')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -98,7 +99,7 @@ jobs:
 
   mobile-ios:
     name: Mobile iOS IPA
-    if: ${{ github.event_name == 'workflow_dispatch' }}
+    if: ${{ github.event_name == 'workflow_dispatch' && !(github.event_name == 'push' && contains(github.event.head_commit.message, '[only-linux]')) }}
     runs-on: macos-26
     timeout-minutes: 60
     env:
@@ -201,6 +202,7 @@ jobs:
 
   tv-android:
     name: Android TV APK
+    if: ${{ !(github.event_name == 'push' && contains(github.event.head_commit.message, '[only-linux]')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -290,6 +292,7 @@ jobs:
 
   webtv-packages:
     name: webOS IPK & Tizen WGT
+    if: ${{ !(github.event_name == 'push' && contains(github.event.head_commit.message, '[only-linux]')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -354,6 +357,7 @@ jobs:
 
   desktop-windows:
     name: Desktop Windows x64 MSI
+    if: ${{ !(github.event_name == 'push' && contains(github.event.head_commit.message, '[only-linux]')) }}
     runs-on: windows-2022
     timeout-minutes: 45
     env:
@@ -450,6 +454,7 @@ jobs:
 
   desktop-macos:
     name: Desktop macOS ${{ matrix.arch }} DMG
+    if: ${{ !(github.event_name == 'push' && contains(github.event.head_commit.message, '[only-linux]')) }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
     strategy:
@@ -614,6 +619,7 @@ jobs:
 
   smarttv-installer-desktop:
     name: Smart TV Installer (${{ matrix.label }})
+    if: ${{ !(github.event_name == 'push' && contains(github.event.head_commit.message, '[only-linux]')) }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     strategy:
@@ -701,6 +707,7 @@ jobs:
 
   smarttv-installer-android:
     name: Smart TV Installer (Android APK)
+    if: ${{ !(github.event_name == 'push' && contains(github.event.head_commit.message, '[only-linux]')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -755,6 +762,7 @@ jobs:
 
   smarttv-installer-ios:
     name: Smart TV Installer (iOS IPA)
+    if: ${{ !(github.event_name == 'push' && contains(github.event.head_commit.message, '[only-linux]')) }}
     runs-on: macos-26
     timeout-minutes: 30
     env:
@@ -793,7 +801,7 @@ jobs:
 
   publish-release:
     name: Publish 3.5.0 (Ayushflix 3.5.0)
-    if: ${{ !cancelled() && needs.mobile-android.result == 'success' && needs.tv-android.result == 'success' && needs.webtv-packages.result == 'success' && needs.smarttv-installer-desktop.result == 'success' && needs.smarttv-installer-android.result == 'success' && needs.smarttv-installer-ios.result == 'success' }}
+    if: ${{ !cancelled() && (((github.event_name == 'push' && contains(github.event.head_commit.message, '[only-linux]')) && needs.desktop-linux.result == 'success') || (!(github.event_name == 'push' && contains(github.event.head_commit.message, '[only-linux]')) && needs.mobile-android.result == 'success' && needs.tv-android.result == 'success' && needs.webtv-packages.result == 'success' && needs.smarttv-installer-desktop.result == 'success' && needs.smarttv-installer-android.result == 'success' && needs.smarttv-installer-ios.result == 'success')) }}
     needs:
       - mobile-android
       - mobile-ios
@@ -820,7 +828,26 @@ jobs:
         run: |
           set -euo pipefail
           cd release-assets
-          sha256sum * > SHA256SUMS.txt
+          if gh release view "3.5.0" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
+            gh release download "3.5.0" --repo "${GITHUB_REPOSITORY}" --pattern "SHA256SUMS.txt" --dir . --clobber >/dev/null 2>&1 || true
+          fi
+          touch SHA256SUMS.txt
+          mv SHA256SUMS.txt SHA256SUMS.prev
+          new_sums="$(mktemp)"
+          for f in *; do
+            [[ "$f" == "SHA256SUMS.prev" || ! -f "$f" ]] && continue
+            sha256sum "$f" >> "$new_sums"
+          done
+          while IFS= read -r line; do
+            [[ -z "$line" ]] && continue
+            fname="${line##* }"
+            if ! grep -Fq "  ${fname}" "$new_sums"; then
+              printf '%s\n' "$line" >> "$new_sums"
+            fi
+          done < SHA256SUMS.prev
+          rm -f SHA256SUMS.prev
+          LC_ALL=C sort -k2 "$new_sums" > SHA256SUMS.txt
+          rm -f "$new_sums"
           ls -lh
           cd ..
 
@@ -830,6 +857,7 @@ jobs:
           Built cleanly via GitHub Actions:
           - **Mobile**: Android `Ayushflix-3.5.0.apk` / `Ayushflix-Mobile-3.5.0-*.apk`
           - **Android TV**: `Ayushflix-TV-3.5.0-*.apk` (including `Ayushflix-TV-3.5.0-legacy-armeabi-v7a.apk` for Android 5.1.1 / Fire OS 5 API 22 devices)
+          - **Desktop**: Windows `.exe` / `.msi`, macOS `.dmg` (`arm64` / `x86_64`), Linux `.AppImage` / `.deb` / `.rpm`
           - **Smart TV**: LG webOS `Ayushflix-WebOS-3.5.0.ipk`, Samsung Tizen `Ayushflix-Tizen-3.5.0.wgt`
           - **Smart TV Installers (Tizen & webOS)**: Windows `.exe`, macOS `.zip` (`arm64` / `x64`), Linux `.AppImage`, Android `.apk`, iOS `.ipa`
           - **Highlights**: Custom Admin Panel Popups & Notifications (with multi-button links, launch cadence, duration & platform targeting), Smart Recommended Stream (`Green` card), parallel segmented downloads + buffer tuning, MKV/DASH badges, Continue Watching metadata & Tizen/TV seek + profile PIN fixes, full Ayushflix branding across apps & installers.
