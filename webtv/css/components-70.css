@@ -1516,6 +1516,100 @@
     font-size: 24px;
   }
 
+  .settings-content {
+    gap: 12px;
+    padding-right: 0;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .settings-action-row,
+  .settings-toggle-row {
+    min-height: 54px;
+    padding: 12px 14px;
+    border-radius: 14px;
+    gap: 12px;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+
+  .settings-row-leading-icon {
+    width: 24px;
+    height: 24px;
+    font-size: 24px;
+  }
+
+  .settings-row-title {
+    font-size: 15px;
+    line-height: 1.25;
+  }
+
+  .settings-row-subtitle {
+    font-size: 12px;
+    line-height: 1.35;
+  }
+
+  .settings-row-tail {
+    gap: 8px;
+  }
+
+  .settings-row-badge {
+    padding: 3px 8px;
+    font-size: 10px;
+  }
+
+  .settings-row-value {
+    font-size: 13px;
+  }
+
+  .settings-toggle-pill {
+    width: 46px;
+    height: 26px;
+    padding: 3px;
+  }
+
+  .settings-toggle-thumb {
+    width: 20px;
+    height: 20px;
+  }
+
+  .settings-option-row-title {
+    padding: 4px 4px 0;
+    font-size: 13px;
+  }
+
+  .settings-choice-chip-row {
+    gap: 8px;
+  }
+
+  .settings-choice-chip {
+    margin: 0;
+    padding: 8px 14px;
+    font-size: 13px;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+
+  .settings-choice-card-row {
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .settings-choice-card {
+    margin-right: 0;
+    padding: 12px 14px;
+    border-radius: 14px;
+  }
+
+  .settings-choice-card-title {
+    font-size: 15px;
+  }
+
+  .settings-choice-card-description {
+    margin-top: 4px;
+    font-size: 12px;
+    line-height: 1.35;
+  }
+
   /* ---- Dialogs ---- */
   .nuvio-dialog-panel,
   .settings-dialog {
