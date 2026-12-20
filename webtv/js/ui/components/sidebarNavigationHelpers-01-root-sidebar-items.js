@@ -70,8 +70,40 @@ export const DISCOVER_SIDEBAR_ITEM = {
   iconName: "explore"
 };
 
+export const WATCH_PARTY_SIDEBAR_ITEM = {
+  action: "gotoWatchParty",
+  route: "watchParty",
+  labelKey: "party_title",
+  label: "Watch Party",
+  iconType: "material",
+  iconName: "groups"
+};
+
+function isWebsiteSidebarEnvironment() {
+  const protocol = String(globalThis.location?.protocol || "").toLowerCase();
+  if (protocol !== "http:" && protocol !== "https:") {
+    return false;
+  }
+  const ua = String(globalThis.navigator?.userAgent || "").toLowerCase();
+  if (globalThis.webOS || globalThis.PalmSystem || globalThis.webOSSystem || ua.includes("webos") || ua.includes("web0s")) {
+    return false;
+  }
+  if (globalThis.tizen || globalThis.avplay || ua.includes("tizen")) {
+    return false;
+  }
+  return true;
+}
+
 export function sidebarItems(layout = {}) {
-  const items = layout?.hideCalendar ? ROOT_SIDEBAR_ITEMS.filter((item) => item.action !== "gotoCalendar") : ROOT_SIDEBAR_ITEMS;
+  let items = layout?.hideCalendar ? ROOT_SIDEBAR_ITEMS.filter((item) => item.action !== "gotoCalendar") : [...ROOT_SIDEBAR_ITEMS];
+  if (isWebsiteSidebarEnvironment() && !items.some((item) => item.action === WATCH_PARTY_SIDEBAR_ITEM.action)) {
+    const settingsIdx = items.findIndex((item) => item.action === "gotoSettings");
+    if (settingsIdx >= 0) {
+      items = [...items.slice(0, settingsIdx), WATCH_PARTY_SIDEBAR_ITEM, ...items.slice(settingsIdx)];
+    } else {
+      items = [...items, WATCH_PARTY_SIDEBAR_ITEM];
+    }
+  }
   if (String(layout?.discoverLocation || "in_search") !== "in_sidebar") {
     return items;
   }
@@ -253,11 +285,11 @@ export function scheduleRootSidebarTextFit(container) {
 }
 
 export function getSelectedItem(routeName = "") {
-  return [...ROOT_SIDEBAR_ITEMS, DISCOVER_SIDEBAR_ITEM].find((item) => item.route === String(routeName || "")) || ROOT_SIDEBAR_ITEMS[0];
+  return [...ROOT_SIDEBAR_ITEMS, DISCOVER_SIDEBAR_ITEM, WATCH_PARTY_SIDEBAR_ITEM].find((item) => item.route === String(routeName || "")) || ROOT_SIDEBAR_ITEMS[0];
 }
 
 export function getItemForAction(action = "") {
-  return [...ROOT_SIDEBAR_ITEMS, DISCOVER_SIDEBAR_ITEM].find((item) => item.action === String(action || "")) || null;
+  return [...ROOT_SIDEBAR_ITEMS, DISCOVER_SIDEBAR_ITEM, WATCH_PARTY_SIDEBAR_ITEM].find((item) => item.action === String(action || "")) || null;
 }
 
 export function getModernSidebarPresentation(selectedRoute = "") {

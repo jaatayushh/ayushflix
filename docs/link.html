@@ -5,43 +5,233 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Link Your Device — Ayushflix</title>
   <style>
-    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-    body { margin: 0; min-height: 100vh; background: radial-gradient(circle at top, #280a0e, #0b0b0e 65%); color: #f5f5f5; display: flex; align-items: center; justify-content: center; padding: 20px; }
-    .card { width: 100%; max-width: 430px; background: rgba(20, 20, 26, 0.95); border: 1px solid rgba(255,255,255,0.1); border-radius: 18px; padding: 28px; box-shadow: 0 24px 64px rgba(0,0,0,0.65); }
-    .brand { color: #e50914; font-weight: 800; font-size: 22px; letter-spacing: 0.08em; margin-bottom: 6px; }
-    h1 { margin: 0 0 8px; font-size: 20px; font-weight: 700; }
-    p { margin: 0 0 18px; color: #a1a7b3; font-size: 14px; line-height: 1.5; }
-    label { display: block; font-size: 12px; color: #9ca3af; margin-bottom: 6px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; }
-    input { width: 100%; padding: 12px 14px; margin-bottom: 14px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.14); background: #101016; color: #fff; font-size: 15px; outline: none; }
-    input:focus { border-color: #e50914; }
-    .code-row { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin-bottom: 8px; align-items: stretch; }
-    .code-input { text-transform: uppercase; letter-spacing: 0.2em; font-weight: 700; font-size: 18px; text-align: center; margin-bottom: 0; }
-    .btn-check { width: auto; min-width: 96px; margin-bottom: 0; padding: 0 14px; font-size: 13px; background: rgba(255,255,255,0.1); color: #fff; border: 1px solid rgba(255,255,255,0.14); }
-    .code-status { font-size: 12px; font-weight: 600; min-height: 18px; margin: 0 0 14px; color: #9ca3af; }
+    :root {
+      color-scheme: dark;
+      --bg: #06070b;
+      --card: rgba(16, 19, 28, 0.88);
+      --surface: rgba(255, 255, 255, 0.045);
+      --surface-hover: rgba(255, 255, 255, 0.085);
+      --border: rgba(255, 255, 255, 0.09);
+      --border-strong: rgba(255, 255, 255, 0.16);
+      --text: #f5f7fb;
+      --muted: #98a2b3;
+      --subtle: #667085;
+      --red: #e50914;
+      --red-dark: #c20710;
+      --ok: #34d399;
+      --warn: #fbbf24;
+      --err: #f87171;
+    }
+    * { box-sizing: border-box; font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      min-height: 100dvh;
+      background-color: var(--bg);
+      background-image:
+        radial-gradient(ellipse 75% 55% at 50% -10%, rgba(229, 9, 20, 0.22), transparent 65%),
+        radial-gradient(ellipse 50% 45% at 88% 92%, rgba(59, 130, 246, 0.09), transparent 60%);
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: max(20px, env(safe-area-inset-top, 0px)) 16px max(24px, env(safe-area-inset-bottom, 0px));
+      -webkit-font-smoothing: antialiased;
+    }
+    .card {
+      width: 100%;
+      max-width: 440px;
+      background: var(--card);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid var(--border);
+      border-top-color: rgba(255, 255, 255, 0.15);
+      border-radius: 22px;
+      padding: 32px 28px;
+      box-shadow: 0 28px 72px rgba(0, 0, 0, 0.68), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      animation: cardRise 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    @keyframes cardRise {
+      from { opacity: 0; transform: translateY(10px) scale(0.985); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: rgba(229, 9, 20, 0.13);
+      border: 1px solid rgba(229, 9, 20, 0.32);
+      color: #ff4d57;
+      font-weight: 800;
+      font-size: 11px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      margin-bottom: 14px;
+    }
+    h1 { margin: 0 0 6px; font-size: 24px; font-weight: 750; letter-spacing: -0.025em; color: #fff; }
+    p { margin: 0 0 22px; color: var(--muted); font-size: 14px; line-height: 1.5; }
+    label { display: block; font-size: 11px; color: var(--muted); margin-bottom: 7px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; }
+    input {
+      width: 100%;
+      padding: 13px 14px;
+      margin-bottom: 14px;
+      border-radius: 12px;
+      border: 1px solid var(--border-strong);
+      background: rgba(8, 10, 16, 0.9);
+      color: #fff;
+      font-size: 15px;
+      outline: none;
+      transition: border-color 160ms ease, box-shadow 160ms ease, background 160ms ease;
+    }
+    input::placeholder { color: var(--subtle); }
+    input:focus {
+      border-color: rgba(229, 9, 20, 0.85);
+      box-shadow: 0 0 0 3px rgba(229, 9, 20, 0.18);
+      background: #0b0d14;
+    }
+    .code-row { display: grid; grid-template-columns: 1fr auto; gap: 10px; margin-bottom: 8px; align-items: stretch; }
+    .code-input {
+      text-transform: uppercase;
+      letter-spacing: 0.24em;
+      font-weight: 800;
+      font-size: 20px;
+      font-variant-numeric: tabular-nums;
+      text-align: center;
+      margin-bottom: 0;
+      padding: 13px 12px;
+    }
+    .btn-check {
+      width: auto;
+      min-width: 108px;
+      margin-bottom: 0;
+      padding: 0 16px;
+      font-size: 13px;
+      font-weight: 600;
+      background: var(--surface);
+      color: #f3f4f6;
+      border: 1px solid var(--border-strong);
+      border-radius: 12px;
+    }
+    .btn-check:hover:not(:disabled) { background: var(--surface-hover); border-color: rgba(255, 255, 255, 0.24); }
+    .code-status { font-size: 12px; font-weight: 600; min-height: 18px; margin: 2px 0 16px; color: var(--muted); transition: color 160ms ease; }
     .code-status.ok { color: #6ee7b7; }
     .code-status.warn { color: #fcd34d; }
     .code-status.err { color: #fca5a5; }
-    button { width: 100%; padding: 13px 16px; border: 0; border-radius: 10px; font-size: 15px; font-weight: 700; cursor: pointer; transition: opacity 0.15s, background 0.15s; margin-bottom: 10px; display: inline-flex; align-items: center; justify-content: center; gap: 10px; }
-    button:hover:not(:disabled) { opacity: 0.92; }
+    button {
+      width: 100%;
+      padding: 13px 16px;
+      border: 0;
+      border-radius: 12px;
+      font-size: 14.5px;
+      font-weight: 650;
+      cursor: pointer;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+      transition: transform 120ms ease, filter 150ms ease, background 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
+      margin-bottom: 10px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+    }
+    button:hover:not(:disabled) { filter: brightness(1.06); }
+    button:active:not(:disabled) { transform: translateY(1px) scale(0.992); }
+    button:focus-visible { outline: 2px solid rgba(255, 255, 255, 0.5); outline-offset: 2px; }
     button:disabled { opacity: 0.55; cursor: default; }
-    .btn-primary { background: #e50914; color: #fff; }
-    .btn-google { background: #fff; color: #1f1f1f; border: 1px solid rgba(255,255,255,0.2); }
-    .btn-ghost { background: rgba(255,255,255,0.08); color: #e5e7eb; }
-    .btn-danger-ghost { background: rgba(239,68,68,0.12); color: #fca5a5; border: 1px solid rgba(239,68,68,0.28); }
+    .btn-primary {
+      background: linear-gradient(180deg, #f01924 0%, #c80812 100%);
+      color: #fff;
+      box-shadow: 0 8px 22px rgba(229, 9, 20, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+    }
+    .btn-google {
+      background: #ffffff;
+      color: #16181d;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.28);
+    }
+    .btn-ghost {
+      background: var(--surface);
+      color: #e5e7eb;
+      border: 1px solid var(--border);
+    }
+    .btn-ghost:hover:not(:disabled) { background: var(--surface-hover); border-color: var(--border-strong); }
+    .btn-danger-ghost {
+      background: rgba(239, 68, 68, 0.11);
+      color: #fca5a5;
+      border: 1px solid rgba(239, 68, 68, 0.28);
+    }
+    .btn-danger-ghost:hover:not(:disabled) { background: rgba(239, 68, 68, 0.18); }
     .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 2px; }
-    .btn-row button { margin-bottom: 0; font-size: 14px; padding: 11px 12px; }
-    .account-box { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 12px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); margin-bottom: 14px; }
-    .avatar { width: 42px; height: 42px; border-radius: 50%; background: #e50914; color: #fff; font-weight: 800; font-size: 16px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; overflow: hidden; }
+    .btn-row button { margin-bottom: 0; font-size: 13.5px; padding: 11px 12px; }
+    .account-box {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 13px 14px;
+      border-radius: 14px;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.03));
+      border: 1px solid var(--border-strong);
+      margin-bottom: 16px;
+    }
+    .avatar {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #e50914, #991b1b);
+      color: #fff;
+      font-weight: 800;
+      font-size: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      overflow: hidden;
+      box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.12);
+    }
     .avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
     .account-meta { min-width: 0; flex: 1; }
     .account-name { font-size: 14px; font-weight: 700; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .account-email { font-size: 13px; color: #a1a7b3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .account-badge { font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 999px; background: rgba(255,255,255,0.09); color: #d1d5db; text-transform: uppercase; letter-spacing: 0.04em; flex-shrink: 0; }
-    .msg { padding: 12px 14px; border-radius: 10px; font-size: 14px; margin-top: 12px; display: none; line-height: 1.45; }
-    .msg.ok { display: block; background: rgba(16,185,129,0.15); border: 1px solid rgba(16,185,129,0.4); color: #6ee7b7; }
-    .msg.err { display: block; background: rgba(239,68,68,0.15); border: 1px solid rgba(239,68,68,0.4); color: #fca5a5; }
-    .divider { text-align: center; color: #6b7280; font-size: 12px; margin: 12px 0; }
+    .account-email { font-size: 12.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }
+    .account-badge {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 4px 9px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid var(--border);
+      color: #d1d5db;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      flex-shrink: 0;
+    }
+    .msg { padding: 12px 14px; border-radius: 12px; font-size: 13.5px; margin-top: 14px; display: none; line-height: 1.45; }
+    .msg.ok { display: block; background: rgba(16, 185, 129, 0.12); border: 1px solid rgba(16, 185, 129, 0.35); color: #6ee7b7; }
+    .msg.err { display: block; background: rgba(239, 68, 68, 0.12); border: 1px solid rgba(239, 68, 68, 0.35); color: #fca5a5; }
+    .divider {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      color: var(--subtle);
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      margin: 14px 0 16px;
+    }
+    .divider::before,
+    .divider::after {
+      content: "";
+      flex: 1;
+      height: 1px;
+      background: var(--border);
+    }
     .hidden { display: none; }
+    @media (max-width: 420px) {
+      .card { padding: 26px 20px; border-radius: 18px; }
+      h1 { font-size: 21px; }
+      .code-input { font-size: 18px; letter-spacing: 0.18em; }
+    }
   </style>
 </head>
 <body>
