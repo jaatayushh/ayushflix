@@ -169,7 +169,10 @@ export function createPlayerScreenMethods62() {
       const speedOptions = this.getPlaybackSpeedOptions();
       this.speedDialogIndex = clamp(this.speedDialogIndex, 0, speedOptions.length - 1);
       dialog.innerHTML = `
-          <div class="player-dialog-title">${escapeHtml(t("player_playback_speed", {}, "Playback speed"))}</div>
+          <div class="player-dialog-header-row">
+            <div class="player-dialog-title">${escapeHtml(t("player_playback_speed", {}, "Playback speed"))}</div>
+            <button type="button" class="player-dialog-close-btn focusable" data-player-close-dialog="speed" aria-label="${escapeHtml(t("common.close", {}, "Close"))}">&#10005;</button>
+          </div>
           <div class="player-dialog-list">
             ${speedOptions
               .map(

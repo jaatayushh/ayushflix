@@ -100,6 +100,15 @@ export function createPlayerScreenMethods73() {
           PlayerController.video?.removeEventListener?.("webkitendfullscreen", this.fullscreenChangeHandler);
           this.fullscreenChangeHandler = null;
         }
+        if (this.progressScrubHandlers && this.uiRefs?.progressShell) {
+          const ps = this.uiRefs.progressShell;
+          ps.removeEventListener("pointerdown", this.progressScrubHandlers.down);
+          ps.removeEventListener("pointermove", this.progressScrubHandlers.move);
+          ps.removeEventListener("pointerup", this.progressScrubHandlers.up);
+          ps.removeEventListener("pointercancel", this.progressScrubHandlers.up);
+          this.progressScrubHandlers = null;
+          this.progressScrubActive = false;
+        }
         TrackingScrobbleService.cancel();
         this.unbindPlayerExitCleanup();
         UsenetResolver?.recordPlaybackStopped?.();

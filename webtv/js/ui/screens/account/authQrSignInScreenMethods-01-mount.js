@@ -115,7 +115,9 @@ export function createAuthQrSignInScreenMethods01() {
               </div>
 
               <div class="qr-copy-block">
-                <h1 class="qr-title">${I18n.t("auth.qr.title")}</h1>
+                <h1 class="qr-title">${
+                  this.useEmailLogin && !this.isSignedIn ? escapeHtml(I18n.t("auth.email.signIn")) : I18n.t("auth.qr.title")
+                }</h1>
                 <p id="qr-description" class="qr-description">${this.getLeftDescription()}</p>
                 ${this.renderConnectedAccountIdentity()}
               </div>
@@ -128,15 +130,13 @@ export function createAuthQrSignInScreenMethods01() {
                   <p id="qr-card-subtitle" class="qr-card-subtitle">${this.getCardSubtitle()}</p>
                 </header>
 
-                <p class="qr-login-instruction">
-                  ${
-                    this.isSignedIn
-                      ? I18n.t("auth.qr.syncedData")
-                      : this.useEmailLogin
-                        ? I18n.t("auth.email.instruction")
-                        : I18n.t("auth.qr.scanInstruction")
-                  }
-                </p>
+                ${
+                  this.useEmailLogin && !this.isSignedIn
+                    ? ""
+                    : `<p class="qr-login-instruction">
+                  ${this.isSignedIn ? I18n.t("auth.qr.syncedData") : I18n.t("auth.qr.scanInstruction")}
+                </p>`
+                }
                 ${this.renderLoginContent()}
                 ${!this.isSignedIn ? this.renderTermsAcknowledgement() : ""}
                 <div class="qr-actions">${this.renderActions()}</div>

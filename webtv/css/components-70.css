@@ -1,0 +1,863 @@
+/* Player dialog header + close button (shared across browser/TV). */
+.player-dialog-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.player-dialog-header-row .player-dialog-title {
+  margin-bottom: 0;
+  min-width: 0;
+}
+
+.player-dialog-close-btn {
+  flex: 0 0 auto;
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+  font-size: 20px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.player-dialog-close-btn.focused,
+.player-dialog-close-btn:hover {
+  background: #ffffff;
+  color: #111111;
+}
+
+/* Browser / Fullscreen player surface alignment */
+#player:fullscreen,
+#player:-webkit-full-screen {
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  max-width: none;
+  background: #000000;
+}
+
+#player:fullscreen #videoPlayer,
+#player:-webkit-full-screen #videoPlayer {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+/* Mobile & Tablet Responsive Overrides (<= 960px, excluding TV shells) */
+@media (max-width: 960px) {
+  #app,
+  .screen {
+    width: 100%;
+    max-width: 100%;
+    height: 100vh;
+    height: 100dvh;
+  }
+
+  .mobile-back-pill {
+    display: inline-flex;
+    width: 44px;
+    height: 44px;
+    top: calc(10px + env(safe-area-inset-top, 0px));
+    left: calc(12px + env(safe-area-inset-left, 0px));
+    z-index: 950;
+  }
+
+  /* ---- Auth / QR Screen ---- */
+  .qr-layout {
+    width: 100%;
+    height: auto;
+    min-height: 100%;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+    padding: calc(60px + env(safe-area-inset-top, 0px)) 16px calc(28px + env(safe-area-inset-bottom, 0px));
+    align-content: start;
+  }
+
+  .qr-brand-lockup {
+    margin-bottom: 14px;
+  }
+
+  .qr-logo {
+    height: 46px;
+    max-width: 72%;
+  }
+
+  .qr-title {
+    font-size: 26px;
+    line-height: 1.2;
+  }
+
+  .qr-description {
+    margin-top: 8px;
+    font-size: 14px;
+    line-height: 1.45;
+  }
+
+  .qr-card {
+    width: 100%;
+    height: auto;
+    padding: 20px 16px;
+    border-radius: 18px;
+    gap: 12px;
+  }
+
+  .qr-card-title {
+    font-size: 22px;
+  }
+
+  .qr-card-subtitle,
+  .qr-login-instruction {
+    font-size: 14px;
+  }
+
+  .qr-auth-input {
+    min-height: 48px;
+    padding: 0 14px;
+    border-radius: 12px;
+    font-size: 16px;
+  }
+
+  .qr-input-label {
+    font-size: 13px;
+  }
+
+  .qr-action-btn {
+    height: 48px;
+    padding: 0 20px;
+    font-size: 16px;
+  }
+
+  .qr-actions {
+    flex-wrap: wrap;
+    padding-top: 10px;
+    gap: 10px;
+  }
+
+  .qr-code-frame {
+    width: min(220px, 60vw);
+    height: min(220px, 60vw);
+    padding: 10px;
+  }
+
+  .qr-code-text {
+    font-size: 16px;
+  }
+
+  .qr-manual-text,
+  .qr-expiry,
+  .qr-status {
+    font-size: 14px;
+    padding: 10px 12px;
+  }
+
+  .qr-server-menu-trigger {
+    top: calc(10px + env(safe-area-inset-top, 0px));
+    left: 14px;
+    width: 44px;
+    height: 44px;
+    font-size: 22px;
+    z-index: 40;
+  }
+
+  .qr-server-menu {
+    top: calc(60px + env(safe-area-inset-top, 0px));
+    left: 14px;
+    width: min(320px, calc(100vw - 28px));
+    padding: 10px;
+    z-index: 60;
+  }
+
+  .qr-server-menu-title {
+    font-size: 13px;
+    padding: 6px 10px 8px;
+  }
+
+  .qr-server-menu-item {
+    min-height: 44px;
+    padding: 8px 12px;
+    font-size: 15px;
+  }
+
+  /* ---- Profile Selection & Editor ---- */
+  .profile-selection-shell {
+    padding: calc(24px + env(safe-area-inset-top, 0px)) 16px calc(24px + env(safe-area-inset-bottom, 0px));
+    height: 100%;
+    overflow-y: auto;
+  }
+
+  .profile-title,
+  .profile-selection-title {
+    font-size: 26px;
+    line-height: 1.2;
+  }
+
+  .profile-subtitle,
+  .profile-selection-subtitle {
+    font-size: 14px;
+  }
+
+  .profile-grid,
+  .profile-grid-compact {
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 14px;
+    min-height: 0;
+  }
+
+  .profile-card,
+  .profile-grid-compact .profile-card {
+    width: 136px;
+    padding: 10px;
+  }
+
+  .profile-avatar-ring,
+  .profile-grid-compact .profile-avatar-ring,
+  .profile-card.focused .profile-avatar-ring,
+  .profile-grid-compact .profile-card.focused .profile-avatar-ring {
+    width: 100px;
+    height: 100px;
+    margin: 6px auto;
+  }
+
+  .profile-avatar,
+  .profile-grid-compact .profile-avatar,
+  .profile-card.focused .profile-avatar,
+  .profile-grid-compact .profile-card.focused .profile-avatar {
+    width: 84px;
+    height: 84px;
+    font-size: 32px;
+  }
+
+  .profile-name {
+    font-size: 15px;
+    line-height: 1.25;
+  }
+
+  /* ---- Bottom Mobile Navigation Bar (Legacy Sidebar) & Compact Drawer (Modern Sidebar) ---- */
+  .home-shell {
+    width: 100%;
+    height: 100vh;
+    height: 100dvh;
+    --legacy-sidebar-rail-width: 0px;
+    --home-sidebar-content-offset: 0px;
+    --sidebar-icon-size: 22px;
+    --sidebar-leading-visual-size: 28px;
+  }
+
+  .home-main {
+    margin-left: 0;
+    width: 100%;
+    height: 100%;
+    padding: calc(14px + env(safe-area-inset-top, 0px)) 14px calc(78px + env(safe-area-inset-bottom, 0px));
+  }
+
+  body:not([data-route="home"]) .home-main {
+    padding-top: calc(60px + env(safe-area-inset-top, 0px));
+  }
+
+  .home-sidebar,
+  .home-sidebar.expanded {
+    position: fixed;
+    top: auto;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    width: 100%;
+    height: calc(60px + env(safe-area-inset-bottom, 0px));
+    padding: 6px 8px env(safe-area-inset-bottom, 0px);
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-around;
+    background: rgba(14, 14, 18, 0.96);
+    border-top: 1px solid rgba(255, 255, 255, 0.12);
+    z-index: 45;
+  }
+
+  .home-sidebar-profile {
+    width: 44px;
+    height: 44px;
+    margin: 0;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .home-nav-list {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-around;
+    flex: 1 1 auto;
+    gap: 4px;
+    margin: 0;
+  }
+
+  .home-nav-item,
+  .home-sidebar.expanded .home-nav-item {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0;
+    justify-content: center;
+    border-radius: 12px;
+  }
+
+  .home-nav-label,
+  .home-sidebar-profile .home-profile-name {
+    display: none;
+  }
+
+  .modern-sidebar-shell {
+    --modern-sidebar-collapsed-width: 64px;
+    --modern-sidebar-open-width: min(300px, 84vw);
+    --modern-sidebar-surface-width: min(280px, 80vw);
+    --modern-sidebar-surface-top: calc(10px + env(safe-area-inset-top, 0px));
+    --modern-sidebar-surface-left: 10px;
+    --modern-sidebar-surface-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+    --modern-sidebar-panel-padding-x: 12px;
+    --modern-sidebar-panel-padding-y: 12px;
+    --modern-sidebar-button-height: 46px;
+    --modern-sidebar-button-gap: 12px;
+    --modern-sidebar-list-gap: 6px;
+    --modern-sidebar-pill-top: calc(10px + env(safe-area-inset-top, 0px));
+    --modern-sidebar-pill-left: 10px;
+    --modern-sidebar-pill-height: 44px;
+    z-index: 60;
+  }
+
+  .modern-sidebar-panel {
+    border-radius: 20px;
+  }
+
+  .modern-sidebar-label {
+    font-size: 15px;
+  }
+
+  /* ---- Home Screen ---- */
+  .home-screen-shell .home-hero-card,
+  .home-screen-shell.home-layout-modern .home-hero-card,
+  .home-screen-shell.home-layout-classic .home-hero-card,
+  .home-screen-shell.home-layout-grid .home-hero-card {
+    min-height: 240px;
+    height: min(46vh, 340px);
+    height: min(46dvh, 340px);
+    border-radius: 16px;
+  }
+
+  .home-screen-shell .home-hero-copy {
+    left: 16px;
+    right: 16px;
+    bottom: 16px;
+    max-width: none;
+  }
+
+  .home-screen-shell .home-hero-title-text {
+    font-size: 22px;
+    line-height: 1.15;
+  }
+
+  .home-screen-shell .home-hero-logo {
+    max-width: 180px;
+    max-height: 60px;
+  }
+
+  .home-screen-shell .home-hero-meta-primary,
+  .home-screen-shell .home-hero-meta-secondary,
+  .home-screen-shell .home-hero-description {
+    font-size: 13px;
+    line-height: 1.35;
+  }
+
+  .home-screen-shell .home-row {
+    margin-bottom: 18px;
+  }
+
+  .home-screen-shell .home-row-title {
+    font-size: 17px;
+    line-height: 1.25;
+  }
+
+  .home-screen-shell .home-track {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    gap: 10px;
+    padding-bottom: 6px;
+  }
+
+  .home-screen-shell .home-poster-card {
+    width: 118px;
+    flex: 0 0 118px;
+  }
+
+  .home-screen-shell .home-poster-frame {
+    height: 177px;
+    border-radius: 10px;
+  }
+
+  .home-screen-shell .home-poster-title {
+    font-size: 13px;
+  }
+
+  .home-screen-shell .home-poster-subtitle {
+    font-size: 11px;
+  }
+
+  .home-screen-shell .home-continue-card {
+    width: 210px;
+    flex: 0 0 210px;
+  }
+
+  .home-screen-shell .home-continue-thumb {
+    height: 118px;
+    border-radius: 10px;
+  }
+
+  /* ---- Detail Screen ---- */
+  .series-detail-shell {
+    --detail-safe-x: 16px;
+    --detail-episode-safe-x: 16px;
+    --detail-action-gap: 10px;
+    --detail-button-height: 44px;
+    --detail-control-size: 44px;
+    --detail-title-size: 26px;
+    --detail-section-title-size: 18px;
+    --detail-label-size: 14px;
+    --detail-body-size: 14px;
+    --detail-caption-size: 12px;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .detail-hero-section {
+    min-height: auto;
+    height: auto;
+    padding: calc(64px + env(safe-area-inset-top, 0px)) 16px 20px;
+  }
+
+  .detail-hero-brand {
+    min-height: 0;
+    margin-bottom: 10px;
+  }
+
+  .series-detail-logo {
+    width: auto;
+    max-width: 75%;
+    height: auto;
+    max-height: 84px;
+    padding-bottom: 10px;
+  }
+
+  .detail-hero-body {
+    padding: 0;
+    margin: 0;
+  }
+
+  .series-detail-actions {
+    flex-wrap: wrap;
+    margin-bottom: 16px;
+  }
+
+  .series-primary-btn,
+  .series-secondary-btn {
+    min-height: 44px;
+    padding: 10px 18px;
+    font-size: 14px;
+    line-height: 1.2;
+  }
+
+  .series-circle-btn {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+  }
+
+  .series-seasons-row,
+  .detail-morelike-track,
+  .movie-cast-track,
+  .series-cast-track,
+  .detail-company-track {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .series-episodes-track {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 0 16px 28px;
+  }
+
+  .series-episode-card {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .detail-morelike-card,
+  .movie-cast-card,
+  .series-cast-card {
+    flex: 0 0 112px;
+    width: 112px;
+  }
+
+  .detail-morelike-poster-wrap {
+    height: 168px;
+  }
+
+  /* ---- Stream Picker Screen ---- */
+  .stream-route-shell {
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .stream-route-content {
+    position: relative;
+    grid-template-columns: minmax(0, 1fr);
+    padding: calc(60px + env(safe-area-inset-top, 0px)) 16px calc(24px + env(safe-area-inset-bottom, 0px));
+    gap: 16px;
+  }
+
+  .stream-route-left {
+    padding: 0;
+    justify-content: center;
+  }
+
+  .stream-route-left-inner {
+    width: 100%;
+  }
+
+  .stream-route-logo {
+    height: 76px;
+    margin-bottom: 8px;
+  }
+
+  .stream-route-title {
+    font-size: 24px;
+    margin-bottom: 6px;
+  }
+
+  .stream-route-episode-code {
+    font-size: 16px;
+    line-height: 1.3;
+  }
+
+  .stream-route-subtitle,
+  .stream-route-detail-line,
+  .stream-route-detail-line.is-info {
+    font-size: 14px;
+    line-height: 1.35;
+    letter-spacing: 0;
+  }
+
+  .stream-route-right {
+    padding: 0;
+  }
+
+  .stream-route-filters {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+
+  .stream-route-filter {
+    min-height: 40px;
+    padding: 8px 14px;
+    font-size: 14px;
+  }
+
+  .stream-route-card {
+    padding: 12px 14px;
+    border-radius: 14px;
+    font-size: 14px;
+  }
+
+  /* ---- Search / Discover / See All ---- */
+  .search-content {
+    padding: calc(60px + env(safe-area-inset-top, 0px)) 0 calc(84px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .search-header,
+  .search-header.no-discover,
+  .search-header.no-voice,
+  .search-header.no-discover.no-voice {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+    padding: 0 14px;
+  }
+
+  .search-discover-btn,
+  .search-voice-btn,
+  .search-clear-btn {
+    width: 48px;
+    height: 48px;
+    border-radius: 12px;
+  }
+
+  .search-action-icon {
+    font-size: 24px;
+  }
+
+  .search-input-wrap {
+    gap: 8px;
+  }
+
+  .search-input-field {
+    height: 48px;
+    padding: 0 14px;
+    border-radius: 12px;
+    font-size: 16px;
+  }
+
+  .seeall-shell {
+    width: 100%;
+    padding: calc(60px + env(safe-area-inset-top, 0px)) 14px calc(84px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .seeall-title {
+    font-size: 24px;
+  }
+
+  .seeall-subtitle {
+    font-size: 13px;
+  }
+
+  .seeall-grid,
+  .discover-grid {
+    grid-template-columns: repeat(auto-fill, minmax(106px, 1fr));
+    gap: 12px 10px;
+  }
+
+  .seeall-card {
+    width: 100%;
+  }
+
+  .seeall-card-poster-wrap {
+    height: auto;
+    aspect-ratio: 2 / 3;
+  }
+
+  .seeall-card-title {
+    font-size: 13px;
+  }
+
+  .seeall-card-year {
+    font-size: 11px;
+  }
+
+  /* ---- Settings Screen ---- */
+  .settings-workspace,
+  .settings-shell:has(.home-sidebar[data-collapsible="true"]) .settings-workspace,
+  .settings-shell.has-collapsible-sidebar .settings-workspace,
+  .settings-shell:has(.modern-sidebar-shell) .settings-workspace,
+  .settings-shell.has-modern-sidebar .settings-workspace {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: calc(58px + env(safe-area-inset-top, 0px)) 12px calc(78px + env(safe-area-inset-bottom, 0px));
+    border: none;
+    border-radius: 0;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .settings-sidebar {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+    padding: 4px 2px;
+    min-height: 52px;
+  }
+
+  .settings-nav-item {
+    flex: 0 0 auto;
+    min-height: 44px;
+    padding: 0 14px;
+    font-size: 14px;
+  }
+
+  .settings-nav-label {
+    font-size: 14px;
+  }
+
+  .settings-title {
+    font-size: 24px;
+    letter-spacing: -0.02em;
+  }
+
+  .settings-subtitle {
+    font-size: 14px;
+  }
+
+  .settings-group-card {
+    padding: 14px;
+    border-radius: 16px;
+  }
+
+  .settings-group-title {
+    font-size: 18px;
+  }
+
+  .settings-group-subtitle,
+  .settings-section-label,
+  .settings-section-note {
+    font-size: 13px;
+    line-height: 1.4;
+  }
+
+  /* ---- Dialogs ---- */
+  .nuvio-dialog-panel,
+  .settings-dialog {
+    width: calc(100vw - 24px);
+    max-width: 480px;
+    max-height: 82vh;
+    max-height: 82dvh;
+    padding: 18px 16px;
+    border-radius: 18px;
+    overflow-y: auto;
+  }
+
+  .settings-dialog-title,
+  .nuvio-dialog-title {
+    font-size: 20px;
+  }
+
+  /* ---- Player UI & Track/Audio/Subtitle Modals ---- */
+  #playerUiRoot {
+    --player-controls-x: 14px;
+    --player-controls-y: 12px;
+    --player-control-size: 44px;
+    --player-control-icon: 22px;
+    --player-panel-width: calc(100vw - 24px);
+    --player-panel-padding: 16px;
+    --player-overlay-left: 12px;
+    --player-overlay-bottom: 12px;
+    --player-overlay-title-font: 18px;
+    --player-overlay-body-font: 14px;
+    --player-overlay-label-font: 13px;
+    --player-overlay-small-font: 12px;
+  }
+
+  .player-controls-overlay {
+    padding:
+      max(12px, env(safe-area-inset-top, 0px))
+      max(14px, env(safe-area-inset-right, 0px))
+      max(14px, env(safe-area-inset-bottom, 0px))
+      max(14px, env(safe-area-inset-left, 0px));
+  }
+
+  .player-title {
+    font-size: 18px;
+    line-height: 1.2;
+  }
+
+  .player-subtitle {
+    font-size: 13px;
+  }
+
+  .player-meta-secondary {
+    font-size: 12px;
+  }
+
+  .player-progress-shell {
+    padding: 10px 0;
+    margin-top: 6px;
+  }
+
+  .player-controls-row {
+    margin-top: 6px;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .player-control-buttons {
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    gap: 4px;
+  }
+
+  .player-time-label {
+    font-size: 12px;
+    white-space: nowrap;
+  }
+
+  .player-subtitle-modal,
+  .player-audio-modal,
+  .player-speed-modal {
+    left: 12px;
+    right: 12px;
+    top: auto;
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+    width: auto;
+    height: auto;
+    max-height: 78vh;
+    max-height: 78dvh;
+    padding: 16px;
+    border-radius: 18px;
+    background: var(--player-background-elevated, #1a1a1a);
+  }
+
+  .player-sources-panel,
+  .player-episode-panel {
+    left: 12px;
+    right: 12px;
+    top: auto;
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+    width: auto;
+    height: auto;
+    max-height: 82vh;
+    max-height: 82dvh;
+    padding: 16px;
+    border-radius: 18px;
+  }
+
+  .player-dialog-title,
+  .player-sources-title {
+    font-size: 20px;
+  }
+
+  .player-subtitle-overlay-grid,
+  .player-audio-overlay-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    overflow-y: auto;
+    min-height: 0;
+  }
+
+  .player-subtitle-rail-heading {
+    display: none;
+  }
+
+  .player-dialog-item {
+    min-height: 48px;
+    padding: 8px 12px;
+  }
+
+  .player-dialog-item-main {
+    font-size: 15px;
+  }
+
+  .player-dialog-item-sub {
+    font-size: 12px;
+  }
+
+  .player-audio-support-message,
+  .player-dialog-support-message,
+  .player-dialog-empty {
+    font-size: 13px;
+    padding: 8px 10px;
+  }
+}

@@ -145,19 +145,39 @@ export function createPlayerScreenMethods61() {
               trackPreference: this.getAudioTrackPreference(selectedEntry)
             };
           }
-          applied =
-            Environment.isWebOS() && (selectedEntry.canTryAudioConversion || PlayerController.webOsDtsAudioState)
-              ? PlayerController.setWebOsAudioTrackWithDtsConversion(
-                  embeddedTrack || selectedEntry.track,
-                  targetTrackIndex,
-                  selectedEntry.embeddedAudioTrackIndex,
-                  "embedded",
-                  Boolean(selectedEntry.canTryAudioConversion),
-                  Boolean(rememberSelection)
-                )
-              : typeof PlayerController.setWebOsEmbeddedAudioTrack === "function"
-                ? PlayerController.setWebOsEmbeddedAudioTrack(targetTrackIndex, selectedEntry.embeddedAudioTrackIndex)
+          if (Environment.isWebOS()) {
+            applied =
+              selectedEntry.canTryAudioConversion || PlayerController.webOsDtsAudioState
+                ? PlayerController.setWebOsAudioTrackWithDtsConversion(
+                    embeddedTrack || selectedEntry.track,
+                    targetTrackIndex,
+                    selectedEntry.embeddedAudioTrackIndex,
+                    "embedded",
+                    Boolean(selectedEntry.canTryAudioConversion),
+                    Boolean(rememberSelection)
+                  )
+                : typeof PlayerController.setWebOsEmbeddedAudioTrack === "function"
+                  ? PlayerController.setWebOsEmbeddedAudioTrack(targetTrackIndex, selectedEntry.embeddedAudioTrackIndex)
+                  : false;
+          } else {
+            applied =
+              typeof PlayerController.setNativeAudioTrack === "function"
+                ? PlayerController.setNativeAudioTrack(targetTrackIndex)
                 : false;
+            if (!applied) {
+              const tracks = this.getAudioTracks();
+              if (tracks.length && targetTrackIndex >= 0 && targetTrackIndex < tracks.length) {
+                tracks.forEach((track, trackIndex) => {
+                  const isSelected = trackIndex === targetTrackIndex;
+                  try {
+                    if ("enabled" in track) track.enabled = isSelected;
+                    if ("selected" in track) track.selected = isSelected;
+                  } catch (_) {}
+                });
+                applied = true;
+              }
+            }
+          }
         }
         if (applied) {
           if (Environment.isWebOS()) {
@@ -309,7 +329,10 @@ export function createPlayerScreenMethods61() {
           this.embeddedAudioLoading || (this.isCurrentSourceAdaptiveManifest() && (this.manifestLoading || this.trackDiscoveryInProgress));
         const emptyMessage = loading ? "Loading audio tracks..." : this.getUnavailableTrackMessage("audio");
         dialog.innerHTML = `
-            <div class="player-dialog-title">${escapeHtml(t("audio_dialog_title", {}, "Audio"))}</div>
+            <div class="player-dialog-header-row">
+              <div class="player-dialog-title">${escapeHtml(t("audio_dialog_title", {}, "Audio"))}</div>
+              <button type="button" class="player-dialog-close-btn focusable" data-player-close-dialog="audio" aria-label="${escapeHtml(t("common.close", {}, "Close"))}">&#10005;</button>
+            </div>
             ${supportNotice ? `<div class="player-dialog-support-message" role="status">${escapeHtml(supportNotice)}</div>` : ""}
             <div class="player-dialog-empty${loading ? " player-dialog-loading" : ""}">
               ${loading ? renderLoadingIndicator() : ""}
@@ -324,7 +347,10 @@ export function createPlayerScreenMethods61() {
 
       this.audioDialogIndex = clamp(this.audioDialogIndex, 0, entries.length - 1);
       dialog.innerHTML = `
-          <div class="player-dialog-title">${escapeHtml(t("audio_dialog_title", {}, "Audio"))}</div>
+          <div class="player-dialog-header-row">
+            <div class="player-dialog-title">${escapeHtml(t("audio_dialog_title", {}, "Audio"))}</div>
+            <button type="button" class="player-dialog-close-btn focusable" data-player-close-dialog="audio" aria-label="${escapeHtml(t("common.close", {}, "Close"))}">&#10005;</button>
+          </div>
           ${supportNotice ? `<div class="player-dialog-support-message" role="status">${escapeHtml(supportNotice)}</div>` : ""}
           ${hasSupportedEntries ? "" : `<div class="player-audio-support-message" role="status">${escapeHtml(t("player.audio.noSupportedTracks", {}, "No supported audio tracks available"))}</div>`}
           <div class="player-audio-overlay-grid">

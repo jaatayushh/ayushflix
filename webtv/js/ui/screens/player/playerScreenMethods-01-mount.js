@@ -349,7 +349,29 @@ export function createPlayerScreenMethods01() {
         document.addEventListener("webkitfullscreenchange", this.fullscreenChangeHandler);
         PlayerController.video?.addEventListener?.("webkitbeginfullscreen", this.fullscreenChangeHandler);
         PlayerController.video?.addEventListener?.("webkitendfullscreen", this.fullscreenChangeHandler);
-        this.setControlsVisible(true, { focus: true });
+        const progressShell = this.uiRefs?.progressShell;
+        if (progressShell && Environment.isBrowser?.()) {
+          this.progressScrubActive = false;
+          this.progressScrubHandlers = {
+            down: (event) => {
+              this.progressScrubActive = true;
+              progressShell.setPointerCapture?.(event.pointerId);
+              this.seekProgressFromPointer?.(event, progressShell);
+            },
+            move: (event) => {
+              if (!this.progressScrubActive) return;
+              this.seekProgressFromPointer?.(event, progressShell);
+            },
+            up: () => {
+              this.progressScrubActive = false;
+            }
+          };
+          progressShell.addEventListener("pointerdown", this.progressScrubHandlers.down);
+          progressShell.addEventListener("pointermove", this.progressScrubHandlers.move);
+          progressShell.addEventListener("pointerup", this.progressScrubHandlers.up);
+          progressShell.addEventListener("pointercancel", this.progressScrubHandlers.up);
+        }
+        this.setControlsVisible(true, { focus: !Environment.isBrowser?.() });
       } else {
         this.loadingVisible = false;
         this.updateLoadingVisibility();

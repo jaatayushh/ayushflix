@@ -15,6 +15,41 @@ export function createPlayerScreenMethods15() {
 
       const selectedAudio = this.manifestAudioTracks.find((track) => track.id === this.selectedManifestAudioTrackId) || null;
       const selectedSubtitle = this.manifestSubtitleTracks.find((track) => track.id === this.selectedManifestSubtitleTrackId) || null;
+
+      if (audioTrackId !== undefined && selectedAudio) {
+        const hlsAudioTracks = typeof PlayerController.getHlsAudioTracks === "function" ? PlayerController.getHlsAudioTracks() : [];
+        const lang = String(selectedAudio.language || selectedAudio.lang || "").trim().toLowerCase();
+        const name = String(selectedAudio.name || selectedAudio.label || "").trim().toLowerCase();
+        if (hlsAudioTracks.length) {
+          const hlsMatch = hlsAudioTracks.findIndex(
+            (track) =>
+              (name && String(track?.name || "").trim().toLowerCase() === name) ||
+              (lang && String(track?.lang || track?.language || "").trim().toLowerCase() === lang)
+          );
+          if (hlsMatch >= 0 && PlayerController.setHlsAudioTrack?.(hlsMatch)) {
+            this.selectedAudioTrackIndex = hlsMatch;
+            this.invalidateTrackDialogCaches();
+            this.refreshTrackDialogs();
+            return;
+          }
+        }
+        const nativeAudioTracks = this.getAudioTracks();
+        if (nativeAudioTracks.length > 1) {
+          const nativeMatch = nativeAudioTracks.findIndex(
+            (track) =>
+              (name && String(track?.label || track?.name || "").trim().toLowerCase() === name) ||
+              (lang && String(track?.language || track?.lang || "").trim().toLowerCase() === lang)
+          );
+          const fallbackIdx = nativeMatch >= 0 ? nativeMatch : this.manifestAudioTracks.findIndex((tItem) => tItem.id === selectedAudio.id);
+          if (fallbackIdx >= 0 && fallbackIdx < nativeAudioTracks.length && PlayerController.setNativeAudioTrack?.(fallbackIdx)) {
+            this.selectedAudioTrackIndex = fallbackIdx;
+            this.invalidateTrackDialogCaches();
+            this.refreshTrackDialogs();
+            return;
+          }
+        }
+      }
+
       const variant = this.pickManifestVariant({
         audioGroupId: selectedAudio?.groupId || null,
         subtitleGroupId: selectedSubtitle ? selectedSubtitle.groupId || null : null

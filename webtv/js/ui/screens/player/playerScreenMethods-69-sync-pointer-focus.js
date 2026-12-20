@@ -2,7 +2,7 @@
 import * as internals from "./playerScreenContext.js";
 
 export function createPlayerScreenMethods69() {
-  const { SUBTITLE_LANGUAGE_OFF_KEY, clamp } = internals;
+  const { Environment, SUBTITLE_LANGUAGE_OFF_KEY, clamp } = internals;
 
   return {
     syncPointerFocus(target) {
@@ -170,12 +170,36 @@ export function createPlayerScreenMethods69() {
       return true;
     },
     onPointerSurfaceActivate(target) {
-      if (!target || this.isExternalFrameMode() || this.isDialogOpen() || this.isStartupErrorVisible() || this.isPostPlayVisible()) {
+      if (!target || this.isExternalFrameMode() || this.isStartupErrorVisible() || this.isPostPlayVisible()) {
+        return false;
+      }
+      const isBrowserUi = Boolean(globalThis.document?.body?.classList?.contains?.("web-pointer-browser"));
+      if (this.isDialogOpen()) {
+        if (
+          isBrowserUi &&
+          (target === this.uiRefs?.modalBackdrop ||
+            target?.closest?.("#playerModalBackdrop") ||
+            target?.closest?.(".player-episode-panel-backdrop"))
+        ) {
+          this.consumeBackRequest?.();
+          return true;
+        }
         return false;
       }
       const video = this.container?.querySelector?.("#videoPlayer");
-      if (!video || (target !== video && target?.closest?.("#videoPlayer") !== video)) {
+      const controlsOverlay = this.uiRefs?.controlsOverlay;
+      const isVideoTap = Boolean(video && (target === video || target?.closest?.("#videoPlayer") === video));
+      const isEmptyControlsTap = Boolean(
+        isBrowserUi &&
+          controlsOverlay &&
+          (target === controlsOverlay || target?.classList?.contains?.("player-controls-gradient"))
+      );
+      if (!isVideoTap && !isEmptyControlsTap) {
         return false;
+      }
+      if (isBrowserUi) {
+        this.setControlsVisible(!this.controlsVisible, { focus: false });
+        return true;
       }
       // Android TV maps Select on the video surface to Play/Pause even before the
       // controls are shown, and togglePause() reveals them. Match that for the pointer.

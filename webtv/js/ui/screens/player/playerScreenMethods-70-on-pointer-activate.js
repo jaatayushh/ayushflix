@@ -11,6 +11,23 @@ export function createPlayerScreenMethods70() {
       }
       this.syncPointerFocus(target);
 
+      const closeDialogBtn = target.closest?.("[data-player-close-dialog]");
+      if (closeDialogBtn) {
+        const dialogKind = String(closeDialogBtn.dataset.playerCloseDialog || "");
+        if (dialogKind === "audio") {
+          this.closeAudioDialog();
+        } else if (dialogKind === "subtitle") {
+          this.closeSubtitleDialog();
+        } else if (dialogKind === "speed") {
+          this.closeSpeedDialog();
+        } else if (dialogKind === "sources") {
+          this.closeSourcesPanel();
+        } else {
+          this.consumeBackRequest?.();
+        }
+        return true;
+      }
+
       if (this.isPostPlayVisible() && this.handlePostPlayPointer(target, event)) {
         return true;
       }
@@ -133,10 +150,17 @@ export function createPlayerScreenMethods70() {
 
       const audioNode = target.closest?.("[data-audio-column]");
       if (audioNode && this.audioDialogVisible) {
-        if (this.audioFocusedColumn === "tracks") {
-          this.applyAudioTrack(this.audioDialogIndex, { rememberSelection: true });
+        const col = String(audioNode.dataset.audioColumn || "tracks");
+        const clickedIndex = Number(audioNode.dataset.audioIndex);
+        this.audioFocusedColumn = col;
+        if (col === "tracks") {
+          const targetIndex = Number.isFinite(clickedIndex) ? clickedIndex : this.audioDialogIndex;
+          this.audioDialogIndex = targetIndex;
+          this.applyAudioTrack(targetIndex, { rememberSelection: true });
         } else {
-          this.activateAudioControl(this.audioMixFocusIndex === 0 ? 1 : 0);
+          const controlIdx = Number.isFinite(clickedIndex) ? clickedIndex : this.audioMixFocusIndex;
+          this.audioMixFocusIndex = controlIdx;
+          this.activateAudioControl(controlIdx === 0 ? 1 : 0);
         }
         return true;
       }
@@ -144,7 +168,10 @@ export function createPlayerScreenMethods70() {
       const speedNode = target.closest?.("[data-speed-index]");
       if (speedNode && this.speedDialogVisible) {
         const speedOptions = this.getPlaybackSpeedOptions();
-        this.applyPlaybackSpeed(speedOptions[this.speedDialogIndex] || 1);
+        const clickedSpeedIndex = Number(speedNode.dataset.speedIndex);
+        const targetIndex = Number.isFinite(clickedSpeedIndex) ? clickedSpeedIndex : this.speedDialogIndex;
+        this.speedDialogIndex = targetIndex;
+        this.applyPlaybackSpeed(speedOptions[targetIndex] || 1);
         return true;
       }
 
