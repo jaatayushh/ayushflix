@@ -220,6 +220,9 @@ object ProfileRepository {
         avatarUrl: String? = null,
         usesPrimaryAddons: Boolean = false,
     ) {
+        if (!AuthRepository.state.value.isAnonymous) {
+            pullProfiles()
+        }
         val existing = _state.value.profiles
         val nextIndex = ((1..MAX_PROFILES).toSet() - existing.map { it.profileIndex }.toSet()).minOrNull() ?: return
 

@@ -376,13 +376,16 @@ export function createPlayerScreenMethods35() {
       const isCurrentRefresh = () =>
         this.isActiveMountToken(mountToken) && String(this.activePlaybackUrl || "").trim() === startPlaybackUrl;
       const livePositionSeconds = Number(this.getPlaybackCurrentSeconds?.() || 0);
+      const rememberedSeconds = Number(this.lastPositivePlaybackSeconds || 0);
       const pendingRestoreSeconds = Number(this.pendingPlaybackRestore?.timeSeconds || 0);
       const recoveryPositionSeconds =
         Number.isFinite(livePositionSeconds) && livePositionSeconds > 0
           ? livePositionSeconds
-          : Number.isFinite(pendingRestoreSeconds) && pendingRestoreSeconds > 0
-            ? pendingRestoreSeconds
-            : 0;
+          : Number.isFinite(rememberedSeconds) && rememberedSeconds > 0
+            ? rememberedSeconds
+            : Number.isFinite(pendingRestoreSeconds) && pendingRestoreSeconds > 0
+              ? pendingRestoreSeconds
+              : 0;
       const resolveContext = {
         season: this.params?.season == null ? null : Number(this.params.season),
         episode: this.params?.episode == null ? null : Number(this.params.episode)
@@ -494,6 +497,19 @@ export function createPlayerScreenMethods35() {
           this.isStartupErrorVisible?.() ||
           globalThis.document?.hidden
         ) {
+          return;
+        }
+        const liveSeconds = Number(this.getPlaybackCurrentSeconds?.() || 0);
+        const liveReadyState =
+          typeof PlayerController.getPlaybackReadyState === "function"
+            ? Number(PlayerController.getPlaybackReadyState() || 0)
+            : Number(PlayerController.video?.readyState || 0);
+        if (!this.paused && Number.isFinite(liveSeconds) && liveSeconds > 2 && liveReadyState >= 2) {
+          this.pendingPlaybackRestore = null;
+          this.startupPlaybackHasAdvanced = true;
+          this.hasPresentedPlaybackFrame = true;
+          this.loadingVisible = false;
+          this.updateLoadingVisibility?.();
           return;
         }
         if (this.sourceFallbackAttempts >= Number(settings.streamAutoPlayFallbackMaxSources || 0)) {

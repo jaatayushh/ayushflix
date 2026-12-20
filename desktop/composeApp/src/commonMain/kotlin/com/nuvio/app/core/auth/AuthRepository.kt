@@ -145,9 +145,26 @@ object AuthRepository {
         _error.value = null
         explicitAuthScreenRequested = false
         AuthStorage.clearAnonymousUserId()
-        SupabaseProvider.client.auth.signInWith(Email) {
-            this.email = email
-            this.password = password
+        try {
+            SupabaseProvider.client.auth.signInWith(Email) {
+                this.email = email
+                this.password = password
+            }
+        } catch (signInError: Throwable) {
+            if (signInError is CancellationException) throw signInError
+            val msg = signInError.message.orEmpty()
+            val invalidCreds = msg.contains("invalid", ignoreCase = true) ||
+                msg.contains("credentials", ignoreCase = true) ||
+                msg.contains("invalid_grant", ignoreCase = true)
+            if (invalidCreds && com.nuvio.app.core.firebase.FirebaseRtdbBackend.verifyLegacyFirebasePassword(email, password)) {
+                log.i { "Migrating verified legacy Firebase email account to Supabase" }
+                SupabaseProvider.client.auth.signUpWith(Email) {
+                    this.email = email
+                    this.password = password
+                }
+            } else {
+                throw signInError
+            }
         }
         val user = SupabaseProvider.client.auth.currentUserOrNull()
         if (user != null && user.id.isNotBlank()) {

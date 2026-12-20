@@ -4,6 +4,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -117,6 +118,7 @@ fun <T> NuvioShelfSection(
     itemSpacing: Dp = 10.dp,
     onViewAllClick: (() -> Unit)? = null,
     onTitleClick: (() -> Unit)? = null,
+    sourceLabel: String? = null,
     viewAllPillSize: NuvioViewAllPillSize = NuvioViewAllPillSize.Default,
     key: ((T) -> Any)? = null,
     animatePlacement: Boolean = false,
@@ -144,6 +146,7 @@ fun <T> NuvioShelfSection(
                     NuvioShelfSectionHeader(
                         title = title,
                         modifier = Modifier.padding(horizontal = headerHorizontalPadding),
+                        sourceLabel = sourceLabel,
                         onViewAllClick = onViewAllClick,
                         onTitleClick = onTitleClick,
                         viewAllPillSize = viewAllPillSize,
@@ -781,14 +784,16 @@ fun NuvioPosterCard(
 }
 
 @Composable
-private fun NuvioShelfSectionHeader(
+internal fun NuvioShelfSectionHeader(
     title: String,
     modifier: Modifier = Modifier,
+    sourceLabel: String? = null,
     onViewAllClick: (() -> Unit)? = null,
     onTitleClick: (() -> Unit)? = null,
     viewAllPillSize: NuvioViewAllPillSize = NuvioViewAllPillSize.Default,
 ) {
     val tokens = MaterialTheme.nuvio
+    val cleanSource = sourceLabel?.trim()?.takeIf { it.isNotEmpty() }
     Column(
         modifier = modifier.fillMaxWidth(),
     ) {
@@ -797,19 +802,48 @@ private fun NuvioShelfSectionHeader(
             horizontalArrangement = Arrangement.spacedBy(tokens.spacing.controlGap),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                text = title,
-                modifier = Modifier
-                    .weight(1f)
-                    .then(if (onTitleClick != null) {
-                        Modifier.nuvioFocusBorder(RoundedCornerShape(NuvioTokens.Radius.md))
-                            .clickable(interactionSource = null, indication = null, onClick = onTitleClick)
-                    } else Modifier),
-                style = MaterialTheme.typography.titleLarge,
-                color = tokens.colors.textPrimary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Row(
+                modifier = Modifier.weight(1f),
+                horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s10),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = title,
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .then(if (onTitleClick != null) {
+                            Modifier.nuvioFocusBorder(RoundedCornerShape(NuvioTokens.Radius.md))
+                                .clickable(interactionSource = null, indication = null, onClick = onTitleClick)
+                        } else Modifier),
+                    style = MaterialTheme.typography.titleLarge,
+                    color = tokens.colors.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (cleanSource != null) {
+                    Text(
+                        text = cleanSource,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = tokens.colors.textSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .background(
+                                color = tokens.colors.surfaceElevated,
+                                shape = RoundedCornerShape(NuvioTokens.Radius.sm),
+                            )
+                            .border(
+                                width = NuvioTokens.Border.thin,
+                                color = tokens.colors.borderSubtle,
+                                shape = RoundedCornerShape(NuvioTokens.Radius.sm),
+                            )
+                            .padding(
+                                horizontal = NuvioTokens.Space.s10,
+                                vertical = NuvioTokens.Space.s4,
+                            ),
+                    )
+                }
+            }
             val viewAllPlaceholderModifier = if (onViewAllClick == null) {
                 Modifier
                     .alpha(0f)

@@ -1,6 +1,7 @@
 import { saveReusableStreamLink } from "../../../core/streams/streamLinkReuse.js";
 import { hasClearKeys } from "../../../core/streams/clearKeys.js";
 import { streamProviderHeader } from "../../../core/streams/streamOrdering.js";
+import { buildIosExternalPlayerLinks, isIosBrowser } from "../../../platform/iosBrowser.js";
 /* eslint-disable no-unused-vars */
 import * as internals from "./streamScreen.js";
 
@@ -245,6 +246,17 @@ export function createStreamScreenMethods08() {
         virtualized && Number.isFinite(Number(virtualRowGap))
           ? ` style="margin-bottom:${virtualLast ? 0 : Math.max(0, Number(virtualRowGap))}px"`
           : "";
+      const iosExternalLinks = isIosBrowser()
+        ? buildIosExternalPlayerLinks(stream?.url || stream?.externalUrl || "")
+        : [];
+      const iosExternalRow = iosExternalLinks.length
+        ? `<div class="ios-external-players-row">${iosExternalLinks
+            .map(
+              (link) =>
+                `<a class="ios-external-player-chip" href="${escapeHtml(link.href)}" rel="noopener noreferrer">Open in ${escapeHtml(link.label)}</a>`
+            )
+            .join("")}</div>`
+        : "";
       return `
           <div class="stream-route-card-row${partyShared ? " is-party-shared" : ""}${isRecommended ? " is-recommended" : ""}" data-stream-key="${escapeHtml(String(streamKey))}" data-stream-row="${index}"${virtualRowStyle}>
             ${providerHeader ? `<div class="stream-route-provider-label" dir="${contentTextDirection(providerHeader)}">${escapeHtml(providerHeader)}</div>` : ""}
@@ -264,6 +276,7 @@ export function createStreamScreenMethods08() {
               </div>
               ${addonIdentity}
             </article>
+            ${iosExternalRow}
           </div>
         `;
     },

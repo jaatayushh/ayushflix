@@ -84,11 +84,6 @@ export function createSettingsScreenMethods14() {
         return;
       }
 
-      if (String(current.dataset.focusKey || "") === "about:supporters") {
-        await Router.navigate("supportersContributors");
-        return;
-      }
-
       const zone = String(current.dataset.zone || "");
 
       if (isRootSidebarNode(current)) {

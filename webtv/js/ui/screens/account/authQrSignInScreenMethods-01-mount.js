@@ -60,9 +60,10 @@ export function createAuthQrSignInScreenMethods01() {
       this.serverConfiguration = ServerConfigurationStore.getActive();
       this.supportsEmailAuth = supportsEmailPasswordAuth(this.serverConfiguration);
       this.supportsQrAuth = supportsTvLogin(this.serverConfiguration);
-      // Show QR immediately on launch for the default Ayushflix backend, while
-      // preserving email-first default on custom servers and keeping email toggleable.
-      const preferEmailDefault = Boolean(this.serverConfiguration?.isCustom) && this.supportsEmailAuth;
+      // Show QR immediately on launch for Smart TVs, while defaulting to email
+      // sign-in in web/mobile browsers (e.g. iPhone Safari) and custom servers.
+      const isBrowserRuntime = Boolean(internals.Platform?.isBrowser?.());
+      const preferEmailDefault = (Boolean(this.serverConfiguration?.isCustom) || isBrowserRuntime) && this.supportsEmailAuth;
       this.useQrLogin = this.supportsQrAuth && !preferEmailDefault;
       this.useEmailLogin = !this.useQrLogin && this.supportsEmailAuth;
       ScreenUtils.show(this.container);

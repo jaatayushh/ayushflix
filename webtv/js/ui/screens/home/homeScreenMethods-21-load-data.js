@@ -138,13 +138,19 @@ export function createHomeScreenMethods21() {
         hasExistingContinueWatchingDisplay
       });
 
-      const addons = refreshManifests
+      let addons = refreshManifests
         ? await addonRepository.getInstalledAddons({
             includeMediaServers: true,
             staleWhileRevalidate: true,
             timeoutMs: HOME_ADDON_MANIFEST_TIMEOUT_MS
           })
         : await addonRepository.getInstalledAddons({ cacheOnly: true });
+      if (refreshManifests && addons.length === 0 && (addonRepository.getInstalledAddonUrls?.() || []).length > 0) {
+        addons = await addonRepository.getInstalledAddons({
+          includeMediaServers: true,
+          timeoutMs: HOME_ADDON_MANIFEST_TIMEOUT_MS
+        });
+      }
       this.collections = CollectionsStore.get();
       const catalogDescriptors = [];
 

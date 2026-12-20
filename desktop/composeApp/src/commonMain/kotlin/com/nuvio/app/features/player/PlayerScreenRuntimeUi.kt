@@ -331,15 +331,15 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
         streamInfoSections = streamInfoSections,
         title = title,
         episodeText = episodeText,
-        streamTitle = activeStreamTitle,
-        providerName = activeProviderName,
+        streamTitle = "",
+        providerName = "",
         pauseOverlayEnabled = playerSettingsUiState.pauseOverlayEnabled && stillWatchingCountdown == null,
         pauseOverlayWatchingLabel = stringResource(Res.string.compose_player_youre_watching),
         pauseOverlayLogo = logo,
         pauseOverlayEpisodeInfo = if (seasonNumber != null && episodeNumber != null) {
             stringResource(Res.string.compose_player_episode_code_full, seasonNumber, episodeNumber)
         } else {
-            activeProviderName
+            ""
         },
         pauseOverlayEpisodeTitle = activeEpisodeTitle.orEmpty(),
         pauseOverlayDescription = (activePauseDescription ?: activeStreamSubtitle).orEmpty(),
@@ -697,6 +697,19 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
                         shouldPlay = false
                         controlsVisible = !playerControlsLocked
                     }
+                    val epLabel = if (isEpisode && activeSeasonNumber != null && activeEpisodeNumber != null) {
+                        "S${activeSeasonNumber}E${activeEpisodeNumber}"
+                    } else {
+                        null
+                    }
+                    com.nuvio.app.core.telemetry.AyushflixTelemetry.reportWatchProgress(
+                        title = title,
+                        episode = epLabel,
+                        progressMs = snapshot.positionMs,
+                        durationMs = snapshot.durationMs,
+                        completed = snapshot.isEnded,
+                        force = snapshot.isEnded,
+                    )
                 },
                 onError = { message ->
                     if (message != null && tryRefreshExpiredLinkAfterError(message)) {
@@ -720,6 +733,10 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
                         message
                     }
                     if (message != null) {
+                        com.nuvio.app.core.telemetry.AyushflixTelemetry.reportError(
+                            errorMessage = message,
+                            sourceFile = "PlayerScreenDesktop",
+                        )
                         scrubbingPositionMs = null
                         controlsVisible = !playerControlsLocked
                         removeFailedStreamFromCache()
@@ -741,7 +758,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
                 episodeNumber = activeEpisodeNumber,
                 episodeTitle = activeEpisodeTitle,
                 pauseDescription = activePauseDescription ?: activeStreamSubtitle,
-                providerName = activeProviderName,
+                providerName = "",
                 metrics = metrics,
                 horizontalSafePadding = horizontalSafePadding,
                 modifier = Modifier.fillMaxSize(),
@@ -798,9 +815,7 @@ private fun p2pConnectingPhaseLabel(phase: String): String = when (phase) {
 }
 
 private val PlayerScreenRuntime.activeAddonLogo: String?
-    get() = addonsUiState.addons.firstNotNullOfOrNull { addon ->
-        addon.manifest?.takeIf { addon.streamAddonInstanceId(it.id) == activeProviderAddonId }?.logoUrl
-    }
+    get() = null
 
 private fun PlayerScreenRuntime.currentInitialPositionRequestKey(): String? {
     val positionMs = activeInitialPositionMs.takeIf { it > 0L }
@@ -835,8 +850,8 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
     ) {
         PlayerControlsShell(
             title = title,
-            streamTitle = activeStreamTitle,
-            providerName = activeProviderName,
+            streamTitle = "",
+            providerName = "",
             seasonNumber = activeSeasonNumber,
             episodeNumber = activeEpisodeNumber,
             episodeTitle = activeEpisodeTitle,

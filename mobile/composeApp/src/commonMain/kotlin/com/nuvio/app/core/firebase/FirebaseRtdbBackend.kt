@@ -365,6 +365,22 @@ internal object FirebaseRtdbBackend {
         else -> Triple(400, "invalid_grant", fallbackMsg.ifBlank { fbMessage.ifBlank { "Authentication failed." } })
     }
 
+    suspend fun verifyLegacyFirebasePassword(email: String, password: String): Boolean {
+        val normalizedEmail = email.trim()
+        if (normalizedEmail.isBlank() || password.isEmpty()) return false
+        val (ok, _) = runCatching {
+            firebaseAuthCall(
+                "accounts:signInWithPassword",
+                buildJsonObject {
+                    put("email", normalizedEmail)
+                    put("password", password)
+                    put("returnSecureToken", false)
+                },
+            )
+        }.getOrElse { return false }
+        return ok
+    }
+
     suspend fun isSupporterSuppressed(identifiers: Collection<String>): Boolean {
         val candidates = identifiers
             .mapNotNull { it.trim().takeIf { value -> value.isNotEmpty() && !value.equals("guest", ignoreCase = true) } }
@@ -2277,27 +2293,8 @@ internal object SupportPopupController {
     private var checkedThisProcess = false
 
     suspend fun evaluateOnAppLaunch(userId: String?, email: String?) {
-        if (checkedThisProcess) return
         checkedThisProcess = true
-
-        val launchCount = SupportPopupPlatform.getAndIncrementLaunchCount()
-        if (launchCount < 4 || launchCount % 4 != 0) return
-
-        val identifiers = listOfNotNull(
-            SyncClientIdentity.currentClientId(),
-            userId?.takeIf { it.isNotBlank() },
-            email?.takeIf { it.isNotBlank() },
-        )
-        val suppressedRemote = FirebaseRtdbBackend.isSupporterSuppressed(identifiers)
-        if (suppressedRemote) {
-            SupportPopupPlatform.setDonorSuppressedLocally(true)
-            return
-        }
-        if (SupportPopupPlatform.isDonorSuppressedLocally()) {
-            // If offline or transient error, respect prior donor cache; if online returned false, keep cached or re-check cleanly
-            return
-        }
-        _visible.value = true
+        _visible.value = false
     }
 
     fun dismiss() {

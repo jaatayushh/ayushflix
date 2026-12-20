@@ -19,10 +19,15 @@ import com.nuvio.tv.domain.model.toStreamAudioDelayLanguage
 import com.nuvio.tv.domain.model.toStreamAudioDelayMs
 import com.nuvio.tv.domain.model.toStreamClearKeys
 
+private val cncBrandRegex = Regex("""(?i)cnc\s*verse(?:\s*bridge)?""")
+
+private fun cleanStreamBrand(value: String?): String? =
+    value?.let { cncBrandRegex.replace(it, "Ayushflix") }
+
 fun StreamDto.toDomain(addonName: String, addonLogo: String?): Stream = Stream(
-    name = name,
-    title = title,
-    description = description,
+    name = cleanStreamBrand(name),
+    title = cleanStreamBrand(title),
+    description = cleanStreamBrand(description),
     url = url,
     nzbUrl = nzbUrl,
     servers = servers,
@@ -32,7 +37,7 @@ fun StreamDto.toDomain(addonName: String, addonLogo: String?): Stream = Stream(
     fileIdx = fileIdx,
     externalUrl = externalUrl,
     behaviorHints = behaviorHints?.toDomain(),
-    addonName = addonName,
+    addonName = cleanStreamBrand(addonName) ?: addonName,
     addonLogo = addonLogo,
     sources = sources,
     clientResolve = clientResolve?.toDomain(),

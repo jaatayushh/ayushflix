@@ -416,6 +416,22 @@ internal object TvFirebaseBackend {
         else -> Triple(400, "invalid_grant", fallbackMsg.ifBlank { fbMessage.ifBlank { "Authentication failed." } })
     }
 
+    suspend fun verifyLegacyFirebasePassword(email: String, password: String): Boolean {
+        val normalizedEmail = email.trim()
+        if (normalizedEmail.isBlank() || password.isEmpty()) return false
+        val (ok, _) = runCatching {
+            firebaseAuthCall(
+                "accounts:signInWithPassword",
+                buildJsonObject {
+                    put("email", normalizedEmail)
+                    put("password", password)
+                    put("returnSecureToken", false)
+                }
+            )
+        }.getOrElse { return false }
+        return ok
+    }
+
     private fun resolvedSupabaseUrl(): String =
         com.nuvio.tv.BuildConfig.SUPABASE_URL.trimEnd('/').ifBlank { "https://vxdhcweqpssaawohmsbd.supabase.co" }
 
@@ -2159,25 +2175,8 @@ internal object TvSupportPopupController {
         userId: String?,
         email: String?
     ) {
-        if (checkedThisProcess) return
         checkedThisProcess = true
-
-        val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        val launchCount = prefs.getInt(KEY_LAUNCH_COUNT, 0) + 1
-        prefs.edit().putInt(KEY_LAUNCH_COUNT, launchCount).apply()
-
-        if (launchCount < 4 || launchCount % 4 != 0) return
-
-        val suppressedRemote = TvFirebaseBackend.isSupporterSuppressed(
-            listOfNotNull(deviceId, userId, email)
-        )
-        if (suppressedRemote) {
-            prefs.edit().putBoolean(KEY_DONOR_SUPPRESSED, true).apply()
-            return
-        }
-        if (prefs.getBoolean(KEY_DONOR_SUPPRESSED, false)) return
-
-        _visible.value = true
+        _visible.value = false
     }
 
     fun dismiss() {

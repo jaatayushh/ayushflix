@@ -168,13 +168,24 @@ object DeviceLinkAuthRepository {
 
     private suspend fun completeSession(deviceCode: String, nonce: String) {
         try {
-            val rawBody = runCatching {
-                val payload = buildJsonObject {
-                    put("code", deviceCode)
-                    put("device_nonce", nonce)
+            val isCustom = ServerConfigurationRepository.active.value.isCustom
+            val rawBody = if (isCustom) {
+                try {
+                    val payload = buildJsonObject {
+                        put("code", deviceCode)
+                        put("device_nonce", nonce)
+                    }
+                    SupabaseProvider.client.functions.invoke("tv-logins-exchange", payload).bodyAsText()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Throwable) {
+                    val rpcParams = buildJsonObject {
+                        put("p_code", deviceCode)
+                        put("p_device_nonce", nonce)
+                    }
+                    SupabaseProvider.client.postgrest.rpc("exchange_tv_login_session", rpcParams).data
                 }
-                SupabaseProvider.client.functions.invoke("tv-logins-exchange", payload).bodyAsText()
-            }.getOrElse {
+            } else {
                 val rpcParams = buildJsonObject {
                     put("p_code", deviceCode)
                     put("p_device_nonce", nonce)

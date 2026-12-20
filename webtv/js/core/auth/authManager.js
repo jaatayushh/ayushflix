@@ -7,6 +7,7 @@ import { resetSyncBackoff } from "../sync/syncBackoffPolicy.js";
 import { PluginCodeStore } from "../../data/local/pluginCodeStore.js";
 import { HomeCatalogSnapshotStore } from "../../data/local/homeCatalogSnapshotStore.js";
 import { ServerConfigurationStore } from "../../data/local/serverConfigurationStore.js";
+import { FirebaseBackend } from "../firebase/firebaseBackend.js";
 import {
   notifySessionTeardownHandlers,
   waitForPendingSessionRequests
@@ -400,7 +401,7 @@ class AuthManagerClass {
     const generation = this.sessionGeneration;
     const serverSwitchGeneration = this.serverSwitchGeneration;
     const key = publishableKey();
-    const res = await fetchSupabaseAuth("/auth/v1/token?grant_type=password", {
+    let res = await fetchSupabaseAuth("/auth/v1/token?grant_type=password", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -411,7 +412,27 @@ class AuthManagerClass {
     });
 
     if (!res.ok) {
-      throw new Error(await parseResponseError(res, "Login failed"));
+      const errMessage = await parseResponseError(res, "Login failed");
+      const lower = String(errMessage || "").toLowerCase();
+      if (
+        (lower.includes("invalid") || lower.includes("credentials") || res.status === 400) &&
+        (await FirebaseBackend.verifyLegacyFirebasePassword(email, password))
+      ) {
+        res = await fetchSupabaseAuth("/auth/v1/signup", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            apikey: key
+          },
+          body: JSON.stringify({ email, password }),
+          signal: this.getSessionSignal()
+        });
+        if (!res.ok) {
+          throw new Error(await parseResponseError(res, "Login failed"));
+        }
+      } else {
+        throw new Error(errMessage);
+      }
     }
 
     const data = await res.json();
@@ -861,20 +882,26 @@ class AuthManagerClass {
   async exchangeTvLoginSession(code, deviceNonce) {
     const generation = this.sessionGeneration;
     const serverSwitchGeneration = this.serverSwitchGeneration;
-    let res = await fetchSupabaseAuth("/functions/v1/tv-logins-exchange", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        apikey: publishableKey(),
-        ...(SessionStore.accessToken ? { Authorization: `Bearer ${SessionStore.accessToken}` } : {})
-      },
-      body: JSON.stringify({
-        code,
-        device_nonce: deviceNonce
-      }),
-      signal: this.getSessionSignal()
-    });
-    if (res.status === 404) {
+    let res = null;
+    try {
+      res = await fetchSupabaseAuth("/functions/v1/tv-logins-exchange", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          apikey: publishableKey(),
+          ...(SessionStore.accessToken ? { Authorization: `Bearer ${SessionStore.accessToken}` } : {})
+        },
+        body: JSON.stringify({
+          code,
+          device_nonce: deviceNonce
+        }),
+        signal: this.getSessionSignal()
+      });
+    } catch (edgeError) {
+      if (edgeError?.name === "AbortError") throw edgeError;
+      res = null;
+    }
+    if (!res || res.status === 404) {
       res = await fetchSupabaseAuth("/rest/v1/rpc/exchange_tv_login_session", {
         method: "POST",
         headers: {

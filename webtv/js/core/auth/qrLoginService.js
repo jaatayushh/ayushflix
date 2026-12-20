@@ -514,29 +514,42 @@ export const QrLoginService = {
         lastError = "QR auth is not configured";
         return false;
       }
-      let response = await fetchWithCallerSessionRecovery(
-        () =>
-          fetchSupabaseAuth("/functions/v1/tv-logins-exchange", {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              apikey: ServerConfigurationStore.getActive()?.publishableKey || "",
-              ...(SessionStore.accessToken ? { Authorization: `Bearer ${getBearerToken()}` } : {})
-            },
-            body: JSON.stringify({
-              code,
-              device_nonce: deviceNonce
+      const publishableKey = ServerConfigurationStore.getActive()?.publishableKey || "";
+      let response = null;
+      try {
+        response = await fetchWithCallerSessionRecovery(
+          () =>
+            fetchSupabaseAuth("/functions/v1/tv-logins-exchange", {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                apikey: publishableKey,
+                ...(SessionStore.accessToken ? { Authorization: `Bearer ${getBearerToken()}` } : {})
+              },
+              body: JSON.stringify({
+                code,
+                device_nonce: deviceNonce
+              }),
+              signal: AuthManager.getSessionSignal()
             }),
-            signal: AuthManager.getSessionSignal()
-          }),
-        sessionContext
-      );
-      if (response.status === 404) {
+          sessionContext
+        );
+      } catch (edgeError) {
+        if (
+          edgeError?.name === "AbortError" ||
+          String(edgeError?.message || "").includes("cancelled")
+        ) {
+          throw edgeError;
+        }
+        response = null;
+      }
+      if (!response || response.status === 404) {
+        assertSessionGeneration(sessionContext.generation);
         response = await fetchSupabaseAuth("/rest/v1/rpc/exchange_tv_login_session", {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
-            apikey: ServerConfigurationStore.getActive()?.publishableKey || ""
+            apikey: publishableKey
           },
           body: JSON.stringify({
             p_code: code,

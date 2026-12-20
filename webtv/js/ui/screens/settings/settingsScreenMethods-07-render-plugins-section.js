@@ -46,9 +46,6 @@ export function createSettingsScreenMethods07() {
         this.mediaServersView = "list";
         this.contentFocusKey = "mediaServers:back";
       });
-      this.actionMap.set("contentDiscovery:addons", async () => {
-        await Router.navigate("plugin");
-      });
       if (arePluginsSupported()) {
         this.actionMap.set("contentDiscovery:plugins", async () => {
           await Router.navigate("plugins");
@@ -70,12 +67,6 @@ export function createSettingsScreenMethods07() {
           <div class="settings-group-card">
             <div class="settings-group-heading"><div class="settings-group-title">${escapeHtml(t("settings_content_discovery_section_sources", {}, "Sources"))}</div></div>
             <div class="settings-stack">
-              ${this.renderActionRow({
-                focusKey: "contentDiscovery:addons",
-                title: t("addon_title", {}, "Addons"),
-                subtitle: t("settings_content_discovery_addons_list_subtitle", {}, "Install, remove, and order your add-ons"),
-                leadingIcon: "extension"
-              })}
               ${this.renderActionRow({ focusKey: "contentDiscovery:servers", title: t("settings_media_servers"), subtitle: t("settings_media_servers_subtitle"), leadingIcon: "dns" })}
               ${
                 !advanced || !arePluginsSupported()

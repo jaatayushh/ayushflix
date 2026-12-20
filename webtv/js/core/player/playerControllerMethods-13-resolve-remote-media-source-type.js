@@ -2,8 +2,35 @@ import { createStreamRedirectReporter } from "./streamRedirect.js";
 import { applyAdaptiveRequestHeaders } from "./adaptiveRequestHeaders.js";
 import { createClearKeyPlaylistLoader } from "./clearKeyEme.js";
 import { stripAudioAdaptationSets } from "./dashVideoOnlyManifest.js";
+import { resolveBrowserPlaybackProxyUrl } from "../network/streamProxyUrl.js";
 /* eslint-disable no-unused-vars */
 import * as internals from "./playerController.js";
+
+function createBrowserCorsSubtitleLoader(BaseLoader) {
+  if (typeof BaseLoader !== "function") {
+    return null;
+  }
+  return class BrowserCorsSubtitleLoader extends BaseLoader {
+    load(context, config, callbacks) {
+      const origin = String(globalThis.location?.origin || "").trim();
+      const rawUrl = String(context?.url || "").trim();
+      if (origin && /^https?:/i.test(origin) && rawUrl && !rawUrl.includes("/api/proxy?")) {
+        let nextUrl = resolveBrowserPlaybackProxyUrl(rawUrl, { isBrowser: true });
+        const isSubtitleReq =
+          context?.type === "subtitle" ||
+          /\bsubscdn\.top\b/i.test(rawUrl) ||
+          /\.vtt(?:$|[?#])/i.test(rawUrl);
+        if (nextUrl === rawUrl && isSubtitleReq && /^https?:\/\//i.test(rawUrl) && !rawUrl.startsWith(origin)) {
+          nextUrl = `${origin}/api/proxy?url=${encodeURIComponent(rawUrl)}`;
+        }
+        if (nextUrl !== rawUrl) {
+          return super.load({ ...context, url: nextUrl }, config, callbacks);
+        }
+      }
+      return super.load(context, config, callbacks);
+    }
+  };
+}
 
 const HLS_MAX_NETWORK_RECOVERY_ATTEMPTS = 2;
 const HLS_NETWORK_RECOVERY_DELAY_MS = 1500;
@@ -57,6 +84,10 @@ export function createPlayerControllerMethods13() {
       const isLivePlayback = this.isLivePlaybackItemType();
       const Hls = hlsJsEngine.getConstructor();
       const clearKeyLoader = this.currentClearKeys && Hls ? createClearKeyPlaylistLoader(Hls) : null;
+      const browserSubtitleLoader =
+        !clearKeyLoader && Platform.isBrowser?.() && Hls?.DefaultConfig?.loader
+          ? createBrowserCorsSubtitleLoader(Hls.DefaultConfig.loader)
+          : null;
       return {
         autoStartLoad: false,
         enableWorker: !isWebOs,
@@ -127,7 +158,7 @@ export function createPlayerControllerMethods13() {
         },
         // The ClearKey pairs are already in the CDM: skip the key tag hls.js
         // would otherwise download (see createClearKeyPlaylistLoader).
-        ...(clearKeyLoader ? { loader: clearKeyLoader } : {})
+        ...(clearKeyLoader ? { loader: clearKeyLoader } : browserSubtitleLoader ? { loader: browserSubtitleLoader } : {})
       };
     },
     playWithHlsJs(url, requestHeaders = {}, playToken = null) {
@@ -191,6 +222,9 @@ export function createPlayerControllerMethods13() {
         if (!this.isPlaybackRequestActive(playToken, url)) {
           return;
         }
+        if (String(data?.details || "").toLowerCase().includes("subtitle")) {
+          return;
+        }
         this.captureHlsErrorDiagnostic(data);
         const responseCode = Number(data?.response?.code || data?.networkDetails?.status || 0);
         if (!data?.fatal) {
@@ -234,11 +268,12 @@ export function createPlayerControllerMethods13() {
             return;
           }
           networkRecoveryAttempts += 1;
+          const resumeAt = Number(this.video?.currentTime || 0);
           setTimeout(() => {
             if (this.hlsInstance !== hls || !this.isPlaybackRequestActive(playToken, url)) return;
             try {
               hls.stopLoad();
-              hls.startLoad();
+              hls.startLoad(Number.isFinite(resumeAt) && resumeAt > 1 ? resumeAt : -1);
             } catch (_) {
               emitFatalHlsNetworkError(data, responseCode);
             }

@@ -68,8 +68,8 @@ object BridgeAutoRunner {
 
         scope.launch {
             try {
-                ServerState.updateStatus(ServerStatus.Starting("Starting CNCVerse Bridge..."))
-                Log.i(TAG, "Starting embedded CNCVerse Stremio Bridge on port $BRIDGE_PORT...")
+                ServerState.updateStatus(ServerStatus.Starting("Starting Ayushflix Bridge..."))
+                Log.i(TAG, "Starting embedded Ayushflix Bridge on port $BRIDGE_PORT...")
                 val cacheDir = context.filesDir.absolutePath
                 val boundPort = StremioServer.start(port = BRIDGE_PORT, cacheDir = cacheDir)
                 activeManifestUrl = "http://127.0.0.1:$boundPort/manifest.json"

@@ -130,8 +130,8 @@ object PluginRepository {
                 val result = if (text.startsWith("[")) {
                     // Direct CloudStream plugins.json list URL (e.g. NivinCNC builds/plugins.json)
                     CncRepository(
-                        name = "CNCVerse Extensions",
-                        description = "Live CNCVerse CloudStream providers",
+                        name = "Ayushflix Extensions",
+                        description = "Live Ayushflix providers",
                         pluginLists = listOf(candidate),
                     )
                 } else {

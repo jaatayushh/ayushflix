@@ -1,6 +1,7 @@
 package com.nuvio.app.core.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -271,13 +272,15 @@ fun NuvioPosterCard(
 }
 
 @Composable
-private fun NuvioShelfSectionHeader(
+internal fun NuvioShelfSectionHeader(
     title: String,
     modifier: Modifier = Modifier,
+    sourceLabel: String? = null,
     onViewAllClick: (() -> Unit)? = null,
     viewAllPillSize: NuvioViewAllPillSize = NuvioViewAllPillSize.Default,
 ) {
     val tokens = MaterialTheme.nuvio
+    val cleanSource = sourceLabel?.trim()?.takeIf { it.isNotEmpty() }
     Column(
         modifier = modifier.fillMaxWidth(),
     ) {
@@ -286,14 +289,43 @@ private fun NuvioShelfSectionHeader(
             horizontalArrangement = Arrangement.spacedBy(tokens.spacing.controlGap),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                text = title,
+            Row(
                 modifier = Modifier.weight(1f),
-                style = MaterialTheme.typography.titleLarge,
-                color = tokens.colors.textPrimary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+                horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = title,
+                    modifier = Modifier.weight(1f, fill = false),
+                    style = MaterialTheme.typography.titleLarge,
+                    color = tokens.colors.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (cleanSource != null) {
+                    Text(
+                        text = cleanSource,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = tokens.colors.textSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .background(
+                                color = tokens.colors.surfaceElevated,
+                                shape = RoundedCornerShape(NuvioTokens.Radius.sm),
+                            )
+                            .border(
+                                width = NuvioTokens.Border.thin,
+                                color = tokens.colors.borderSubtle,
+                                shape = RoundedCornerShape(NuvioTokens.Radius.sm),
+                            )
+                            .padding(
+                                horizontal = NuvioTokens.Space.s8,
+                                vertical = NuvioTokens.Space.s4,
+                            ),
+                    )
+                }
+            }
             val viewAllPlaceholderModifier = if (onViewAllClick == null) {
                 Modifier
                     .alpha(0f)

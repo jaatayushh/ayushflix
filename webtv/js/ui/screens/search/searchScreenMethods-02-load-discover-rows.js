@@ -297,15 +297,20 @@ export function createSearchScreenMethods02() {
     const seeAllArrowClass = I18n.isRtl() ? " is-rtl" : "";
     const seeAllItems = Array.isArray(row.initialItems) ? row.initialItems : row.items || [];
     const hasEnoughForSeeAll = seeAllItems.length >= 15;
+    const sourceName = String(row.addonName || "").trim();
     return `
           <section class="search-results-row" data-row-key="${escapeHtml(rowKey)}" data-results-query="${escapeHtml(screen.resultsQuery || "")}">
-            <h3 class="search-results-title" dir="${contentTextDirection(row.title)}">${escapeHtml(row.title || "")}</h3>
+            <div class="search-results-header-row">
+              <h3 class="search-results-title" dir="${contentTextDirection(row.title)}">${escapeHtml(row.title || "")}</h3>
+              ${sourceName ? `<span class="search-source-badge">${escapeHtml(sourceName)}</span>` : ""}
+            </div>
             ${row.subtitle ? `<div class="search-results-subtitle" dir="${contentTextDirection(row.subtitle)}">${escapeHtml(row.subtitle)}</div>` : ""}
             <div class="search-results-track">
               ${(row.items || [])
                 .map((item) => customPosterForItem(item, "search"))
-                .map(
-                  (item) => `
+                .map((item) => {
+                  const cardSource = String(row.addonName || item.addonName || "").trim();
+                  return `
                 <article class="search-result-card focusable"
                          data-action="openDetail"
                          data-item-id="${escapeHtml(item.id || "")}"
@@ -320,6 +325,7 @@ export function createSearchScreenMethods02() {
                          data-row-key="${escapeHtml(rowKey)}">
                   <div class="search-result-poster-wrap">
                     ${item.poster ? `<img class="search-result-poster" ${posterFallbackAttributes(item)} src="${escapeHtml(item.poster)}" alt="" loading="lazy" decoding="async" />` : `<div class="search-result-poster placeholder"></div>`}
+                    ${cardSource ? `<span class="search-card-source-badge">${escapeHtml(cardSource)}</span>` : ""}
                     ${
                       typeof renderTitleStatusBadge === "function"
                         ? renderTitleStatusBadge(item, screen.watchedTitleIds)
@@ -331,8 +337,8 @@ export function createSearchScreenMethods02() {
                   <div class="search-result-name" dir="${contentTextDirection(item.name || "Untitled")}">${escapeHtml(item.name || "Untitled")}</div>
                   <div class="search-result-date">${escapeHtml(formatReleaseYear(item))}</div>
                 </article>
-              `
-                )
+              `;
+                })
                 .join("")}
               ${
                 hasEnoughForSeeAll

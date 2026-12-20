@@ -1,6 +1,7 @@
 import { Router } from "./routerState.js";
 import { focusWithoutScroll } from "./focusWithoutScroll.js";
 import { Platform } from "../../platform/index.js";
+import { isIosBrowser } from "../../platform/iosBrowser.js";
 
 // Hold detection must use when the key was pressed/released, not when a busy main thread got to the
 // event: a late keyup would otherwise turn a short OK press into a long press (Android uses key events too).
@@ -84,12 +85,36 @@ export const FocusEngine = {
     window.addEventListener("blur", this.boundResetActiveKeys);
     document.addEventListener("visibilitychange", this.boundResetActiveKeysWhenHidden);
     document.addEventListener("webkitvisibilitychange", this.boundResetActiveKeysWhenHidden);
-    if (Platform.isWebOS()) {
+    const isBrowserRuntime = typeof Platform.isBrowser === "function" && Platform.isBrowser();
+    if (Platform.isWebOS() || isBrowserRuntime) {
       document.addEventListener("mousemove", this.boundHandlePointerMove, true);
       document.addEventListener("pointermove", this.boundHandlePointerMove, true);
       document.addEventListener("click", this.boundHandlePointerClick, true);
-      document.documentElement?.classList?.add("webos-pointer-remote");
-      document.body?.classList?.add("webos-pointer-remote");
+      if (Platform.isWebOS()) {
+        document.documentElement?.classList?.add?.("webos-pointer-remote");
+        document.body?.classList?.add?.("webos-pointer-remote");
+      }
+      if (isBrowserRuntime) {
+        document.documentElement?.classList?.add?.("web-pointer-browser");
+        document.body?.classList?.add?.("web-pointer-browser");
+      }
+    }
+    if (isIosBrowser()) {
+      document.documentElement?.classList?.add?.("ios-touch-browser");
+      document.body?.classList?.add?.("ios-touch-browser");
+    }
+    const mobileBackPill = typeof document.getElementById === "function" ? document.getElementById("mobileBackPill") : null;
+    if (mobileBackPill && typeof mobileBackPill.addEventListener === "function") {
+      this.boundHandleMobileBackClick = (event) => this.handleBack(event);
+      mobileBackPill.addEventListener("click", this.boundHandleMobileBackClick);
+    }
+    if (typeof window?.addEventListener === "function") {
+      this.boundSyncBodyRoute = () => {
+        const route = typeof Router.getCurrent === "function" ? Router.getCurrent() : "";
+        document.body?.setAttribute?.("data-route", String(route || ""));
+      };
+      window.addEventListener("nuvio-route-changed", this.boundSyncBodyRoute);
+      this.boundSyncBodyRoute();
     }
   },
 
@@ -397,7 +422,8 @@ export const FocusEngine = {
   },
 
   handlePointerClick(event) {
-    if (!Platform.isWebOS()) {
+    const isBrowserRuntime = typeof Platform.isBrowser === "function" && Platform.isBrowser();
+    if (!Platform.isWebOS() && !isBrowserRuntime) {
       return;
     }
     const target = this.getPointerFocusable(event);

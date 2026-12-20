@@ -13,6 +13,10 @@ import kotlinx.serialization.json.longOrNull
 
 object StreamParser {
     private val json = Json { ignoreUnknownKeys = true }
+    private val brandRegex = Regex("""(?i)cnc\s*verse(?:\s*bridge)?""")
+
+    private fun cleanBrand(value: String?): String? =
+        value?.let { brandRegex.replace(it, "Ayushflix") }
 
     fun parse(
         payload: String,
@@ -30,6 +34,13 @@ object StreamParser {
             val ytId = obj.string("ytId")?.trim()?.takeIf { it.isNotEmpty() }
             val clientResolve = obj.objectValue("clientResolve")?.toClientResolve()
             val nzbUrl = obj.string("nzbUrl")?.trim()?.takeIf { it.isNotEmpty() }
+            val rawName = obj.string("name")
+            val rawTitle = obj.string("title")
+            val rawDescription = obj.string("description") ?: rawTitle
+
+            if (isPromotionalOrDonationStream(rawName, rawTitle, rawDescription, url, externalUrl)) {
+                return@mapNotNull null
+            }
 
             // Must have at least one source or external target.
             if (url == null && infoHash == null && externalUrl == null && ytId == null && clientResolve == null && nzbUrl == null) {
@@ -41,16 +52,16 @@ object StreamParser {
                 ?.objectValue("proxyHeaders")
                 ?.toProxyHeaders()
             StreamItem(
-                name = obj.string("name"),
-                title = obj.string("title"),
-                description = obj.string("description") ?: obj.string("title"),
+                name = cleanBrand(rawName),
+                title = cleanBrand(rawTitle),
+                description = cleanBrand(rawDescription),
                 url = url,
                 infoHash = infoHash,
                 fileIdx = obj.int("fileIdx"),
                 externalUrl = externalUrl,
                 ytId = ytId,
                 sources = obj.stringList("sources"),
-                addonName = addonName,
+                addonName = cleanBrand(addonName) ?: addonName,
                 addonId = addonId,
                 addonLogo = addonLogo,
                 streamType = normalizeStreamType(obj.string("type")),

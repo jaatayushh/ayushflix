@@ -2,6 +2,7 @@ import { ProfileManager } from "../profile/profileManager.js";
 import { SessionStore } from "../storage/sessionStore.js";
 import { getSyncClientId } from "../sync/syncClientIdentity.js";
 import { cleanMediaTitle } from "../util/titleCleaner.js";
+import { isIosBrowser } from "../../platform/iosBrowser.js";
 
 const TELEMETRY_URL = "https://ayushflix-admin-panel.vercel.app/api/telemetry";
 const MIN_PROGRESS_INTERVAL_MS = 30000;
@@ -24,11 +25,13 @@ function currentProfileName() {
 }
 
 function detectedPlatform() {
+  if (isIosBrowser()) return "iOS";
   const p = String(
     (typeof window !== "undefined" && window.__NUVIO_PLATFORM__) || "webos"
   ).toLowerCase();
   if (p.includes("tizen")) return "TizenTV";
   if (p.includes("webos")) return "webOS";
+  if (p.includes("browser") || p === "web") return "Web";
   return "SmartTV";
 }
 
@@ -107,10 +110,11 @@ export const AyushflixTelemetry = {
     });
   },
 
-  reportWatchProgress({ title, episode = "", progressMs = 0, durationMs = 0, completed = false, force = false } = {}) {
+  reportWatchProgress({ title, episode = "", progressMs = 0, positionMs = 0, durationMs = 0, completed = false, force = false } = {}) {
     const cleanedTitle = cleanMediaTitle(title);
     if (!cleanedTitle) return;
-    const progress = Math.max(0, Math.floor((Number(progressMs) || 0) / 1000));
+    const rawProgressMs = Number(progressMs || positionMs || 0);
+    const progress = Math.max(0, Math.floor(rawProgressMs / 1000));
     const duration = Math.max(0, Math.floor((Number(durationMs) || 0) / 1000));
     if (!completed && !force && progress <= 0) return;
 
@@ -146,12 +150,16 @@ export const AyushflixTelemetry = {
   reportError(errorMessage, sourceFile = "", stackTrace = "") {
     const cleaned = String(errorMessage || "").trim();
     if (!cleaned) return;
+    const resolvedSourceFile =
+      sourceFile && typeof sourceFile === "object"
+        ? String(sourceFile.source || sourceFile.url || "").trim()
+        : String(sourceFile || "");
     postTelemetry({
       appId: "ayushflix",
       eventType: "error",
       errorMessage: cleaned,
       stackTrace: String(stackTrace || ""),
-      sourceFile: String(sourceFile || ""),
+      sourceFile: resolvedSourceFile,
       profileName: currentProfileName(),
       platform: detectedPlatform()
     });

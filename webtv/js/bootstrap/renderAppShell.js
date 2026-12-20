@@ -2,6 +2,9 @@ import { renderLoadingIndicator } from "../ui/components/loadingIndicator.js";
 
 const APP_SHELL = `
   <div id="app">
+    <button id="mobileBackPill" class="mobile-back-pill" type="button" aria-label="Back">
+      <span class="material-icons" aria-hidden="true">arrow_back</span>
+    </button>
     <div id="account" class="screen"></div>
     <div id="profileSelection" class="screen"></div>
     <div id="experienceModeSelection" class="screen"></div>

@@ -120,8 +120,8 @@ export function createPlayerControllerMethods01() {
         return null;
       };
 
-      const inferFromNestedQueryValues = (search) => {
-        if (!search?.forEach) {
+      const inferFromNestedQueryValues = (search, depth = 0) => {
+        if (!search?.forEach || depth >= 3) {
           return null;
         }
 
@@ -149,7 +149,9 @@ export function createPlayerControllerMethods01() {
           candidates.some((candidate) => {
             try {
               const nestedUrl = new URL(candidate);
-              inferredType = inferByPath(nestedUrl.pathname, nestedUrl.searchParams);
+              inferredType =
+                inferByPath(nestedUrl.pathname, nestedUrl.searchParams) ||
+                inferFromNestedQueryValues(nestedUrl.searchParams, depth + 1);
             } catch (_) {
               inferredType = inferByPath(candidate, null);
             }

@@ -1,5 +1,6 @@
 import { saveReusableStreamLink } from "../../../core/streams/streamLinkReuse.js";
 import { AyushflixTelemetry } from "../../../core/telemetry/ayushflixTelemetry.js";
+import { resolveBrowserPlaybackProxyUrl } from "../../../core/network/streamProxyUrl.js";
 /* eslint-disable no-unused-vars */
 import * as internals from "./playerScreenContext.js";
 
@@ -44,7 +45,8 @@ export function createPlayerScreenMethods18() {
       };
       saveReusableStreamLink(this, sourceCandidate || this.getCurrentStreamCandidate(), { url: playbackUrl, headers: requestHeaders });
       PlayerController.setStartupPresentationAudioMuted?.(true);
-      return Promise.resolve(PlayerController.play(playbackUrl, playbackContext)).catch((error) => {
+      const controllerPlaybackUrl = resolveBrowserPlaybackProxyUrl(playbackUrl);
+      return Promise.resolve(PlayerController.play(controllerPlaybackUrl, playbackContext)).catch((error) => {
         if (!this.isActiveMountToken(mountToken) || this.isExternalFrameMode()) {
           return;
         }

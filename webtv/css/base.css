@@ -117,8 +117,8 @@ body {
   height: 100%;
   pointer-events: none;
   background:
-    linear-gradient(90deg, rgba(30, 136, 229, 0.26), rgba(30, 136, 229, 0.08) 45%, transparent 72%),
-    linear-gradient(180deg, #1e3e5a, #14232f 42%, #121212);
+    linear-gradient(90deg, rgba(229, 9, 20, 0.22), rgba(229, 9, 20, 0.06) 45%, transparent 72%),
+    linear-gradient(180deg, #1d1012, #141010 42%, #121212);
   transition: opacity 400ms cubic-bezier(0.4, 0, 0.2, 1);
 }
 

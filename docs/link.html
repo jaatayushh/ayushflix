@@ -360,6 +360,12 @@
 
     // Handle OAuth hash redirect from Google Sign-In or hydrate existing session
     (async () => {
+      const hashParams = window.location.hash ? new URLSearchParams(window.location.hash.slice(1)) : new URLSearchParams();
+      const oauthError = params.get('error_description') || hashParams.get('error_description') || params.get('error') || hashParams.get('error');
+      if (oauthError) {
+        showStatus('Google sign-in failed: ' + oauthError, false);
+        history.replaceState(null, '', window.location.pathname + (rawCode ? '?code=' + encodeURIComponent(rawCode) : ''));
+      }
       if (window.location.hash && window.location.hash.includes('access_token=')) {
         const hash = new URLSearchParams(window.location.hash.slice(1));
         const access_token = hash.get('access_token');
@@ -408,13 +414,39 @@
     checkCodeBtn.addEventListener('click', () => checkCode({ silentShort: false }));
     document.getElementById('googleBtn').addEventListener('click', startGoogleOAuth);
 
+    async function verifyLegacyFirebasePassword(email, password) {
+      try {
+        const res = await fetch('https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=AIzaSyC3_PQOTM1nKWBSwGeUclofBKIVYfx2E6A', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: email.trim(), password, returnSecureToken: false })
+        });
+        return res.ok;
+      } catch (_) {
+        return false;
+      }
+    }
+
     async function handleEmail(isSignUp) {
       const email = emailInput.value.trim();
       const password = passInput.value;
       if (!email || !password) return showStatus('Enter your email and password.', false);
       try {
-        const path = isSignUp ? '/auth/v1/signup' : '/auth/v1/token?grant_type=password';
-        const data = await sbFetch(path, { email, password });
+        let data;
+        if (isSignUp) {
+          data = await sbFetch('/auth/v1/signup', { email, password });
+        } else {
+          try {
+            data = await sbFetch('/auth/v1/token?grant_type=password', { email, password });
+          } catch (signInErr) {
+            const msg = String(signInErr?.message || '').toLowerCase();
+            if ((msg.includes('invalid') || msg.includes('credentials')) && await verifyLegacyFirebasePassword(email, password)) {
+              data = await sbFetch('/auth/v1/signup', { email, password });
+            } else {
+              throw signInErr;
+            }
+          }
+        }
         if (!data?.access_token || !data?.refresh_token) {
           throw new Error('Could not complete sign-in. Check Supabase email confirmation setting.');
         }

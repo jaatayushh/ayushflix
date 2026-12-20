@@ -557,6 +557,9 @@ fun MetaDetailsScreen(
 
             displayedMeta != null -> {
                 val meta = displayedMeta
+                LaunchedEffect(meta.id, meta.name) {
+                    com.nuvio.app.core.telemetry.AyushflixTelemetry.reportClick(meta.name)
+                }
                 val metaPreview = remember(meta) { meta.toMetaPreview() }
                 val todayIsoDate = CurrentDateProvider.todayIsoDate()
                 val isSaved = remember(

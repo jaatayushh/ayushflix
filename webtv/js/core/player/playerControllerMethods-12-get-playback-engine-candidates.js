@@ -46,6 +46,15 @@ export function createPlayerControllerMethods12() {
           pushCandidate(candidates, "hls.js");
         }
         if (!isTizenRuntime) {
+          // On iOS/iPadOS Safari, WebKit's native HLS pipeline handles AirPlay and
+          // adaptive switching more reliably than MSE/hls.js.
+          const navUa = String(globalThis.navigator?.userAgent || "");
+          const isIosSafari =
+            /iPhone|iPad|iPod/i.test(navUa) ||
+            (/Macintosh/i.test(navUa) && Number(globalThis.navigator?.maxTouchPoints || 0) > 1);
+          if (isIosSafari && canPlayNativeHls) {
+            pushCandidate(candidates, "native-hls");
+          }
           // Android opens HLS through HlsMediaSource, which reports manifest
           // failures directly. Prefer the equivalent hls.js pipeline here; if
           // MSE is unavailable, playWithHlsJs falls back to native playback.

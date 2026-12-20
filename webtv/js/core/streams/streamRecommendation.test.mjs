@@ -86,3 +86,39 @@ test("promoteRecommendedStream moves chosen stream to top after any partyShared 
     ["party", "s2", "s1"]
   );
 });
+
+test("scoreStreamForRecommendation prefers R2 direct over Pixeldrain ORB-blocked stream in browser runtime", () => {
+  const browserCaps = {
+    supportsHevc: false,
+    supportsAv1: true,
+    supportsVp9: true,
+    supportsEac3: false,
+    supportsDts: false,
+    supportsHdr: false,
+    isLegacy: false,
+    isConstrained: false,
+    isWebOS: false,
+    isBrowser: true,
+    isIosSafari: false,
+    connectionMbps: 35,
+    effectiveType: "4g"
+  };
+  const pixeldrain = {
+    id: "pd",
+    url: "https://pixeldrain.dev/api/file/kd96UDzU?download",
+    quality: "1080p",
+    name: "HDhub4u 1080p Pixeldrain",
+    description: "1080p x264 MKV"
+  };
+  const r2 = {
+    id: "r2",
+    url: "https://701ab416771ea1b49a24683d35a33206.r2.cloudflarestorage.com/hub/movie.mkv",
+    quality: "1080p",
+    name: "HDhub4u 1080p FSLv2 R2",
+    description: "1080p x264 MKV"
+  };
+  const corsProbe = { ok: null, corsBlocked: true, rttMs: 900, status: 0, estimatedMbps: 0 };
+  const r2Score = scoreStreamForRecommendation(r2, { capabilities: browserCaps, probeResult: corsProbe });
+  const pdScore = scoreStreamForRecommendation(pixeldrain, { capabilities: browserCaps, probeResult: corsProbe });
+  assert.ok(r2Score > pdScore && r2Score > 0);
+});

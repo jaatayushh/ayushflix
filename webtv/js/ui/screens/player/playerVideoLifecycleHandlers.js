@@ -246,10 +246,12 @@ export function createPlayerVideoLifecycleHandlers(video, isTizenAvPlayPlayback)
       this.updateLoadingVisibility();
       this.scheduleLoadingCompletionCheck(playbackPresented ? 0 : 180);
     }
-    if (this.loadingVisible && !this.hasPresentedPlaybackFrame) {
+    if (!this.hasPresentedPlaybackFrame) {
       const playbackPresented = this.markPlaybackPresentedAfterAdvance();
-      this.updateLoadingVisibility();
-      this.scheduleLoadingCompletionCheck(playbackPresented ? 0 : 120);
+      if (this.loadingVisible || playbackPresented) {
+        this.updateLoadingVisibility();
+        this.scheduleLoadingCompletionCheck(playbackPresented ? 0 : 120);
+      }
     }
     this.markPlaybackProgress();
     this.attemptPendingPlaybackRestore();

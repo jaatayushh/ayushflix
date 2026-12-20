@@ -217,10 +217,16 @@ async function reconcileFetchedAddonSnapshot(rows, profileId, requestedProfileId
   if (String(ProfileManager.getActiveProfileId()) !== String(requestedProfileId)) {
     return addonRepository.getInstalledAddonUrls();
   }
+  const localUrls = addonRepository.getInstalledAddonUrls();
+  const hasDefaultAddonsOnly =
+    localUrls.length > 0 &&
+    typeof addonRepository.isDefaultAddonUrl === "function" &&
+    localUrls.every((url) => addonRepository.isDefaultAddonUrl(url));
   const allowVerifiedEmptySnapshot =
     Array.isArray(rows) &&
     rows.length === 0 &&
-    addonRepository.getInstalledAddonUrls().length > 0 &&
+    localUrls.length > 0 &&
+    !hasDefaultAddonsOnly &&
     (await verifyEmptyRemoteAddonSnapshot(profileId));
   if (String(ProfileManager.getActiveProfileId()) !== String(requestedProfileId)) {
     return addonRepository.getInstalledAddonUrls();

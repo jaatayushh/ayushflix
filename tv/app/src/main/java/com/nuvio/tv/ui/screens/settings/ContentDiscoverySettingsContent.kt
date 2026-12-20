@@ -104,22 +104,19 @@ private fun ContentDiscoveryHub(
         )
         SettingsGroupCard(modifier = Modifier.fillMaxWidth()) {
             SettingsActionRow(
-                title = stringResource(R.string.addon_title),
-                subtitle = stringResource(R.string.settings_content_discovery_addons_subtitle),
-                onClick = onNavigateToAddons,
-                leadingIcon = Icons.Default.Extension,
-                modifier = if (initialFocusRequester != null && !focusPluginsOnReturn) {
-                    Modifier.focusRequester(initialFocusRequester)
-                } else {
-                    Modifier
-                }
-            )
-            SettingsActionRow(
                 title = stringResource(R.string.settings_media_servers),
                 subtitle = stringResource(R.string.settings_media_servers_subtitle),
                 onClick = onNavigateToServers,
                 leadingIcon = Icons.Default.Dns,
-                modifier = Modifier.focusRequester(serversFocusRequester)
+                modifier = Modifier
+                    .focusRequester(serversFocusRequester)
+                    .then(
+                        if (initialFocusRequester != null && !focusPluginsOnReturn) {
+                            Modifier.focusRequester(initialFocusRequester)
+                        } else {
+                            Modifier
+                        }
+                    )
             )
             if (showPlugins) {
                 SettingsActionRow(

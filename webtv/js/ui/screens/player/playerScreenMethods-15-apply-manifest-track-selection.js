@@ -117,7 +117,7 @@ export function createPlayerScreenMethods15() {
                   `
                       : ""
                   }
-                  <div class="player-loading-title">${escapeHtml(loadingMeta.title || this.params.playerTitle || this.params.itemId || "Nuvio")}</div>
+                  <div class="player-loading-title">${escapeHtml(loadingMeta.title || this.params.playerTitle || this.params.itemId || "Ayushflix")}</div>
                 </div>
                 <div class="player-loading-subtitle${loadingMeta.subtitle ? "" : " hidden"}">${escapeHtml(loadingMeta.subtitle || "")}</div>
                 <div class="player-loading-status hidden"></div>

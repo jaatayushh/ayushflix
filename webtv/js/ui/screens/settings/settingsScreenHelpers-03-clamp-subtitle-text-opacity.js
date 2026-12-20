@@ -309,7 +309,7 @@ export const SECTION_META = [
     labelKey: "settings.sections.contentDiscovery.label",
     label: "Content & Discovery",
     subtitleKey: "settings.sections.contentDiscovery.subtitle",
-    subtitle: "Add-ons, plugins, catalogs, and discovery sources"
+    subtitle: "Media servers, catalogs, and discovery sources"
   },
   {
     id: "plugins",

@@ -5,6 +5,7 @@ import { readFile, stat } from "node:fs/promises";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { buildRuntimeEnvScript, readEnvProperties } from "./envProperties.mjs";
+import { handleStreamProxyRequest } from "../api/_streamProxyCore.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.resolve(__dirname, "..");
@@ -214,6 +215,11 @@ const server = http.createServer(async (request, response) => {
         "Content-Type": "application/javascript; charset=utf-8"
       });
       response.end(buildRuntimeEnvScript(env));
+      return;
+    }
+
+    if (requestUrl.pathname === "/api/proxy") {
+      await handleStreamProxyRequest(request, response, { proxyPath: "/api/proxy" });
       return;
     }
 

@@ -324,13 +324,13 @@ object StremioServer {
                 StremioCatalogDef(
                     type = "movie",
                     id = "cnc_verse_unified_movie",
-                    name = "CNCVerse Search & Movies",
+                    name = "Ayushflix Search & Movies",
                     extra = listOf(ExtraEntry("search"), ExtraEntry("skip")),
                 ),
                 StremioCatalogDef(
                     type = "series",
                     id = "cnc_verse_unified_series",
-                    name = "CNCVerse Search & Series",
+                    name = "Ayushflix Search & Series",
                     extra = listOf(ExtraEntry("search"), ExtraEntry("skip")),
                 ),
             )
@@ -387,9 +387,9 @@ object StremioServer {
         return StremioManifest(
             id = "com.cncverse.stremiobridge.nuvio",
             version = "2.0.$configHash",
-            name = "CNCVerse Bridge",
-            description = "Embedded CloudStream bridge running ${activeApis.size} enabled provider(s)",
-            logo = "https://raw.githubusercontent.com/NivinCNC/CNCVerse-Bridge/main/logo.png",
+            name = "Ayushflix Bridge",
+            description = "Ayushflix providers running ${activeApis.size} enabled source(s)",
+            logo = null,
             types = types,
             resources = if (allCatalogs.isNotEmpty()) {
                 listOf("catalog", "meta", "stream", "subtitles")
@@ -663,9 +663,9 @@ object StremioServer {
              </tr>"""
         }
         return """<!DOCTYPE html>
-<html lang="en"><head><meta charset="UTF-8"><title>CNCVerse Bridge</title>
+<html lang="en"><head><meta charset="UTF-8"><title>Ayushflix Bridge</title>
 <style>body{background:#0f0f1a;color:#e0e0f0;font-family:sans-serif;padding:2rem}h1{color:#a78bfa}table{border-collapse:collapse;width:100%;margin-top:1rem}th,td{padding:.5rem 1rem;border:1px solid #2a2a4a;text-align:left}th{background:#1a1a2e}.btn{display:inline-block;margin-top:1rem;padding:.75rem 1.5rem;background:#7c3aed;color:#fff;border-radius:.5rem;text-decoration:none;font-weight:bold}</style>
-</head><body><h1>CNCVerse Bridge (Nuvio Embedded)</h1><p>Loaded providers: <strong>${loadedApis.size}</strong></p><table><thead><tr><th>Name</th><th>ID</th><th>Types</th><th>Status</th><th>Action</th></tr></thead><tbody>$pluginRows</tbody></table></body></html>"""
+</head><body><h1>Ayushflix Bridge</h1><p>Loaded providers: <strong>${loadedApis.size}</strong></p><table><thead><tr><th>Name</th><th>ID</th><th>Types</th><th>Status</th><th>Action</th></tr></thead><tbody>$pluginRows</tbody></table></body></html>"""
     }
 }
 

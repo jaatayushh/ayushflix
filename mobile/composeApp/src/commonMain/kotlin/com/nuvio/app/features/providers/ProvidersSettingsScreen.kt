@@ -73,7 +73,7 @@ fun ProvidersSectionCard(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        NuvioSectionLabel(text = "CNCVerse Embedded Bridge")
+        NuvioSectionLabel(text = "Ayushflix Embedded Bridge")
 
         // Bridge Status Card
         NuvioSurfaceCard {
@@ -98,7 +98,7 @@ fun ProvidersSectionCard(
                     )
                     Column {
                         Text(
-                            text = if (uiState.isBridgeRunning) "CNCVerse Server Active" else "Starting Server...",
+                            text = if (uiState.isBridgeRunning) "Ayushflix Server Active" else "Starting Server...",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
                             color = tokens.colors.textPrimary,
@@ -135,7 +135,7 @@ fun ProvidersSectionCard(
             NuvioSurfaceCard {
                 Text(
                     text = if (uiState.providers.isEmpty()) {
-                        "Loading CNCVerse providers into bridge..."
+                        "Loading Ayushflix providers into bridge..."
                     } else {
                         "No installed providers match \"$searchQuery\"."
                     },
@@ -200,7 +200,7 @@ fun ProvidersSectionCard(
             }
         }
 
-        // Available CNCVerse Extensions from Live NivinCNC Repo
+        // Available Ayushflix Extensions
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -210,7 +210,7 @@ fun ProvidersSectionCard(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             NuvioSectionLabel(
-                text = "More CNCVerse Providers (${installedExtensions.size})",
+                text = "More Ayushflix Providers (${installedExtensions.size})",
             )
             Text(
                 text = if (showRepoCatalog) "Hide" else "Show",
@@ -234,7 +234,7 @@ fun ProvidersSectionCard(
                 NuvioSurfaceCard {
                     Text(
                         text = if (uiState.isSyncingRepo) {
-                            "Fetching CNCVerse extension catalog..."
+                            "Fetching Ayushflix extension catalog..."
                         } else {
                             "Tap Sync Repo above to load additional CloudStream extensions."
                         },

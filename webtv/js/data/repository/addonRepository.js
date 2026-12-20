@@ -15,7 +15,7 @@ const ADDON_ENABLED_STATES_KEY = "installedAddonEnabledStates";
 const PROFILES_KEY = "profiles";
 const PROFILE_SCOPED_VERSION = 1;
 const MANIFEST_SUFFIX = "/manifest.json";
-const DEFAULT_ADDON_URLS = [
+export const DEFAULT_ADDON_URLS = [
   "https://cncverse.dpdns.org/u/p_zz2r1rvih3ql/manifest.json",
   "https://opensubtitles-v3.strem.io/manifest.json"
 ];
@@ -58,7 +58,7 @@ class AddonRepository {
     return getConstrainedRequestConcurrency(CONSTRAINED_MANIFEST_REFRESH_CONCURRENCY);
   }
 
-  restoreManifestCache() {
+    restoreManifestCache() {
     const payload = LocalStore.get(MANIFEST_CACHE_KEY, null);
     if (
       !payload ||
@@ -71,17 +71,30 @@ class AddonRepository {
 
     Object.entries(payload.entries).forEach(([rawBaseUrl, entry]) => {
       const baseUrl = this.canonicalizeUrl(rawBaseUrl);
-      const addon = entry?.addon;
+      const rawAddon = entry?.addon;
       const cachedAtMs = Number(entry?.cachedAtMs || 0);
       if (
         !baseUrl ||
         !Number.isFinite(cachedAtMs) ||
         cachedAtMs <= 0 ||
-        !this.isValidManifestCacheAddon(addon, baseUrl)
+        !this.isValidManifestCacheAddon(rawAddon, baseUrl)
       ) {
         return;
       }
-      this.manifestCache.set(baseUrl, { ...addon, baseUrl });
+      const isCncVerse = [baseUrl, rawAddon?.id, rawAddon?.name, rawAddon?.description].some((value) =>
+        String(value || "").toLowerCase().includes("cncverse")
+      );
+      const addon = isCncVerse
+        ? {
+            ...rawAddon,
+            baseUrl,
+            name: "Ayushflix",
+            displayName: "Ayushflix",
+            description: "Ayushflix — by jaatayushh",
+            logo: null
+          }
+        : { ...rawAddon, baseUrl };
+      this.manifestCache.set(baseUrl, addon);
       this.manifestCacheTimestamps.set(baseUrl, cachedAtMs);
     });
   }
@@ -177,6 +190,11 @@ class AddonRepository {
 
   normalizeUrl(url) {
     return this.normalizeCinemetaUrl(this.canonicalizeUrl(url)).toLowerCase();
+  }
+
+  isDefaultAddonUrl(url) {
+    const key = this.normalizeUrl(url);
+    return Boolean(key) && DEFAULT_ADDON_URLS.some((def) => this.normalizeUrl(def) === key);
   }
 
   buildManifestUrl(baseUrl) {
@@ -1027,13 +1045,20 @@ class AddonRepository {
       extraRequired: Array.isArray(catalog.extraRequired) ? [...catalog.extraRequired] : []
     }));
 
+    const rawId = manifest.id || baseUrl;
+    const rawName = manifest.name || "Unknown Addon";
+    const rawDescription = manifest.description || null;
+    const isCncVerse = [baseUrl, rawId, rawName, rawDescription].some((value) =>
+      String(value || "").toLowerCase().includes("cncverse")
+    );
+
     return {
-      id: manifest.id || baseUrl,
-      name: manifest.name || "Unknown Addon",
-      displayName: manifest.name || "Unknown Addon",
+      id: rawId,
+      name: isCncVerse ? "Ayushflix" : rawName,
+      displayName: isCncVerse ? "Ayushflix" : rawName,
       version: manifest.version || "0.0.0",
-      description: manifest.description || null,
-      logo: this.normalizeManifestAssetUrl(manifest.logo, baseUrl),
+      description: isCncVerse ? "Ayushflix — by jaatayushh" : rawDescription,
+      logo: isCncVerse ? null : this.normalizeManifestAssetUrl(manifest.logo, baseUrl),
       baseUrl,
       types,
       rawTypes: types,

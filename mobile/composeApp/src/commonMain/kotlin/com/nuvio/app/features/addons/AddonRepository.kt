@@ -275,7 +275,7 @@ object AddonRepository {
                         ManagedAddon(
                             manifestUrl = normalizedUrl,
                             isRefreshing = true,
-                            userSetName = "CNCVerse Bridge",
+                            userSetName = "Ayushflix",
                             enabled = true,
                         )
                     ) + withoutOldLocal

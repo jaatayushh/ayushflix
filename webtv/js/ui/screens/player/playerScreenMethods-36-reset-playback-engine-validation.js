@@ -381,6 +381,9 @@ export function createPlayerScreenMethods36() {
     },
     markPlaybackProgress() {
       const currentSeconds = this.getPlaybackCurrentSeconds();
+      if (Number.isFinite(currentSeconds) && currentSeconds > 1) {
+        this.lastPositivePlaybackSeconds = Math.max(Number(this.lastPositivePlaybackSeconds || 0), currentSeconds);
+      }
       const rawBufferingBaseline = this.bufferingSpinnerBaselineSeconds;
       const bufferingBaselineSeconds = rawBufferingBaseline == null ? NaN : Number(rawBufferingBaseline);
       const bufferingRecovered =

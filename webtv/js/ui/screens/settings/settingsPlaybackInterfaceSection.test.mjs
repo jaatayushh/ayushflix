@@ -198,7 +198,9 @@ test("discovery links navigate directly to catalog order and collections in adva
       renderActionRow: ({ focusKey }) => focusKey
     };
     const html = screen.renderContentDiscoverySection();
-    assert.ok(html.indexOf("contentDiscovery:addons") < html.indexOf("contentDiscovery:servers"));
+    assert.equal(html.includes("contentDiscovery:addons"), false);
+    assert.equal(screen.actionMap.get("contentDiscovery:addons"), undefined);
+    assert.ok(html.includes("contentDiscovery:servers"));
     const showCatalogOrder = !essential && canEditAddons;
     const showCollections = !essential;
     for (const [route, visible] of [

@@ -67,7 +67,17 @@ internal fun DeviceLinkAuthSection(
                 val res = AuthRepository.signInWithGoogleIdToken(idToken)
                 isNativeGoogleSigningIn = false
                 if (res.isFailure) {
-                    nativeGoogleError = res.exceptionOrNull()?.message ?: "Google sign-in failed."
+                    val errMsg = res.exceptionOrNull()?.message.orEmpty()
+                    val isNetworkIssue = errMsg.contains("network", ignoreCase = true) ||
+                        errMsg.contains("timeout", ignoreCase = true) ||
+                        errMsg.contains("timed out", ignoreCase = true)
+                    if (!isNetworkIssue) {
+                        nativeGoogleError = null
+                        autoOpenGoogle = true
+                        onStart()
+                    } else {
+                        nativeGoogleError = errMsg.ifBlank { "Google sign-in failed." }
+                    }
                 }
             }
         },

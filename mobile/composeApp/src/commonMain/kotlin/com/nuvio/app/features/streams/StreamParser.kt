@@ -13,6 +13,10 @@ import kotlinx.serialization.json.longOrNull
 
 object StreamParser {
     private val json = Json { ignoreUnknownKeys = true }
+    private val brandRegex = Regex("""(?i)cnc\s*verse(?:\s*bridge)?""")
+
+    private fun cleanBrand(value: String?): String? =
+        value?.let { brandRegex.replace(it, "Ayushflix") }
 
     fun parse(
         payload: String,
@@ -47,16 +51,16 @@ object StreamParser {
                 ?.objectValue("proxyHeaders")
                 ?.toProxyHeaders()
             StreamItem(
-                name = name,
-                title = title,
-                description = description,
+                name = cleanBrand(name),
+                title = cleanBrand(title),
+                description = cleanBrand(description),
                 url = url,
                 infoHash = infoHash,
                 fileIdx = obj.int("fileIdx"),
                 externalUrl = externalUrl,
                 ytId = ytId,
                 sources = obj.stringList("sources"),
-                addonName = addonName,
+                addonName = cleanBrand(addonName) ?: addonName,
                 addonId = addonId,
                 addonLogo = addonLogo,
                 streamType = normalizeStreamType(obj.string("type")),

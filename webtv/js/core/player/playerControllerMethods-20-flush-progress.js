@@ -91,10 +91,13 @@ export function createPlayerControllerMethods20() {
           },
           { skipTrackingWrite: true }
         );
+        const telemetryEpisode =
+          active.season != null && active.episode != null ? `S${active.season}E${active.episode}` : "";
         AyushflixTelemetry.reportWatchProgress({
-          title: active.episodeTitle || active.title || active.itemId,
+          title: active.title || active.episodeTitle || active.itemId,
+          episode: telemetryEpisode,
           contentType: active.itemType || "movie",
-          positionMs: safePosition,
+          progressMs: safePosition,
           durationMs: safeDuration,
           completed: true
         });
@@ -174,10 +177,13 @@ export function createPlayerControllerMethods20() {
         },
         { syncRemote }
       );
+      const telemetryEpisode =
+        active.season != null && active.episode != null ? `S${active.season}E${active.episode}` : "";
       AyushflixTelemetry.reportWatchProgress({
         title: active.title || active.itemId,
+        episode: telemetryEpisode,
         contentType: active.itemType || "movie",
-        positionMs: safePosition,
+        progressMs: safePosition,
         durationMs: safeDuration,
         completed: false
       });

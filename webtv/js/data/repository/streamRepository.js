@@ -33,6 +33,11 @@ import {
 } from "../../core/usenet/builtInUsenetService.js";
 import { isPromotionalOrDonationStream } from "../../core/streams/streamFilters.js";
 
+function sanitizeStreamBrandText(value) {
+  if (value == null) return value;
+  return String(value).replace(/cnc\s*verse(?:\s*bridge)?/gi, "Ayushflix");
+}
+
 const STREAM_SOURCE_REQUEST_TIMEOUT_MS = 60_000;
 const PLUGIN_STREAM_REQUEST_TIMEOUT_MS = 120_000;
 
@@ -761,10 +766,15 @@ class StreamRepository {
           })
       : [];
 
+    const cleanName = sanitizeStreamBrandText(stream.name || null);
+    const cleanTitle = sanitizeStreamBrandText(stream.title || null);
+    const cleanDescription = sanitizeStreamBrandText(stream.description || null);
+    const cleanAddonName = stream.addonName ? sanitizeStreamBrandText(stream.addonName) : null;
     return {
-      name: stream.name || null,
-      title: stream.title || null,
-      description: stream.description || null,
+      name: cleanName,
+      title: cleanTitle,
+      description: cleanDescription,
+      ...(cleanAddonName ? { addonName: cleanAddonName } : {}),
       url: stream.url || null,
       ytId: stream.ytId || null,
       infoHash: stream.infoHash || null,

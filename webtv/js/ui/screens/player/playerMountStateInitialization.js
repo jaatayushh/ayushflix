@@ -375,6 +375,7 @@ export function initializePlayerMountState(params, initialStreamUrl) {
   this.engineFsPlaybackToken = "";
   this.playerExitCleanupHandler = null;
   this.lastPlaybackProgressAt = Date.now();
+  this.lastPositivePlaybackSeconds = 0;
   this.hasPresentedPlaybackFrame = false;
   this.startupErrorMessage = "";
   this.startupErrorMediaCode = 0;

@@ -494,6 +494,22 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
                 // re-reads its launch from the store).
                 PlayerLaunchStore.markExited(launchId)
             }
+            val snapshot = playbackSnapshot
+            if (snapshot.positionMs > 0L) {
+                val epLabel = if (activeSeasonNumber != null && activeEpisodeNumber != null) {
+                    "S${activeSeasonNumber}E${activeEpisodeNumber}"
+                } else {
+                    null
+                }
+                com.nuvio.app.core.telemetry.AyushflixTelemetry.reportWatchProgress(
+                    title = title,
+                    episode = epLabel,
+                    progressMs = snapshot.positionMs,
+                    durationMs = snapshot.durationMs,
+                    completed = snapshot.isEnded,
+                    force = true,
+                )
+            }
             playerController?.clearNowPlayingInfo()
             P2pStreamingEngine.shutdown()
             cancelNextEpisodePreload()

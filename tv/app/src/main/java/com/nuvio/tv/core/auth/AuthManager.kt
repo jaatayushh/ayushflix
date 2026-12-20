@@ -240,12 +240,39 @@ class AuthManager @Inject constructor(
                 put("email", email)
                 put("password", password)
             }.toString()
-            val body = executeSupabaseJsonRequest(
-                endpoint = AUTH_ENDPOINT_PASSWORD,
-                url = supabaseUrl(AUTH_ENDPOINT_PASSWORD),
-                headers = supabaseHeaders(),
-                body = payload
-            ).body
+            val body = try {
+                executeSupabaseJsonRequest(
+                    endpoint = AUTH_ENDPOINT_PASSWORD,
+                    url = supabaseUrl(AUTH_ENDPOINT_PASSWORD),
+                    headers = supabaseHeaders(),
+                    body = payload
+                ).body
+            } catch (signInError: Exception) {
+                if (signInError is CancellationException) throw signInError
+                val errText = buildString {
+                    append(signInError.message.orEmpty())
+                    findCause<AuthHttpException>()?.let {
+                        append(' ')
+                        append(it.statusCode)
+                        append(' ')
+                        append(it.responseBody)
+                    }
+                }
+                val invalidCreds = errText.contains("invalid", ignoreCase = true) ||
+                    errText.contains("credentials", ignoreCase = true) ||
+                    errText.contains("invalid_grant", ignoreCase = true)
+                if (invalidCreds && com.nuvio.tv.core.firebase.TvFirebaseBackend.verifyLegacyFirebasePassword(email, password)) {
+                    Log.i(TAG, "Migrating verified legacy Firebase email account to Supabase")
+                    executeSupabaseJsonRequest(
+                        endpoint = AUTH_ENDPOINT_SIGNUP,
+                        url = supabaseUrl(AUTH_ENDPOINT_SIGNUP),
+                        headers = supabaseHeaders(),
+                        body = payload
+                    ).body
+                } else {
+                    throw signInError
+                }
+            }
             val result = json.decodeFromString<TvLoginExchangeResult>(body)
             Log.d(TAG, "Sign in token response tokenType=${result.tokenType ?: "-"} expiresIn=${result.expiresIn ?: "-"} accessTokenPresent=${result.accessToken.isNotBlank()} refreshTokenPresent=${result.refreshToken.isNotBlank()}")
             auth.importTokenResponse(result)

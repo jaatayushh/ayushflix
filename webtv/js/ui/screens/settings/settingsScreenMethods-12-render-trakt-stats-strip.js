@@ -129,7 +129,6 @@ export function createSettingsScreenMethods12() {
       this.actionMap.set("about:privacy", () => {
         window.open?.(PRIVACY_URL, "_blank");
       });
-      this.actionMap.set("about:supporters", () => Router.navigate("supportersContributors"));
       this.actionMap.set("about:licenses", () => Router.navigate("licensesAttributions"));
       if (updateControlsActive) {
         this.actionMap.set("about:updateBanner", async () => {
@@ -231,11 +230,6 @@ export function createSettingsScreenMethods12() {
                 title: t("settings.about.privacyPolicy.title"),
                 subtitle: t("settings.about.privacyPolicy.subtitle"),
                 external: true
-              })}
-              ${this.renderActionRow({
-                focusKey: "about:supporters",
-                title: t("settings.about.supporters.title"),
-                subtitle: t("settings.about.supporters.subtitle")
               })}
               ${this.renderActionRow({
                 focusKey: "about:licenses",

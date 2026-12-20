@@ -163,7 +163,7 @@ export function createPlayerScreenMethods37() {
         }
         return playbackEngine.endsWith("avplay") ? 16000 : 12000;
       }
-      return 9000;
+      return 20000;
     }
   };
 }

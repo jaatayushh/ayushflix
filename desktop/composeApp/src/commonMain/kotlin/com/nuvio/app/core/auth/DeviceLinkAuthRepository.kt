@@ -4,6 +4,7 @@ import co.touchlab.kermit.Logger
 import com.nuvio.app.core.network.ServerConfiguration
 import com.nuvio.app.core.network.ServerConfigurationRepository
 import com.nuvio.app.core.network.SupabaseProvider
+import com.nuvio.app.isDesktop
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.user.UserInfo
 import io.github.jan.supabase.auth.user.UserSession
@@ -107,7 +108,7 @@ object DeviceLinkAuthRepository {
             put("p_device_nonce", nonce)
             put("p_redirect_base_url", configuration.deviceLinkUrl())
             put("p_device_name", deviceName)
-            put("p_device_type", "mobile")
+            put("p_device_type", if (isDesktop) "desktop" else "mobile")
         }
         return SupabaseProvider.client.postgrest
             .rpc("start_device_login_session", params)
@@ -168,12 +169,31 @@ object DeviceLinkAuthRepository {
 
     private suspend fun completeSession(deviceCode: String, nonce: String) {
         try {
-            val payload = buildJsonObject {
-                put("code", deviceCode)
-                put("device_nonce", nonce)
+            val isCustom = ServerConfigurationRepository.active.value.isCustom
+            val rawBody = if (isCustom) {
+                try {
+                    val payload = buildJsonObject {
+                        put("code", deviceCode)
+                        put("device_nonce", nonce)
+                    }
+                    SupabaseProvider.client.functions.invoke("tv-logins-exchange", payload).bodyAsText()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Throwable) {
+                    val rpcParams = buildJsonObject {
+                        put("p_code", deviceCode)
+                        put("p_device_nonce", nonce)
+                    }
+                    SupabaseProvider.client.postgrest.rpc("exchange_tv_login_session", rpcParams).data
+                }
+            } else {
+                val rpcParams = buildJsonObject {
+                    put("p_code", deviceCode)
+                    put("p_device_nonce", nonce)
+                }
+                SupabaseProvider.client.postgrest.rpc("exchange_tv_login_session", rpcParams).data
             }
-            val response = SupabaseProvider.client.functions.invoke("tv-logins-exchange", payload)
-            val result = json.decodeFromString<DeviceLinkExchangeResponse>(response.bodyAsText())
+            val result = json.decodeFromString<DeviceLinkExchangeResponse>(rawBody)
             val user = result.user ?: SupabaseProvider.client.auth.retrieveUser(result.accessToken)
             val expiresIn = requireNotNull(result.expiresIn?.takeIf { it > 0L })
             SupabaseProvider.client.auth.importSession(

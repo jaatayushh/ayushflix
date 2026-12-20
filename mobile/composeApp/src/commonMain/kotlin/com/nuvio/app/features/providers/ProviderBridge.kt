@@ -25,7 +25,7 @@ data class RepoExtensionItem(
 
 data class ProvidersUiState(
     val isBridgeRunning: Boolean = false,
-    val statusText: String = "Starting CNCVerse Bridge...",
+    val statusText: String = "Starting Ayushflix Bridge...",
     val serverUrl: String = "",
     val isSyncingRepo: Boolean = false,
     val repoError: String? = null,

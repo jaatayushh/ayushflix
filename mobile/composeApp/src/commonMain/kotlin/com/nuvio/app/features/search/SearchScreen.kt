@@ -47,6 +47,7 @@ import com.nuvio.app.core.ui.NuvioInputField
 import com.nuvio.app.core.ui.NuvioScreen
 import com.nuvio.app.core.ui.NuvioNetworkOfflineCard
 import com.nuvio.app.core.ui.NuvioScreenHeader
+import com.nuvio.app.core.ui.NuvioShelfSectionHeader
 import com.nuvio.app.core.ui.nuvioConsumePointerEvents
 import com.nuvio.app.core.ui.withDuplicateSafeLazyKeys
 import com.nuvio.app.core.ui.ScreenActivityEffect
@@ -372,31 +373,42 @@ fun SearchScreen(
                     }
 
                     else -> {
-                        val searchItems = uiState.sections
-                            .asSequence()
-                            .flatMap { it.items.asSequence() }
-                            .distinctBy { item -> "${item.type}:${item.id}" }
-                            .toList()
-                        val searchRows = searchItems.chunked(discoverColumns.coerceAtLeast(1))
-                        items(
-                            items = searchRows.withDuplicateSafeLazyKeys { row ->
-                                row.joinToString(separator = "|") { "${it.type}:${it.id}" }
-                            },
-                            key = { keyedRow -> keyedRow.lazyKey },
-                        ) { keyedRow ->
-                            com.nuvio.app.features.home.components.PosterGridRow(
-                                items = keyedRow.value,
-                                columns = discoverColumns,
-                                modifier = Modifier.padding(
-                                    start = homeSectionPadding,
-                                    end = homeSectionPadding,
-                                    bottom = 14.dp,
-                                ),
-                                watchedKeys = watchedUiState.watchedKeys,
-                                fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
-                                onPosterClick = onPosterClick,
-                                onPosterLongClick = onPosterLongClick,
-                            )
+                        val nonEmptySections = uiState.sections.filter { it.items.isNotEmpty() }
+                        nonEmptySections.forEach { section ->
+                            val sectionSource = section.addonName.ifBlank { section.subtitle.orEmpty() }
+                            item(key = "search_header_${section.key}") {
+                                NuvioShelfSectionHeader(
+                                    title = section.title,
+                                    sourceLabel = sectionSource,
+                                    modifier = Modifier.padding(
+                                        start = homeSectionPadding,
+                                        end = homeSectionPadding,
+                                        top = 8.dp,
+                                        bottom = 8.dp,
+                                    ),
+                                )
+                            }
+                            val sectionRows = section.items.chunked(discoverColumns.coerceAtLeast(1))
+                            items(
+                                items = sectionRows.withDuplicateSafeLazyKeys { row ->
+                                    "${section.key}:" + row.joinToString(separator = "|") { "${it.type}:${it.id}" }
+                                },
+                                key = { keyedRow -> keyedRow.lazyKey },
+                            ) { keyedRow ->
+                                com.nuvio.app.features.home.components.PosterGridRow(
+                                    items = keyedRow.value,
+                                    columns = discoverColumns,
+                                    modifier = Modifier.padding(
+                                        start = homeSectionPadding,
+                                        end = homeSectionPadding,
+                                        bottom = 14.dp,
+                                    ),
+                                    watchedKeys = watchedUiState.watchedKeys,
+                                    fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
+                                    onPosterClick = onPosterClick,
+                                    onPosterLongClick = onPosterLongClick,
+                                )
+                            }
                         }
                         if (uiState.isLoading) {
                             item(key = "search_loading_more") {

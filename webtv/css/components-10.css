@@ -242,13 +242,55 @@
   scroll-margin-bottom: 28px;
 }
 
+.search-results-header-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 0 48px;
+}
+
 .search-results-title {
   margin: 0;
-  padding: 0 48px;
+  padding: 0;
   font-size: 48px;
   font-weight: 600;
   line-height: 1.08;
   color: var(--text-color);
+}
+
+.search-source-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: var(--text-secondary);
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  line-height: 1.2;
+}
+
+.search-card-source-badge {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  max-width: calc(100% - 20px);
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(10, 10, 14, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  color: #f5f5f5;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  z-index: 2;
+  pointer-events: none;
 }
 
 .search-results-subtitle {
@@ -490,4 +532,114 @@ body:not(.performance-constrained) .search-result-card.focused .search-result-po
 
 .library-picker.closing {
   z-index: 20;
+}
+
+.mobile-back-pill {
+  display: none;
+  position: fixed;
+  top: 14px;
+  left: 14px;
+  z-index: 9998;
+  width: 42px;
+  height: 42px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  background: rgba(15, 15, 20, 0.86);
+  color: #ffffff;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+body.ios-touch-browser .mobile-back-pill {
+  display: inline-flex;
+  top: calc(12px + env(safe-area-inset-top, 0px));
+  left: calc(12px + env(safe-area-inset-left, 0px));
+}
+
+body[data-route="home"] .mobile-back-pill,
+body[data-route="account"] .mobile-back-pill,
+body[data-route="profileSelection"] .mobile-back-pill,
+body[data-route="experienceModeSelection"] .mobile-back-pill,
+body[data-route="essentialAddonSetup"] .mobile-back-pill,
+body[data-route=""] .mobile-back-pill {
+  display: none;
+}
+
+.ios-external-players-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.ios-external-player-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+@media (max-width: 960px) {
+  .mobile-back-pill {
+    display: inline-flex;
+  }
+
+  html,
+  body {
+    font-size: 15px;
+    overflow-x: hidden;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  #app .screen {
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .search-results-header-row {
+    padding: 0 16px;
+  }
+
+  .search-results-title {
+    font-size: 22px;
+  }
+
+  .search-results-subtitle {
+    padding: 0 16px;
+    font-size: 13px;
+  }
+
+  .search-results-track {
+    padding: 6px 16px 14px;
+    gap: 10px;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .search-result-card {
+    flex: 0 0 132px;
+    width: 132px;
+  }
+
+  .search-result-poster-wrap {
+    height: 198px;
+  }
+
+  .search-source-badge {
+    font-size: 12px;
+    padding: 3px 10px;
+  }
+
+  .library-main {
+    padding: 56px 16px 32px;
+  }
 }

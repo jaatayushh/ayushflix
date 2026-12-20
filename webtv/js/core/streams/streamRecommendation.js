@@ -1,10 +1,12 @@
 import { Environment } from "../../platform/environment.js";
+import { isIosBrowser } from "../../platform/iosBrowser.js";
+import { resolveBrowserPlaybackProxyUrl } from "../network/streamProxyUrl.js";
 import { getTvRuntimePerformanceProfile } from "../../platform/tvRuntimePerformance.js";
 import { isDashStream, isPromotionalOrDonationStream } from "./streamFilters.js";
 import { extractBuiltInStreamBadges } from "./streamFilters.js";
 
 const PROBE_TIMEOUT_MS = 900;
-const MAX_PROBE_CANDIDATES = 3;
+const MAX_PROBE_CANDIDATES = 8;
 
 export function getRecommendedStreamIdentityKey(stream = {}) {
   if (!stream || typeof stream !== "object") return "";
@@ -88,6 +90,11 @@ export function assessDeviceCapabilities() {
     isLegacy: Boolean(profile.isLegacy),
     isConstrained: Boolean(profile.isConstrained || profile.tier === "constrained"),
     isWebOS: Boolean(typeof Environment?.isWebOS === "function" && Environment.isWebOS()),
+    isBrowser:
+      typeof window !== "undefined" &&
+      !(typeof Environment?.isWebOS === "function" && Environment.isWebOS()) &&
+      !(typeof Environment?.isTizen === "function" && Environment.isTizen()),
+    isIosSafari: isIosBrowser(),
     connectionMbps,
     effectiveType
   };
@@ -165,7 +172,17 @@ export function scoreStreamForRecommendation(
   const hasAv1 = /\bav1\b/i.test(combined) || badges.includes("AV1");
   const hasH264 = /\b(?:avc|x264|h\.?264)\b/i.test(combined) || badges.includes("H.264");
   const hasDtsOrTrueHd = /\b(?:dts|true[\s._-]*hd)\b/i.test(combined) || badges.includes("TRUEHD");
-  const isHls = /\.m3u8(?:$|[?#])/i.test(String(stream.url || ""));
+  let decodedUrl = String(stream.url || "");
+  try {
+    decodedUrl = decodeURIComponent(decodedUrl);
+  } catch (_) {}
+  const isBrowserRuntime = Boolean(
+    caps.isBrowser ||
+      (!caps.isWebOS &&
+        !(typeof Environment?.isTizen === "function" && Environment.isTizen()) &&
+        typeof window !== "undefined")
+  );
+  const isHls = /\.m3u8(?:$|[?#&])|\/hls\//i.test(decodedUrl) || /\.m3u8(?:$|[?#&])/i.test(String(stream.url || ""));
   const isMp4 = /\.mp4(?:$|[?#&])|\bmp4\b/i.test(combined);
   const isMkv = /\.mkv(?:$|[?#&])|\bmkv\b/i.test(combined);
 
@@ -188,9 +205,31 @@ export function scoreStreamForRecommendation(
   } else if (hasDtsOrTrueHd && caps.isLegacy && !caps.supportsDts) {
     score -= 150;
   }
-  if (isMp4 || isHls) score += 75;
-  else if (isDashStream(stream)) score += 35;
-  else if (isMkv) score += caps.isLegacy ? 10 : 45;
+  const hasRequiredProxyHeaders = Boolean(
+    stream?.behaviorHints?.proxyHeaders?.request &&
+      Object.keys(stream.behaviorHints.proxyHeaders.request).length > 0
+  );
+  const isPixeldrainHost = /\bpixeldrain\.(?:dev|com|net)\b/i.test(decodedUrl);
+  const isR2DirectHost = /\.r2\.cloudflarestorage\.com\b/i.test(decodedUrl);
+  if (caps.isIosSafari) {
+    if (isHls && !hasRequiredProxyHeaders) score += 260;
+    else if (isMp4 && !hasRequiredProxyHeaders) score += 180;
+    else if (isMkv || /\.(avi|wmv|flv)(?:$|[?#])/i.test(decodedUrl)) score -= 480;
+    else if (isDashStream(stream)) score -= 220;
+    if (isPixeldrainHost) score -= 450;
+    if (hasRequiredProxyHeaders) score -= 350;
+  } else if (isBrowserRuntime) {
+    if (isHls && !hasRequiredProxyHeaders) score += 180;
+    else if (isMp4 && !hasRequiredProxyHeaders) score += 120;
+    else if (isMkv && isR2DirectHost && !hasRequiredProxyHeaders) score += 160;
+    else if (isMkv) score += 10;
+    if (isPixeldrainHost) score -= 450;
+    if (hasRequiredProxyHeaders) score -= 350;
+  } else {
+    if (isMp4 || isHls) score += 75;
+    else if (isDashStream(stream)) score += 35;
+    else if (isMkv) score += caps.isLegacy ? 10 : 45;
+  }
 
   // 3. Network compatibility (bitrate / file size vs measured network)
   const networkMbps = estimateNetworkMbps(caps, probeResult);
@@ -265,13 +304,19 @@ export async function probeTopStreamCandidates(
           ...(stream?.behaviorHints?.proxyHeaders?.request || {}),
           Range: "bytes=0-65535"
         };
-        const response = await fetchImpl(stream.url, {
-          method: "HEAD",
+        const targetUrl = resolveBrowserPlaybackProxyUrl(stream.url);
+        const response = await fetchImpl(targetUrl, {
+          method: "GET",
           headers,
           signal: controller?.signal
         });
+        try {
+          await response?.body?.cancel?.();
+        } catch (_) {}
         const rttMs = Math.max(1, Date.now() - startedAt);
-        const ok = Boolean(response && (response.ok || response.status === 206 || response.status === 405));
+        const contentType = String(response?.headers?.get?.("content-type") || "").toLowerCase();
+        const isHtmlOrJson = contentType.includes("text/html") || contentType.includes("application/json");
+        const ok = Boolean(response && (response.ok || response.status === 206) && !isHtmlOrJson);
         const estimatedMbps = ok
           ? rttMs <= 120
             ? 80
@@ -283,7 +328,7 @@ export async function probeTopStreamCandidates(
           : 0;
         results.set(key, { ok, rttMs, status: Number(response?.status || 0), estimatedMbps });
       } catch (_) {
-        results.set(key, { ok: false, rttMs: timeoutMs, status: 0, estimatedMbps: 0 });
+        results.set(key, { ok: null, corsBlocked: true, rttMs: timeoutMs, status: 0, estimatedMbps: 0 });
       } finally {
         if (timer) clearTimeout(timer);
         if (signal && controller) {

@@ -300,11 +300,6 @@ export function createSettingsScreenMethods13() {
       target.classList.add("focused");
       focusSettingsNode(target);
 
-      if (String(target.dataset.focusKey || "") === "about:supporters") {
-        await Router.navigate("supportersContributors");
-        return;
-      }
-
       if (this.textDialog) {
         const preset = target.closest?.("[data-text-dialog-preset]");
         if (preset) {

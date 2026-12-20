@@ -1646,6 +1646,22 @@ export const FirebaseBackend = {
     return activeSessionEmail;
   },
 
+  async verifyLegacyFirebasePassword(email, password) {
+    const normalizedEmail = String(email || "").trim();
+    const rawPassword = String(password ?? "");
+    if (!normalizedEmail || !rawPassword) return false;
+    try {
+      const res = await firebaseAuthCall("accounts:signInWithPassword", {
+        email: normalizedEmail,
+        password: rawPassword,
+        returnSecureToken: false
+      });
+      return Boolean(res?.ok);
+    } catch (_) {
+      return false;
+    }
+  },
+
   async isSupporterSuppressed(identifiers = []) {
     const candidates = Array.from(
       new Set(
@@ -2015,39 +2031,8 @@ export const FirebaseBackend = {
 };
 
 export const SupportPopupController = {
-  async evaluateOnAppLaunch({ userId = null, email = null, onShowPopup } = {}) {
-    if (hasCheckedLaunchThisSession) return false;
-    hasCheckedLaunchThisSession = true;
-
-    let count = 1;
-    try {
-      const prev = Number.parseInt(globalThis.localStorage?.getItem(LAUNCH_COUNT_KEY) || "0", 10);
-      count = (Number.isFinite(prev) && prev > 0 ? prev : 0) + 1;
-      globalThis.localStorage?.setItem(LAUNCH_COUNT_KEY, String(count));
-    } catch (_) {}
-
-    if (count < 4 || count % 4 !== 0) return false;
-
-    const suppressedRemote = await FirebaseBackend.isSupporterSuppressed([
-      getSyncClientId(),
-      userId,
-      email
-    ]);
-    if (suppressedRemote) {
-      try {
-        globalThis.localStorage?.setItem(DONOR_SUPPRESSED_KEY, "1");
-      } catch (_) {}
-      return false;
-    }
-
-    try {
-      if (globalThis.localStorage?.getItem(DONOR_SUPPRESSED_KEY) === "1") {
-        return false;
-      }
-    } catch (_) {}
-
-    onShowPopup?.({ supportId: getSyncClientId(), launchCount: count });
-    return true;
+  async evaluateOnAppLaunch() {
+    return false;
   }
 };
 
