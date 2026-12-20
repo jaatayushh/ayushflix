@@ -1871,15 +1871,22 @@
   }
 
   /* ---- Watch Party (iPhone / mobile responsive + touch targets) ---- */
-  .party-screen {
+  #watchParty {
     overflow-y: auto;
+    overflow-x: hidden;
     -webkit-overflow-scrolling: touch;
+  }
+
+  .party-screen {
+    height: auto;
+    min-height: 100%;
+    overflow: visible;
   }
 
   .party-screen-content {
     height: auto;
     min-height: 100%;
-    padding: calc(18px + env(safe-area-inset-top, 0px)) 16px calc(88px + env(safe-area-inset-bottom, 0px));
+    padding: calc(16px + env(safe-area-inset-top, 0px)) 14px calc(100px + env(safe-area-inset-bottom, 0px));
   }
 
   .party-screen-header {
@@ -1938,6 +1945,8 @@
   }
 
   .party-join-left {
+    flex: 0 0 auto;
+    width: 100%;
     max-width: 100%;
   }
 
@@ -1996,8 +2005,19 @@
   }
 
   .party-keypad {
+    flex: 0 0 auto;
     margin-left: 0;
     width: 100%;
+  }
+
+  .party-keypad-row {
+    display: grid;
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .party-keypad-row:last-child {
+    grid-template-columns: 1fr 3fr;
   }
 
   .party-keypad-row + .party-keypad-row {
@@ -2005,16 +2025,20 @@
   }
 
   .party-key {
+    min-width: 0;
+    width: 100%;
     height: 46px;
-    border-radius: 12px;
-    font-size: 17px;
+    padding: 0;
+    border-radius: 11px;
+    font-size: 16px;
+    margin-left: 0 !important;
     cursor: pointer;
     touch-action: manipulation;
     -webkit-tap-highlight-color: transparent;
   }
 
   .party-key + .party-key {
-    margin-left: 6px;
+    margin-left: 0 !important;
   }
 
   .party-key .material-icons {
