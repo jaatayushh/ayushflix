@@ -43,6 +43,33 @@ export function isPromotionalOrDonationStream(stream = {}) {
   return false;
 }
 
+const WEBSITE_ALLOWED_SOURCE_PATTERN =
+  /\b(?:netflix|nflx|nf|prime\s*video|amazon\s*prime|amzn|prime)\b/i;
+
+export function isWebsiteAllowedStream(stream = {}) {
+  const fields = [
+    stream?.name,
+    stream?.title,
+    stream?.description,
+    stream?.label,
+    stream?.addonName,
+    stream?.provider,
+    stream?.source,
+    stream?.sourceName,
+    stream?.streamOrigin?.addonName,
+    stream?.raw?.name,
+    stream?.raw?.title,
+    stream?.raw?.description,
+    stream?.raw?.addonName
+  ]
+    .filter(Boolean)
+    .join(" ");
+  if (!fields) {
+    return false;
+  }
+  return WEBSITE_ALLOWED_SOURCE_PATTERN.test(fields);
+}
+
 const QUALITY_PATTERNS = [
   [/\b(2160p|4k|uhd)\b/i, "4K"],
   [/\b1440p\b/i, "1440p"],

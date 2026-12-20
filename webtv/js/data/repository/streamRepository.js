@@ -31,7 +31,41 @@ import {
   BuiltInUsenetService,
   builtInUsenetCanSearch
 } from "../../core/usenet/builtInUsenetService.js";
-import { isPromotionalOrDonationStream } from "../../core/streams/streamFilters.js";
+import {
+  isPromotionalOrDonationStream,
+  isWebsiteAllowedStream
+} from "../../core/streams/streamFilters.js";
+import { Platform } from "../../platform/index.js";
+
+function isWebsiteOnlyEnvironment() {
+  if (Platform.isTizen?.() || Platform.isWebOS?.()) {
+    return false;
+  }
+  if (!Platform.isBrowser?.()) {
+    return false;
+  }
+  const protocol = String(globalThis.location?.protocol || "").toLowerCase();
+  return protocol === "http:" || protocol === "https:";
+}
+
+function filterStreamsForWebsite(streams = []) {
+  if (!isWebsiteOnlyEnvironment()) {
+    return streams;
+  }
+  return streams.filter((stream) => isWebsiteAllowedStream(stream));
+}
+
+function filterGroupForWebsite(group) {
+  if (!group || !isWebsiteOnlyEnvironment()) {
+    return group;
+  }
+  const streams = Array.isArray(group.streams) ? group.streams : [];
+  const filtered = streams.filter((stream) => isWebsiteAllowedStream(stream));
+  if (filtered.length === streams.length) {
+    return group;
+  }
+  return { ...group, streams: filtered };
+}
 
 function sanitizeStreamBrandText(value) {
   if (value == null) return value;
@@ -188,7 +222,7 @@ class StreamRepository {
     });
   }
 
-  async getStreamsFromAddon(baseUrl, type, videoId, { signal = null } = {}) {
+  async getStreamsFromAddon(baseUrl, type, videoId, { signal = null, applyWebsiteFilter = true } = {}) {
     if (isMediaServerBase(baseUrl))
       return MediaServerRepository.streams(baseUrl, type, videoId, signal);
     const url = this.buildStreamUrl(baseUrl, type, videoId);
@@ -199,7 +233,10 @@ class StreamRepository {
       return result;
     }
 
-    const streams = (result.data?.streams || []).filter((raw) => !isPromotionalOrDonationStream(raw)).map((stream) => this.mapStream(stream));
+    const mapped = (result.data?.streams || [])
+      .filter((raw) => !isPromotionalOrDonationStream(raw))
+      .map((stream) => this.mapStream(stream));
+    const streams = applyWebsiteFilter ? filterStreamsForWebsite(mapped) : mapped;
     return { status: "success", data: streams };
   }
 
@@ -275,7 +312,8 @@ class StreamRepository {
       const name = group?.addonName || origin.addonName || "";
       return `${origin.kind || "group"}:${name}`;
     };
-    const recordEmittedGroup = (group) => {
+    const recordEmittedGroup = (rawGroup) => {
+      const group = filterGroupForWebsite(rawGroup);
       if (!group?.streams?.length) return;
       const key = streamGroupKey(group);
       const previousIndex = emittedGroupIndexes.get(key);
@@ -286,7 +324,8 @@ class StreamRepository {
         emittedGroups[previousIndex] = group;
       }
     };
-    const notifyChunk = (group) => {
+    const notifyChunk = (rawGroup) => {
+      const group = filterGroupForWebsite(rawGroup);
       if (!group?.streams?.length) return;
       recordEmittedGroup(group);
       if (onResult) {
@@ -379,7 +418,7 @@ class StreamRepository {
             addon.baseUrl,
             streamRequestType,
             videoId,
-            { signal: options.signal }
+            { signal: options.signal, applyWebsiteFilter: false }
           );
           if (streamsResult.status === "success") {
             streamRequestSucceeded = true;
