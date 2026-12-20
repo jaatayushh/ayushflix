@@ -105,6 +105,18 @@ export function createPlayerScreenMethods28() {
         });
       }
 
+      if (!Environment.isTizen() && !Environment.isWebOS() && this.isBrowserFullscreenSupported?.()) {
+        const isFullscreen = Boolean(this.isPlayerFullscreen?.());
+        base.push({
+          action: "fullscreen",
+          icon: isFullscreen ? "assets/icons/ic_player_fullscreen_exit.svg" : "assets/icons/ic_player_fullscreen.svg",
+          useMask: true,
+          title: isFullscreen
+            ? t("player_exit_fullscreen", {}, "Exit Fullscreen")
+            : t("player_fullscreen", {}, "Fullscreen")
+        });
+      }
+
       base.push({
         action: "more",
         icon: "assets/icons/ic_player_chevron_right.svg",

@@ -289,6 +289,69 @@ export function createPlayerScreenMethods68() {
         this.cycleAspectMode();
         return;
       }
+
+      if (action === "fullscreen") {
+        void this.toggleFullscreen?.();
+      }
+    },
+    isBrowserFullscreenSupported() {
+      const root = this.container || globalThis.document?.documentElement;
+      const video = PlayerController.video;
+      return Boolean(
+        root?.requestFullscreen ||
+          root?.webkitRequestFullscreen ||
+          root?.mozRequestFullScreen ||
+          root?.msRequestFullscreen ||
+          typeof video?.webkitEnterFullscreen === "function"
+      );
+    },
+    isPlayerFullscreen() {
+      const doc = globalThis.document;
+      const video = PlayerController.video;
+      return Boolean(
+        doc?.fullscreenElement ||
+          doc?.webkitFullscreenElement ||
+          doc?.mozFullScreenElement ||
+          doc?.msFullscreenElement ||
+          video?.webkitDisplayingFullscreen
+      );
+    },
+    async toggleFullscreen() {
+      const doc = globalThis.document;
+      const root = this.container || doc?.documentElement;
+      const video = PlayerController.video;
+      try {
+        if (this.isPlayerFullscreen()) {
+          if (typeof doc?.exitFullscreen === "function") {
+            await doc.exitFullscreen();
+          } else if (typeof doc?.webkitExitFullscreen === "function") {
+            doc.webkitExitFullscreen();
+          } else if (typeof doc?.mozCancelFullScreen === "function") {
+            doc.mozCancelFullScreen();
+          } else if (typeof doc?.msExitFullscreen === "function") {
+            doc.msExitFullscreen();
+          } else if (typeof video?.webkitExitFullscreen === "function") {
+            video.webkitExitFullscreen();
+          }
+        } else if (typeof root?.requestFullscreen === "function") {
+          await root.requestFullscreen();
+        } else if (typeof root?.webkitRequestFullscreen === "function") {
+          root.webkitRequestFullscreen();
+        } else if (typeof root?.mozRequestFullScreen === "function") {
+          root.mozRequestFullScreen();
+        } else if (typeof root?.msRequestFullscreen === "function") {
+          root.msRequestFullscreen();
+        } else if (typeof video?.webkitEnterFullscreen === "function") {
+          video.webkitEnterFullscreen();
+        }
+      } catch (_) {
+        try {
+          if (!this.isPlayerFullscreen() && typeof video?.webkitEnterFullscreen === "function") {
+            video.webkitEnterFullscreen();
+          }
+        } catch (__) {}
+      }
+      this.renderControlButtons?.();
     }
   };
 }

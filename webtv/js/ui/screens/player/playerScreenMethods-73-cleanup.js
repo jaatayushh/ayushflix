@@ -93,6 +93,13 @@ export function createPlayerScreenMethods73() {
           PlayerController.video.removeEventListener("ended", this.endedHandler);
           this.endedHandler = null;
         }
+        if (this.fullscreenChangeHandler) {
+          document.removeEventListener("fullscreenchange", this.fullscreenChangeHandler);
+          document.removeEventListener("webkitfullscreenchange", this.fullscreenChangeHandler);
+          PlayerController.video?.removeEventListener?.("webkitbeginfullscreen", this.fullscreenChangeHandler);
+          PlayerController.video?.removeEventListener?.("webkitendfullscreen", this.fullscreenChangeHandler);
+          this.fullscreenChangeHandler = null;
+        }
         TrackingScrobbleService.cancel();
         this.unbindPlayerExitCleanup();
         UsenetResolver?.recordPlaybackStopped?.();

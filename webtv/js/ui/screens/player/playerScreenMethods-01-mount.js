@@ -342,6 +342,13 @@ export function createPlayerScreenMethods01() {
           this.handlePlaybackEnded();
         };
         PlayerController.video?.addEventListener("ended", this.endedHandler);
+        this.fullscreenChangeHandler = () => {
+          this.renderControlButtons?.();
+        };
+        document.addEventListener("fullscreenchange", this.fullscreenChangeHandler);
+        document.addEventListener("webkitfullscreenchange", this.fullscreenChangeHandler);
+        PlayerController.video?.addEventListener?.("webkitbeginfullscreen", this.fullscreenChangeHandler);
+        PlayerController.video?.addEventListener?.("webkitendfullscreen", this.fullscreenChangeHandler);
         this.setControlsVisible(true, { focus: true });
       } else {
         this.loadingVisible = false;
