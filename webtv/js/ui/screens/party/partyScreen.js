@@ -73,6 +73,26 @@ export const PartyScreen = {
       PartyRepository.subscribeState(() => this.scheduleRender()),
       PartyRepository.subscribeAvailable(() => this.scheduleRender())
     ];
+    if (this.container) {
+      if (this.partyClickHandler) {
+        this.container.removeEventListener("click", this.partyClickHandler);
+      }
+      this.partyClickHandler = (event) => {
+        const node = event?.target?.closest?.("[data-party-key], [data-party-action]");
+        if (!node || !this.container?.contains(node)) return;
+        if (node.classList.contains("is-disabled") || node.disabled) return;
+        event.preventDefault?.();
+        event.stopPropagation?.();
+        const nodes = this.container.querySelectorAll(".focusable");
+        nodes.forEach((entry) => entry.classList.remove("focused"));
+        if (node.classList.contains("focusable")) {
+          node.classList.add("focused");
+          this.focusKey = node.dataset.focusKey || this.focusKey;
+        }
+        this.activate(node);
+      };
+      this.container.addEventListener("click", this.partyClickHandler);
+    }
     this.render();
     const token = this.mountToken;
     PartyRepository.getProfile()
@@ -378,7 +398,7 @@ export const PartyScreen = {
   },
 
   activate(node) {
-    if (!node) return;
+    if (!node || node.classList?.contains?.("is-disabled") || node.disabled) return;
     const key = node.dataset.partyKey;
     if (key) {
       if (key === "delete") this.changeCode(this.code.slice(0, -1));
@@ -483,6 +503,10 @@ export const PartyScreen = {
       if (typeof cancelAnimationFrame === "function") cancelAnimationFrame(this.renderFrame);
       clearTimeout(this.renderFrame);
       this.renderFrame = null;
+    }
+    if (this.container && this.partyClickHandler) {
+      this.container.removeEventListener("click", this.partyClickHandler);
+      this.partyClickHandler = null;
     }
     this.joined = null;
     ScreenUtils.hide(this.container);

@@ -1775,4 +1775,385 @@
     height: 10px;
     margin-right: 6px;
   }
+
+  /* ---- Watch Party (iPhone / mobile responsive + touch targets) ---- */
+  .party-screen {
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .party-screen-content {
+    height: auto;
+    min-height: 100%;
+    padding: calc(18px + env(safe-area-inset-top, 0px)) 16px calc(88px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .party-screen-header {
+    margin-bottom: 18px;
+  }
+
+  .party-screen-title {
+    font-size: 26px;
+    line-height: 1.2;
+  }
+
+  .party-screen-subtitle {
+    margin-top: 4px;
+    font-size: 13px;
+    line-height: 1.35;
+  }
+
+  .party-screen-body {
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+
+  .party-join {
+    height: auto;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 18px;
+  }
+
+  .party-join-left {
+    max-width: 100%;
+  }
+
+  .party-join-left > * + * {
+    margin-top: 14px;
+  }
+
+  .party-join-intro > * + * {
+    margin-top: 10px;
+  }
+
+  .party-join-title {
+    font-size: 22px;
+    line-height: 1.25;
+  }
+
+  .party-join-description {
+    font-size: 14px;
+    line-height: 1.4;
+  }
+
+  .party-join-error {
+    font-size: 13px;
+    min-height: 18px;
+  }
+
+  .party-note {
+    font-size: 12px;
+    line-height: 1.4;
+  }
+
+  .party-code-slots-md .party-code-slot,
+  .party-code-slots-lg .party-code-slot,
+  .party-code-slots-xl .party-code-slot {
+    height: 52px;
+  }
+
+  .party-code-slot + .party-code-slot {
+    margin-left: 8px;
+  }
+
+  .party-code-char,
+  .party-code-slots-lg .party-code-char,
+  .party-code-slots-xl .party-code-char {
+    font-size: 26px;
+  }
+
+  .party-code-caret {
+    width: 2px;
+    height: 24px;
+  }
+
+  .party-code-label {
+    font-size: 13px;
+    margin-bottom: 4px;
+  }
+
+  .party-keypad {
+    margin-left: 0;
+    width: 100%;
+  }
+
+  .party-keypad-row + .party-keypad-row {
+    margin-top: 8px;
+  }
+
+  .party-key {
+    height: 46px;
+    border-radius: 12px;
+    font-size: 17px;
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .party-key + .party-key {
+    margin-left: 6px;
+  }
+
+  .party-key .material-icons {
+    font-size: 22px;
+  }
+
+  .party-key-submit {
+    font-size: 15px;
+    padding: 0 12px;
+  }
+
+  .party-overview {
+    height: auto;
+    flex-direction: column;
+    gap: 18px;
+  }
+
+  .party-overview-left {
+    flex: 0 0 auto;
+  }
+
+  .party-overview-left > * + * {
+    margin-top: 18px;
+  }
+
+  .party-overview-right {
+    flex: 0 0 auto;
+    margin-left: 0;
+    overflow: visible;
+    padding-bottom: 16px;
+  }
+
+  .party-card + .party-card {
+    margin-top: 14px;
+  }
+
+  .party-media-logo {
+    max-width: 180px;
+    height: 76px;
+  }
+
+  .party-media-title {
+    font-size: 24px;
+  }
+
+  .party-media-episode {
+    margin-top: 6px;
+    font-size: 14px;
+  }
+
+  .party-media-description {
+    margin-top: 8px;
+    font-size: 13px;
+  }
+
+  .party-row,
+  .party-action-row,
+  .party-toggle-row {
+    min-height: 52px;
+    padding: 10px 14px;
+    border-radius: 14px;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+
+  .party-row > * + * {
+    margin-left: 12px;
+  }
+
+  .party-member-name {
+    font-size: 15px;
+  }
+
+  .party-member-host,
+  .party-member-status {
+    font-size: 12px;
+  }
+
+  .party-member-remove {
+    font-size: 22px;
+  }
+
+  .party-members-seats {
+    font-size: 13px;
+  }
+
+  .party-seat-dot {
+    width: 16px;
+    height: 5px;
+  }
+
+  .party-avatar-sm {
+    width: 34px;
+    height: 34px;
+  }
+
+  .party-avatar-md {
+    width: 44px;
+    height: 44px;
+  }
+
+  .party-avatar-lg {
+    width: 56px;
+    height: 56px;
+  }
+
+  .party-avatar-xl {
+    width: 68px;
+    height: 68px;
+  }
+
+  .party-avatar-sm .party-avatar-initial {
+    font-size: 15px;
+  }
+
+  .party-avatar-md .party-avatar-initial {
+    font-size: 18px;
+  }
+
+  .party-avatar-lg .party-avatar-initial {
+    font-size: 22px;
+  }
+
+  .party-avatar-xl .party-avatar-initial {
+    font-size: 26px;
+  }
+
+  .party-avatar-pill {
+    width: 30px;
+    height: 30px;
+  }
+
+  .party-avatar-pill .party-avatar-initial {
+    font-size: 13px;
+  }
+
+  .party-avatar-stack-pill > .party-avatar + .party-avatar {
+    margin-left: -10px;
+  }
+
+  .party-seats-hero-lg > * + *,
+  .party-seats-hero-xl > * + * {
+    margin-left: -16px;
+  }
+
+  .party-open-seat .material-icons,
+  .party-avatar-xl.party-open-seat .material-icons {
+    font-size: 24px;
+  }
+
+  .party-joined-title {
+    font-size: 28px;
+  }
+
+  .party-preview-host-name {
+    font-size: 14px;
+  }
+
+  .party-preview-seats {
+    font-size: 12px;
+  }
+
+  .party-host-only-note {
+    padding: 8px 14px;
+  }
+
+  .party-host-only-note .material-icons {
+    font-size: 18px;
+    margin-right: 8px;
+  }
+
+  /* In-player Watch Party pill & slide-in panel */
+  .player-party-pill {
+    top: calc(12px + env(safe-area-inset-top, 0px));
+    max-width: calc(100% - 24px);
+    padding: 6px 14px 6px 6px;
+  }
+
+  .player-party-pill-text {
+    margin-left: 10px;
+    font-size: 13px;
+  }
+
+  .player-party-panel {
+    width: 100%;
+    max-width: min(94vw, 420px);
+    padding: calc(16px + env(safe-area-inset-top, 0px)) 16px calc(20px + env(safe-area-inset-bottom, 0px));
+    border-radius: 18px 0 0 18px;
+  }
+
+  .player-party-panel-header {
+    margin-bottom: 14px;
+    gap: 12px;
+  }
+
+  .player-party-panel-title {
+    font-size: 20px;
+  }
+
+  .player-party-close,
+  .player-party-button {
+    padding: 10px 18px;
+    font-size: 14px;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+
+  .player-party-start-title {
+    font-size: 20px;
+  }
+
+  .player-party-start-description,
+  .player-party-text {
+    font-size: 14px;
+  }
+
+  .player-party-details {
+    margin-top: 14px;
+    padding-bottom: 24px;
+  }
+
+  .player-party-details > * + * {
+    margin-top: 16px;
+  }
+
+  .player-party-block > * + * {
+    margin-top: 10px;
+  }
+
+  /* Watch Party invite dialog */
+  .party-invite-body {
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 16px;
+    margin-bottom: 16px;
+  }
+
+  .party-invite-qr {
+    width: 180px;
+    height: 180px;
+    margin-right: 0;
+    border-radius: 16px;
+  }
+
+  .party-invite-copy > * + * {
+    margin-top: 12px;
+  }
+
+  .party-invite-scan {
+    font-size: 16px;
+  }
+
+  .party-invite-share {
+    font-size: 13px;
+  }
+
+  .party-toast {
+    bottom: calc(28px + env(safe-area-inset-bottom, 0px));
+    max-width: 90vw;
+    padding: 10px 18px;
+    font-size: 14px;
+  }
 }
