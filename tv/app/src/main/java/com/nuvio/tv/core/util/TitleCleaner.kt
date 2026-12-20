@@ -7,7 +7,7 @@ private val PAREN_RELEASE_REGEX = Regex(
     RegexOption.IGNORE_CASE
 )
 private val RELEASE_SIGNAL_REGEX = Regex(
-    "\\b(?:Dual[\\s.\\-]*Audio|Multi[\\s.\\-]*Audio|WEB-?DLP?|WEBRip|Blu-?Ray|BRRip|BDRip|HDRip|HDTC|PreDVD|DVDRip|CAMRip|HDCAM|HDTS|480p|540p|720p|1080p|2160p|4K|UHD|DDP?\\s*5\\.1|5\\.1|7\\.1|AAC|AC3|EAC3|Atmos|TrueHD|x26[45]|H\\.?26[45]|HEVC|10[\\s.\\-]*bit|NF[\\s.\\-]*Series|NF[\\s.\\-]*Movie|Prime[\\s.\\-]*Video|PrimeVideo|Jio[\\s.\\-]*Hotstar|Hotstar|Disney\\+?\\s*Hotstar|Sony[\\s.\\-]*LIV|Zee5|MX[\\s.\\-]*Player|Studio[\\s.\\-]*Dub|ESubs?|MSubs?|Episode\\s*\\d+|VegaMovies|HDHub4U|4kHDHub|Movies4u|MovieBox|CNCVerse)\\b",
+    "\\b(?:Dual[\\s.\\-]*Audio|Multi[\\s.\\-]*Audio|WEB-?DLP?|WEBRip|Blu-?Ray|BRRip|BDRip|HDRip|HDTC|PreDVD|DVDRip|CAMRip|HDCAM|HDTS|480p|540p|720p|1080p|2160p|4K|UHD|DDP?\\s*5\\.1|5\\.1|7\\.1|AAC|AC3|EAC3|Atmos|TrueHD|x26[45]|H\\.?26[45]|HEVC|10[\\s.\\-]*bit|NF[\\s.\\-]*Series|NF[\\s.\\-]*Movie|Prime[\\s.\\-]*Video|PrimeVideo|Jio[\\s.\\-]*Hotstar|Hotstar|Disney\\+?\\s*Hotstar|Sony[\\s.\\-]*LIV|Zee5|MX[\\s.\\-]*Player|Studio[\\s.\\-]*Dub|ESubs?|MSubs?|Episode\\s*\\d+|VegaMovies|HDHub4U|4kHDHub|Movies4u|MovieBox|CNCVerse|CNCStreams?)\\b",
     RegexOption.IGNORE_CASE
 )
 private val CUT_BOUNDARY_REGEX = Regex(
@@ -15,7 +15,7 @@ private val CUT_BOUNDARY_REGEX = Regex(
     RegexOption.IGNORE_CASE
 )
 private val HARD_TOKEN_REGEX = Regex(
-    "\\b(?:480p|540p|720p|1080p|2160p|4K|8K|UHD|FHD|Full[\\s.\\-]*HD|WEB-?DLP?|WEBRip|WEB[\\s.\\-]*Rip|Blu-?Ray|BRRip|BDRip|HDRip|HDTC|PreDVD|DVDRip|CAMRip|HDCAM|HDTS|DDP?\\s*5\\.1|DD\\s*5\\.1|5\\.1|7\\.1|2\\.0|AAC(?:\\s*[25]\\.[01])?|AC3|EAC3|Atmos|TrueHD|DTS(?:-HD)?|FLAC|x264|x265|H\\.?264|H\\.?265|HEVC|AVC|10[\\s.\\-]*bit|8[\\s.\\-]*bit|ESubs?|E-?Sub|MSubs?|Subbed|Dubbed|Dual[\\s.\\-]*Audio|Multi[\\s.\\-]*Audio|Studio[\\s.\\-]*Dub|Uncut|Unrated|NF[\\s.\\-]*Series|NF[\\s.\\-]*Movie|Netflix|Amazon[\\s.\\-]*Prime|Prime[\\s.\\-]*Video|PrimeVideo|Disney\\+?\\s*Hotstar|Jio[\\s.\\-]*Hotstar|Hotstar|JioCinema|Zee5|SonyLIV|MX[\\s.\\-]*Player|Apple[\\s.\\-]*TV\\+?|Hoichoi|SunNXT|VegaMovies|HDHub4U|4kHDHub|Movies4u|MovieBox|CNCVerse|SkymoviesHD|Filmyzilla|Filmywap)\\b",
+    "\\b(?:480p|540p|720p|1080p|2160p|4K|8K|UHD|FHD|Full[\\s.\\-]*HD|WEB-?DLP?|WEBRip|WEB[\\s.\\-]*Rip|Blu-?Ray|BRRip|BDRip|HDRip|HDTC|PreDVD|DVDRip|CAMRip|HDCAM|HDTS|DDP?\\s*5\\.1|DD\\s*5\\.1|5\\.1|7\\.1|2\\.0|AAC(?:\\s*[25]\\.[01])?|AC3|EAC3|Atmos|TrueHD|DTS(?:-HD)?|FLAC|x264|x265|H\\.?264|H\\.?265|HEVC|AVC|10[\\s.\\-]*bit|8[\\s.\\-]*bit|ESubs?|E-?Sub|MSubs?|Subbed|Dubbed|Dual[\\s.\\-]*Audio|Multi[\\s.\\-]*Audio|Studio[\\s.\\-]*Dub|Uncut|Unrated|NF[\\s.\\-]*Series|NF[\\s.\\-]*Movie|Netflix|Amazon[\\s.\\-]*Prime|Prime[\\s.\\-]*Video|PrimeVideo|Disney\\+?\\s*Hotstar|Jio[\\s.\\-]*Hotstar|Hotstar|JioCinema|Zee5|SonyLIV|MX[\\s.\\-]*Player|Apple[\\s.\\-]*TV\\+?|Hoichoi|SunNXT|VegaMovies|HDHub4U|4kHDHub|Movies4u|MovieBox|CNCVerse|CNCStreams?|SkymoviesHD|Filmyzilla|Filmywap)\\b",
     RegexOption.IGNORE_CASE
 )
 private val SOFT_TOKEN_REGEX = Regex(

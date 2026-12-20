@@ -17,6 +17,45 @@ export const SyncCodeScreen = {
   async mount() {
     this.container = document.getElementById("account");
     ScreenUtils.show(this.container);
+    if (this.container) {
+      if (this.clickHandler) {
+        this.container.removeEventListener("click", this.clickHandler);
+      }
+      this.clickHandler = (event) => {
+        const target = event?.target?.closest?.("[data-action]");
+        if (!target || !this.container?.contains(target)) return;
+        const action = target.dataset.action || "";
+        if (action === "textInput") return;
+        event.preventDefault?.();
+        event.stopPropagation?.();
+        if (action === "cancelText") {
+          this.textDialog = false;
+          this.render();
+          return;
+        }
+        if (action === "saveText") {
+          const input = this.container.querySelector("[data-action='textInput']");
+          LocalStore.set(KEY, String(input?.value || "").trim());
+          this.textDialog = false;
+          this.render();
+          return;
+        }
+        if (action === "setCode") {
+          this.textDialog = true;
+          this.render();
+          return;
+        }
+        if (action === "clearCode") {
+          LocalStore.remove(KEY);
+          this.render();
+          return;
+        }
+        if (action === "back") {
+          Router.back();
+        }
+      };
+      this.container.addEventListener("click", this.clickHandler);
+    }
     this.render();
   },
 
@@ -140,6 +179,10 @@ export const SyncCodeScreen = {
   },
 
   cleanup() {
+    if (this.container && this.clickHandler) {
+      this.container.removeEventListener("click", this.clickHandler);
+      this.clickHandler = null;
+    }
     this.textDialog = false;
     ScreenUtils.hide(this.container);
   }
