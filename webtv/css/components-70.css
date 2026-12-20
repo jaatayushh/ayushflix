@@ -1883,7 +1883,35 @@
   }
 
   .party-screen-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
     margin-bottom: 18px;
+  }
+
+  .party-screen-header-copy {
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+
+  .party-back-btn {
+    width: 40px;
+    height: 40px;
+    flex-shrink: 0;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    background: rgba(255, 255, 255, 0.08);
+    color: #fff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+
+  .party-back-btn .material-icons {
+    font-size: 20px;
   }
 
   .party-screen-title {

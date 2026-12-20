@@ -95,15 +95,16 @@ function isWebsiteSidebarEnvironment() {
 }
 
 export function sidebarItems(layout = {}) {
-  let items = layout?.hideCalendar ? ROOT_SIDEBAR_ITEMS.filter((item) => item.action !== "gotoCalendar") : [...ROOT_SIDEBAR_ITEMS];
-  if (isWebsiteSidebarEnvironment() && !items.some((item) => item.action === WATCH_PARTY_SIDEBAR_ITEM.action)) {
-    const settingsIdx = items.findIndex((item) => item.action === "gotoSettings");
-    if (settingsIdx >= 0) {
-      items = [...items.slice(0, settingsIdx), WATCH_PARTY_SIDEBAR_ITEM, ...items.slice(settingsIdx)];
-    } else {
-      items = [...items, WATCH_PARTY_SIDEBAR_ITEM];
-    }
+  if (isWebsiteSidebarEnvironment()) {
+    const byAction = new Map(ROOT_SIDEBAR_ITEMS.map((item) => [item.action, item]));
+    return [
+      byAction.get("gotoHome"),
+      byAction.get("gotoSearch"),
+      WATCH_PARTY_SIDEBAR_ITEM,
+      byAction.get("gotoSettings")
+    ].filter(Boolean);
   }
+  const items = layout?.hideCalendar ? ROOT_SIDEBAR_ITEMS.filter((item) => item.action !== "gotoCalendar") : ROOT_SIDEBAR_ITEMS;
   if (String(layout?.discoverLocation || "in_search") !== "in_sidebar") {
     return items;
   }

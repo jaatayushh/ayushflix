@@ -182,8 +182,13 @@ export const PartyScreen = {
         ${backdrop ? `<div class="party-backdrop" style="background-image:url('${escapeHtml(backdrop).replace(/'/g, "%27")}')"></div><div class="party-backdrop-scrim"></div>` : ""}
         <div class="party-screen-content">
           <header class="party-screen-header">
-            <h1 class="party-screen-title">${escapeHtml(t("party_title"))}</h1>
-            <p class="party-screen-subtitle">${escapeHtml(subtitle)}</p>
+            <button type="button" class="party-back-btn focusable" data-focus-key="action:back" data-party-action="back" aria-label="${escapeHtml(t("action_back", [], "Back"))}">
+              <span class="material-icons" aria-hidden="true">arrow_back</span>
+            </button>
+            <div class="party-screen-header-copy">
+              <h1 class="party-screen-title">${escapeHtml(t("party_title"))}</h1>
+              <p class="party-screen-subtitle">${escapeHtml(subtitle)}</p>
+            </div>
           </header>
           <div class="party-screen-body">${body}</div>
         </div>
@@ -379,7 +384,12 @@ export const PartyScreen = {
       return;
     const token = this.mountToken;
     this.error = null;
-    const result = await PartyRepository.join(this.code);
+    let result = null;
+    try {
+      result = await PartyRepository.join(this.code);
+    } catch (_) {
+      result = PartyError.Network;
+    }
     if (token !== this.mountToken) return;
     const joinedParty = PartyRepository.getState().party;
     if (result == null && joinedParty) {
@@ -399,6 +409,10 @@ export const PartyScreen = {
 
   activate(node) {
     if (!node || node.classList?.contains?.("is-disabled") || node.disabled) return;
+    if (node.dataset.partyAction === "back") {
+      Router.back();
+      return;
+    }
     const key = node.dataset.partyKey;
     if (key) {
       if (key === "delete") this.changeCode(this.code.slice(0, -1));
