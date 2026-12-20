@@ -251,7 +251,7 @@ class AuthManager @Inject constructor(
                 if (signInError is CancellationException) throw signInError
                 val errText = buildString {
                     append(signInError.message.orEmpty())
-                    findCause<AuthHttpException>()?.let {
+                    signInError.findCause<AuthHttpException>()?.let {
                         append(' ')
                         append(it.statusCode)
                         append(' ')
