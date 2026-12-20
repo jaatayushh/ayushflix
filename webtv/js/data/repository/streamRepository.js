@@ -69,7 +69,7 @@ function filterGroupForWebsite(group) {
 
 function sanitizeStreamBrandText(value) {
   if (value == null) return value;
-  return String(value).replace(/cnc\s*verse(?:\s*bridge)?/gi, "Ayushflix");
+  return String(value).replace(/cnc\s*(?:verse(?:\s*bridge)?|streams?)/gi, "Ayushflix");
 }
 
 const STREAM_SOURCE_REQUEST_TIMEOUT_MS = 60_000;
@@ -451,7 +451,9 @@ class StreamRepository {
 
         // Source names are identities: the source chips compare them to the
         // stream's addonName, so both sides use the trimmed display name.
-        const addonName = String(addon.displayName || addon.name || "").trim();
+        const addonName = String(
+          sanitizeStreamBrandText(addon.displayName || addon.name || "")
+        ).trim();
         const group = {
           addonId: addon.id,
           addonBaseUrl: addon.baseUrl,
