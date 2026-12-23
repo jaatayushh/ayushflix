@@ -1675,16 +1675,52 @@
     gap: 8px;
   }
 
+  .player-controls-overlay:not(.hidden):not(.modal-blocked) {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .player-controls-overlay.hidden,
+  .player-controls-overlay.modal-blocked {
+    opacity: 0;
+    pointer-events: none;
+  }
+
   .player-control-buttons {
+    display: flex;
+    align-items: center;
+    width: 100%;
     max-width: 100%;
     overflow-x: auto;
+    overflow-y: hidden;
     -webkit-overflow-scrolling: touch;
-    gap: 4px;
+    gap: 6px;
+    min-height: 44px;
+    pointer-events: auto;
+  }
+
+  .player-control-btn {
+    flex: 0 0 auto;
+    width: 44px;
+    min-width: 44px;
+    height: 44px;
+    pointer-events: auto;
+    cursor: pointer;
+    touch-action: manipulation;
   }
 
   .player-time-label {
     font-size: 12px;
     white-space: nowrap;
+  }
+
+  .player-subtitle-modal.hidden,
+  .player-audio-modal.hidden,
+  .player-speed-modal.hidden,
+  .player-sources-panel.hidden,
+  .player-episode-panel.hidden {
+    display: none !important;
+    pointer-events: none !important;
   }
 
   .player-subtitle-modal,
