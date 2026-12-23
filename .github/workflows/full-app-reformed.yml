@@ -164,14 +164,18 @@ jobs:
           ./gradlew --stop || true
           sleep 3
           if (( ${NUVIO_MACOS_MEM_GB:-8} <= 8 )); then
-            export NUVIO_GRADLE_JVMARGS="-Xmx5120M -Dfile.encoding=UTF-8 -XX:MaxMetaspaceSize=768m -XX:+UseG1GC"
-            export GRADLE_OPTS="-Xmx5120M -Dfile.encoding=UTF-8"
-            export KOTLIN_DAEMON_JVMARGS="-Xmx512M"
-            sed -i '' \
-              -e "s/org\.gradle\.jvmargs=.*/org.gradle.jvmargs=-Xmx5120M -Dfile.encoding=UTF-8 -XX:MaxMetaspaceSize=768m -XX:+UseG1GC/" \
-              -e "s/kotlin\.daemon\.jvmargs=.*/kotlin.daemon.jvmargs=-Xmx512M/" \
-              gradle.properties
+            link_xmx="6144M"
+          else
+            link_xmx="8192M"
           fi
+          export NUVIO_GRADLE_JVMARGS="-Xmx${link_xmx} -Dfile.encoding=UTF-8 -XX:MaxMetaspaceSize=768m -XX:+UseG1GC"
+          export GRADLE_OPTS="-Xmx${link_xmx} -Dfile.encoding=UTF-8"
+          export KOTLIN_DAEMON_JVMARGS="-Xmx512M"
+          sed -i '' \
+            -e "s/org\.gradle\.jvmargs=.*/org.gradle.jvmargs=-Xmx${link_xmx} -Dfile.encoding=UTF-8 -XX:MaxMetaspaceSize=768m -XX:+UseG1GC/" \
+            -e "s/kotlin\.daemon\.jvmargs=.*/kotlin.daemon.jvmargs=-Xmx512M/" \
+            -e "s/kotlin\.native\.jvmArgs=.*/kotlin.native.jvmArgs=-Xmx${link_xmx} -XX:+UseG1GC/" \
+            gradle.properties
           NUVIO_IOS_DISTRIBUTION=full ./gradlew :composeApp:linkReleaseFrameworkIosArm64 --no-daemon --no-configuration-cache --max-workers=1
           ./gradlew --stop || true
           sleep 3
@@ -204,7 +208,7 @@ jobs:
     name: Android TV APK
     if: ${{ !(github.event_name == 'push' && contains(github.event.head_commit.message, '[only-linux]')) }}
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 90
     steps:
       - name: Check out source
         uses: actions/checkout@v6

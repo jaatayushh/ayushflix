@@ -1700,6 +1700,10 @@
     max-height: 78dvh;
     padding: 16px;
     border-radius: 18px;
+    z-index: 120;
+    pointer-events: auto;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
     background: var(--player-background-elevated, #1a1a1a);
   }
 
@@ -1782,15 +1786,28 @@
     gap: 12px;
     overflow-y: auto;
     min-height: 0;
+    pointer-events: auto;
+    -webkit-overflow-scrolling: touch;
   }
 
   .player-subtitle-rail-heading {
     display: none;
   }
 
-  .player-dialog-item {
+  .player-dialog-item,
+  .player-audio-control-card {
     min-height: 48px;
-    padding: 8px 12px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    pointer-events: auto;
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    flex-shrink: 0;
+  }
+
+  .player-dialog-item * {
+    pointer-events: none;
   }
 
   .player-dialog-item-main {

@@ -32,11 +32,7 @@ export const ExperienceModeSelectionScreen = {
   async mount() {
     this.container = document.getElementById("experienceModeSelection");
     this.step = "mode";
-    ScreenUtils.show(this.container);
-    this.render();
-    this.onClickBound = this.onClick.bind(this);
-    this.container.addEventListener("click", this.onClickBound);
-    ScreenUtils.setInitialFocus(this.container);
+    await this.chooseMode("ESSENTIAL");
   },
 
   render() {

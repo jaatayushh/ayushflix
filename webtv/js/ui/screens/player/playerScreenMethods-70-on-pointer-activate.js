@@ -139,17 +139,38 @@ export function createPlayerScreenMethods70() {
 
       const subtitleNode = target.closest?.("[data-subtitle-rail]");
       if (subtitleNode && this.subtitleDialogVisible) {
+        event?.preventDefault?.();
+        event?.stopPropagation?.();
+        const rail = String(subtitleNode.dataset.subtitleRail || "language");
+        const clickedIndex = Number(subtitleNode.dataset.subtitleIndex);
+        this.subtitleFocusedRail = rail;
+        if (rail === "language" && Number.isFinite(clickedIndex)) {
+          this.subtitleLanguageRailIndex = clickedIndex;
+          const langItem = this.getSubtitleLanguageRailItems?.()[clickedIndex];
+          if (langItem?.key) {
+            this.subtitleFocusedLanguageKey = langItem.key;
+            this.syncSubtitleOptionIndexForFocusedLanguage?.();
+          }
+        } else if (rail === "options" && Number.isFinite(clickedIndex)) {
+          this.subtitleOptionRailIndex = clickedIndex;
+        } else if (Number.isFinite(clickedIndex)) {
+          this.subtitleStyleRailIndex = clickedIndex;
+        }
         return this.handleSubtitleDialogKey({ keyCode: 13 });
       }
 
       const audioStep = target.closest?.("[data-audio-step]");
       if (audioStep && this.audioDialogVisible) {
+        event?.preventDefault?.();
+        event?.stopPropagation?.();
         this.activateAudioControl(Number(audioStep.dataset.audioStep || 1));
         return true;
       }
 
       const audioNode = target.closest?.("[data-audio-column]");
       if (audioNode && this.audioDialogVisible) {
+        event?.preventDefault?.();
+        event?.stopPropagation?.();
         const col = String(audioNode.dataset.audioColumn || "tracks");
         const clickedIndex = Number(audioNode.dataset.audioIndex);
         this.audioFocusedColumn = col;
