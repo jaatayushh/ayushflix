@@ -97,7 +97,7 @@ data class TvLoginExchangeResult(
 @Serializable
 data class SupabaseWatchProgress(
     val id: String? = null,
-    @SerialName("user_id") val userId: String,
+    @SerialName("user_id") val userId: String? = null,
     @SerialName("content_id") val contentId: String,
     @SerialName("content_type") val contentType: String,
     @SerialName("video_id") val videoId: String,

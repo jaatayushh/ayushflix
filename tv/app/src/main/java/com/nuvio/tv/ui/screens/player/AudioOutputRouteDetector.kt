@@ -31,6 +31,7 @@ internal data class AudioOutputRoute(
 internal object AudioOutputRouteDetector {
     @SuppressLint("NewApi")
     fun detect(context: Context): AudioOutputRoute? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return null
         val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
             ?: return null
 
@@ -96,6 +97,7 @@ internal object AudioOutputRouteDetector {
     @SuppressLint("NewApi")
     fun isUsbMediaOutput(context: Context, route: AudioOutputRoute?): Boolean {
         if (route?.isUsb == true) return true
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return false
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) return false
         val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
             ?: return false
