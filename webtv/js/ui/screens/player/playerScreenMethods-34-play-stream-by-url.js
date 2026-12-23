@@ -173,6 +173,9 @@ export function createPlayerScreenMethods34() {
               : rememberedSeconds > 1
                 ? rememberedSeconds
                 : recoveryPositionSeconds;
+          const hasLiveOrRememberedPosition =
+            (Number.isFinite(currentSeconds) && currentSeconds > 1) ||
+            rememberedSeconds > 1;
           const hasUsefulCurrentPosition = Number.isFinite(effectiveCurrent) && effectiveCurrent > 1;
           // A clock below one second is the start of the reopened stream, not a
           // resume target: keep the position captured before the retry delay.
@@ -183,7 +186,7 @@ export function createPlayerScreenMethods34() {
             this.pendingPlaybackRestore &&
             (Number(this.pendingPlaybackRestore.timeSeconds || 0) > 1 || Number(this.pendingPlaybackRestore.progressPercent || 0) > 0)
           );
-          if (!(hasExistingResumeRestore && !hasUsefulCurrentPosition)) {
+          if (!(hasExistingResumeRestore && !hasLiveOrRememberedPosition)) {
             this.pendingPlaybackRestore = {
               timeSeconds: Number.isFinite(restoreTimeSeconds) ? restoreTimeSeconds : 0,
               paused: Boolean(this.paused || (!usingAvPlay && video?.paused)),
