@@ -99,7 +99,7 @@ jobs:
 
   mobile-ios:
     name: Mobile iOS IPA
-    if: ${{ !(github.event_name == 'push' && contains(github.event.head_commit.message, '[only-linux]')) }}
+    if: ${{ github.event_name == 'workflow_dispatch' }}
     runs-on: macos-26
     timeout-minutes: 60
     env:
@@ -766,7 +766,7 @@ jobs:
 
   smarttv-installer-ios:
     name: Smart TV Installer (iOS IPA)
-    if: ${{ !(github.event_name == 'push' && contains(github.event.head_commit.message, '[only-linux]')) }}
+    if: ${{ github.event_name == 'workflow_dispatch' }}
     runs-on: macos-26
     timeout-minutes: 30
     env:
@@ -805,7 +805,7 @@ jobs:
 
   publish-release:
     name: Publish 3.5.0 (Ayushflix 3.5.0)
-    if: ${{ !cancelled() && (((github.event_name == 'push' && contains(github.event.head_commit.message, '[only-linux]')) && needs.desktop-linux.result == 'success') || (!(github.event_name == 'push' && contains(github.event.head_commit.message, '[only-linux]')) && needs.mobile-android.result == 'success' && needs.tv-android.result == 'success' && needs.webtv-packages.result == 'success' && needs.smarttv-installer-desktop.result == 'success' && needs.smarttv-installer-android.result == 'success' && needs.smarttv-installer-ios.result == 'success')) }}
+    if: ${{ !cancelled() && (((github.event_name == 'push' && contains(github.event.head_commit.message, '[only-linux]')) && needs.desktop-linux.result == 'success') || (!(github.event_name == 'push' && contains(github.event.head_commit.message, '[only-linux]')) && needs.mobile-android.result == 'success' && needs.tv-android.result == 'success' && needs.webtv-packages.result == 'success' && needs.smarttv-installer-desktop.result == 'success' && needs.smarttv-installer-android.result == 'success' && (needs.smarttv-installer-ios.result == 'success' || needs.smarttv-installer-ios.result == 'skipped'))) }}
     needs:
       - mobile-android
       - mobile-ios
