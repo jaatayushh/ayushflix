@@ -64,7 +64,14 @@ jobs:
 
       - name: Build Mobile full release APKs
         working-directory: mobile
-        run: ./gradlew :androidApp:assembleFullRelease -Pnuvio.app.versionName=3.6.0 --no-daemon --stacktrace
+        run: |
+          set -euo pipefail
+          # ubuntu-latest runners have 16 GB RAM; cap Gradle + Kotlin daemon heaps so a cold compile does not get OOM-killed
+          sed -i \
+            -e 's/^kotlin\.daemon\.jvmargs=.*/kotlin.daemon.jvmargs=-Xmx4096M -XX:+UseG1GC/' \
+            -e 's/^org\.gradle\.jvmargs=.*/org.gradle.jvmargs=-Xmx4096M -Dfile.encoding=UTF-8 -XX:MaxMetaspaceSize=1024m -XX:+UseG1GC/' \
+            gradle.properties
+          ./gradlew :androidApp:assembleFullRelease -Pnuvio.app.versionName=3.6.0 --no-daemon --max-workers=2 --stacktrace
 
       - name: Stage Mobile APK artifacts
         run: |
