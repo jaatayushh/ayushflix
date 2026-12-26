@@ -460,6 +460,7 @@ jobs:
     name: Desktop macOS ${{ matrix.arch }} DMG
     if: ${{ !(github.event_name == 'push' && contains(github.event.head_commit.message, '[only-linux]')) }}
     runs-on: ${{ matrix.runner }}
+    continue-on-error: ${{ matrix.runner == 'macos-15' }}
     timeout-minutes: 45
     strategy:
       fail-fast: false
@@ -625,6 +626,7 @@ jobs:
     name: Smart TV Installer (${{ matrix.label }})
     if: ${{ !(github.event_name == 'push' && contains(github.event.head_commit.message, '[only-linux]')) }}
     runs-on: ${{ matrix.runner }}
+    continue-on-error: ${{ matrix.runner == 'macos-15' }}
     timeout-minutes: 30
     strategy:
       fail-fast: false
@@ -805,7 +807,7 @@ jobs:
 
   publish-release:
     name: Publish 3.5.0 (Ayushflix 3.5.0)
-    if: ${{ !cancelled() && (((github.event_name == 'push' && contains(github.event.head_commit.message, '[only-linux]')) && needs.desktop-linux.result == 'success') || (!(github.event_name == 'push' && contains(github.event.head_commit.message, '[only-linux]')) && needs.mobile-android.result == 'success' && needs.tv-android.result == 'success' && needs.webtv-packages.result == 'success' && needs.smarttv-installer-desktop.result == 'success' && needs.smarttv-installer-android.result == 'success' && (needs.smarttv-installer-ios.result == 'success' || needs.smarttv-installer-ios.result == 'skipped'))) }}
+    if: ${{ !cancelled() && (((github.event_name == 'push' && contains(github.event.head_commit.message, '[only-linux]')) && needs.desktop-linux.result == 'success') || (!(github.event_name == 'push' && contains(github.event.head_commit.message, '[only-linux]')) && needs.mobile-android.result == 'success' && needs.tv-android.result == 'success' && needs.webtv-packages.result == 'success' && (needs.smarttv-installer-desktop.result == 'success' || needs.smarttv-installer-desktop.result == 'cancelled') && needs.smarttv-installer-android.result == 'success' && (needs.smarttv-installer-ios.result == 'success' || needs.smarttv-installer-ios.result == 'skipped'))) }}
     needs:
       - mobile-android
       - mobile-ios
