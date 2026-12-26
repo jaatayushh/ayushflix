@@ -640,10 +640,6 @@ jobs:
             target: linux
             runner: ubuntu-latest
             arch: x64
-          - label: macOS arm64
-            target: mac
-            runner: macos-15
-            arch: arm64
           - label: macOS x64
             target: mac
             runner: macos-15-intel
@@ -708,6 +704,50 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: ayushflix-smarttv-installer-${{ matrix.target }}-${{ matrix.arch }}
+          path: smarttv-installer/dist-stage/*
+          if-no-files-found: error
+
+  smarttv-installer-mac-arm64:
+    name: Smart TV Installer (macOS arm64)
+    if: ${{ !(github.event_name == 'push' && contains(github.event.head_commit.message, '[only-linux]')) }}
+    runs-on: macos-15
+    continue-on-error: true
+    timeout-minutes: 30
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v6
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: smarttv-installer/package-lock.json
+
+      - name: Install and test Smart TV Installer
+        working-directory: smarttv-installer
+        run: |
+          npm ci
+          npm test
+
+      - name: Build macOS arm64 Installer Zip
+        working-directory: smarttv-installer
+        run: |
+          set -euo pipefail
+          npm run dist:mac -- --arm64
+          mkdir -p dist-stage
+          app_path=""
+          while IFS= read -r -d '' candidate; do
+            app_path="$candidate"
+            break
+          done < <(find dist -maxdepth 3 -type d -name "*.app" -print0)
+          if [[ -z "${app_path}" ]]; then echo "Expected macOS .app bundle was not built" >&2; exit 1; fi
+          ditto -c -k --sequesterRsrc --keepParent "${app_path}" "dist-stage/AyushflixTVSmart-Installer-3.5.0-macOS-arm64.zip"
+
+      - name: Upload Smart TV Installer artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: ayushflix-smarttv-installer-mac-arm64
           path: smarttv-installer/dist-stage/*
           if-no-files-found: error
 
@@ -807,7 +847,7 @@ jobs:
 
   publish-release:
     name: Publish 3.5.0 (Ayushflix 3.5.0)
-    if: ${{ !cancelled() && (((github.event_name == 'push' && contains(github.event.head_commit.message, '[only-linux]')) && needs.desktop-linux.result == 'success') || (!(github.event_name == 'push' && contains(github.event.head_commit.message, '[only-linux]')) && needs.mobile-android.result == 'success' && needs.tv-android.result == 'success' && needs.webtv-packages.result == 'success' && (needs.smarttv-installer-desktop.result == 'success' || needs.smarttv-installer-desktop.result == 'cancelled') && needs.smarttv-installer-android.result == 'success' && (needs.smarttv-installer-ios.result == 'success' || needs.smarttv-installer-ios.result == 'skipped'))) }}
+    if: ${{ !cancelled() && (((github.event_name == 'push' && contains(github.event.head_commit.message, '[only-linux]')) && needs.desktop-linux.result == 'success') || (!(github.event_name == 'push' && contains(github.event.head_commit.message, '[only-linux]')) && needs.mobile-android.result == 'success' && needs.tv-android.result == 'success' && needs.webtv-packages.result == 'success' && needs.smarttv-installer-desktop.result == 'success' && needs.smarttv-installer-android.result == 'success' && (needs.smarttv-installer-ios.result == 'success' || needs.smarttv-installer-ios.result == 'skipped'))) }}
     needs:
       - mobile-android
       - mobile-ios
@@ -817,6 +857,7 @@ jobs:
       - desktop-macos
       - desktop-linux
       - smarttv-installer-desktop
+      - smarttv-installer-mac-arm64
       - smarttv-installer-android
       - smarttv-installer-ios
     runs-on: ubuntu-latest
