@@ -13,9 +13,9 @@ import kotlinx.serialization.json.longOrNull
 
 object StreamParser {
     private val json = Json { ignoreUnknownKeys = true }
-    private val brandRegex = Regex("""(?i)cnc\s*verse(?:\s*bridge)?""")
+    private val brandRegex = Regex("""(?i)cnc\s*(?:verse(?:\s*bridge)?|streams?)""")
 
-    private fun cleanBrand(value: String?): String? =
+    internal fun cleanBrand(value: String?): String? =
         value?.let { brandRegex.replace(it, "Ayushflix") }
 
     fun parse(

@@ -215,8 +215,9 @@ object StreamsRepository {
                 val manifest = addon.manifest ?: return@mapNotNull null
                 if (!manifest.supportsStream(type, videoId)) return@mapNotNull null
 
+                val rawAddonName = addon.displayTitle.ifBlank { manifest.name }
                 InstalledStreamAddonTarget(
-                    addonName = addon.displayTitle.ifBlank { manifest.name },
+                    addonName = StreamParser.cleanBrand(rawAddonName) ?: rawAddonName,
                     addonId = addon.streamAddonInstanceId(manifest.id),
                     manifest = manifest,
                     manifestUrl = addon.manifestUrl,

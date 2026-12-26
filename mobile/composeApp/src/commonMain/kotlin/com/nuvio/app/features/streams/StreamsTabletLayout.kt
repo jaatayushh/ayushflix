@@ -351,7 +351,9 @@ private fun ActiveScrapersStatusBlock(
     modifier: Modifier = Modifier,
 ) {
     val activeScrapers = remember(groups) {
-        groups.filter { it.isLoading }.map { it.addonName }.distinct()
+        groups.filter { it.isLoading }
+            .map { StreamParser.cleanBrand(it.addonName) ?: it.addonName }
+            .distinct()
     }
     if (activeScrapers.isEmpty()) return
 
