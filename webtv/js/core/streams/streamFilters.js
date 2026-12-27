@@ -46,6 +46,12 @@ export function isPromotionalOrDonationStream(stream = {}) {
 const WEBSITE_ALLOWED_SOURCE_PATTERN =
   /\b(?:netflix|nflx|nf|prime\s*video|amazon\s*prime|amzn|prime)\b/i;
 
+const WEBSITE_ALLOWED_BINGE_GROUP_PATTERN =
+  /\b(?:netflix|nflx|prime[\s_-]*video|amazon[\s_-]*prime|prime)\b/i;
+
+const WEBSITE_ALLOWED_URL_PATTERN =
+  /(?:\/hls\/(?:nf|pv|prime|netflix)\/|net\d+\.cc|prime(?:video)?)/i;
+
 export function isWebsiteAllowedStream(stream = {}) {
   const fields = [
     stream?.name,
@@ -64,10 +70,31 @@ export function isWebsiteAllowedStream(stream = {}) {
   ]
     .filter(Boolean)
     .join(" ");
-  if (!fields) {
-    return false;
+  if (fields && WEBSITE_ALLOWED_SOURCE_PATTERN.test(fields)) {
+    return true;
   }
-  return WEBSITE_ALLOWED_SOURCE_PATTERN.test(fields);
+  const bingeGroup = [
+    stream?.behaviorHints?.bingeGroup,
+    stream?.raw?.behaviorHints?.bingeGroup
+  ]
+    .filter(Boolean)
+    .join(" ");
+  if (bingeGroup && WEBSITE_ALLOWED_BINGE_GROUP_PATTERN.test(bingeGroup)) {
+    return true;
+  }
+  const rawUrl = String(stream?.url || stream?.raw?.url || "").trim();
+  if (rawUrl) {
+    let decodedUrl = rawUrl;
+    try {
+      decodedUrl = decodeURIComponent(rawUrl);
+    } catch (_err) {
+      // ignore malformed percent encoding
+    }
+    if (WEBSITE_ALLOWED_URL_PATTERN.test(decodedUrl)) {
+      return true;
+    }
+  }
+  return false;
 }
 
 const QUALITY_PATTERNS = [
