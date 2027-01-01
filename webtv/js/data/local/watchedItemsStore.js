@@ -104,7 +104,13 @@ function loadWatchedItems() {
 }
 
 function writeWatchedItems(items) {
-  LocalStore.set(WATCHED_ITEMS_KEY, items);
+  // Reading fills the empty fields back in, and without them a row takes about half the space.
+  LocalStore.set(
+    WATCHED_ITEMS_KEY,
+    items.map((item) =>
+      Object.fromEntries(Object.entries(item).filter(([, value]) => value != null))
+    )
+  );
   listAllCacheRaw = null;
   listAllCacheValue = null;
 }
@@ -131,7 +137,7 @@ export const WatchedItemsStore = {
       ...this.listAll().filter(
         (entry) => !(String(entry.profileId || "1") === pid && watchedItemKey(entry) === key)
       )
-    ]).slice(0, 5000);
+    ]).slice(0, 15000);
     writeWatchedItems(next);
   },
 
@@ -149,7 +155,7 @@ export const WatchedItemsStore = {
       ...this.listAll().filter(
         (entry) => String(entry.profileId || "1") !== pid || !keys.has(watchedItemKey(entry))
       )
-    ]).slice(0, 5000);
+    ]).slice(0, 15000);
     writeWatchedItems(next);
   },
 

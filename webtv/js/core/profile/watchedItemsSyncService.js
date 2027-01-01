@@ -252,7 +252,7 @@ export const WatchedItemsSyncService = {
         lastPullStatus = "skipped";
         return [];
       }
-      localItems = await watchedItemsRepository.getAll(5000, resolvedProfileId);
+      localItems = await watchedItemsRepository.getAll(Infinity, resolvedProfileId);
       const lastSuccessfulPushAt = Number(
         watchedStateForProfile(resolvedProfileId).lastSuccessfulPushAt || 0
       );

@@ -46,8 +46,12 @@ internal fun parseEpisodeReleaseInstant(
 ): Instant? {
     val value = raw?.trim()?.takeIf { it.isNotEmpty() } ?: return null
 
-    return parseExplicitReleaseInstant(value)
-        ?: runCatching { LocalDateTime.parse(value).atZone(zoneId).toInstant() }.getOrNull()
+    // A yyyy-MM-dd value is too short to include an ISO time.
+    val timestamp = if (value.length == 10) null else {
+        parseExplicitReleaseInstant(value)
+            ?: runCatching { LocalDateTime.parse(value).atZone(zoneId).toInstant() }.getOrNull()
+    }
+    return timestamp
         ?: runCatching { LocalDate.parse(value).atStartOfDay(ZoneOffset.UTC).toInstant() }.getOrNull()
         ?: parseEmbeddedReleaseDate(value)?.atStartOfDay(ZoneOffset.UTC)?.toInstant()
 }

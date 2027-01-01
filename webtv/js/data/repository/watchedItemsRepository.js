@@ -681,7 +681,8 @@ class WatchedItemsRepository {
         limit
       );
     }
-    if (!shouldUseSimkl()) return local.slice(0, limit);
+    // Android reads the whole Nuvio history: a cut one shows watched episodes as unwatched.
+    if (!shouldUseSimkl()) return local;
     const remote = await SimklSyncService.getWatchedItems().catch(() => []);
     const remoteKeys = new Set(remote.flatMap(watchedIdentityKeys));
     return limitWatchedItems(
