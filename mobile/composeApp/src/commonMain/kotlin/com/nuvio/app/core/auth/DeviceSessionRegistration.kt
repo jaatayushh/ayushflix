@@ -54,7 +54,15 @@ object DeviceSessionRegistration {
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Throwable) {
-                log.w(error) { "Device session registration failed" }
+                val msg = error.message.orEmpty()
+                if (msg.contains("PGRST202", ignoreCase = true) ||
+                    msg.contains("register_current_device", ignoreCase = true)
+                ) {
+                    lastRegistration = TimeSource.Monotonic.markNow()
+                    log.d { "Skipping device registration: RPC not deployed on backend" }
+                } else {
+                    log.w(error) { "Device session registration failed" }
+                }
                 false
             }
         }

@@ -308,15 +308,31 @@ object NuvioExoPlayerPerformanceHelper {
                 .setBackBuffer(resolvedBackBufferMs, true)
                 .build()
         } else {
+            val targetBytes = computeLowRamTargetBufferBytes(context)
+            val isLowRam = targetBytes <= 32 * 1024 * 1024
             DefaultLoadControl.Builder()
-                .setTargetBufferBytes(100 * 1024 * 1024)
+                .setTargetBufferBytes(targetBytes)
                 .setBufferDurationsMs(
                     DefaultLoadControl.DEFAULT_MIN_BUFFER_MS,
-                    70_000,
+                    if (isLowRam) 30_000 else 70_000,
                     DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_MS,
                     5_000
                 )
+                .setPrioritizeTimeOverSizeThresholds(false)
                 .build()
+        }
+    }
+
+    internal fun computeLowRamTargetBufferBytes(context: Context?): Int {
+        val am = context?.getSystemService(Context.ACTIVITY_SERVICE) as? android.app.ActivityManager
+            ?: return 32 * 1024 * 1024
+        val memInfo = android.app.ActivityManager.MemoryInfo()
+        am.getMemoryInfo(memInfo)
+        val totalMb = memInfo.totalMem / (1024L * 1024L)
+        return when {
+            am.isLowRamDevice || totalMb <= 1280L -> 16 * 1024 * 1024
+            totalMb <= 2300L -> 32 * 1024 * 1024
+            else -> 100 * 1024 * 1024
         }
     }
 

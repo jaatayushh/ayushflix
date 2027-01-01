@@ -622,7 +622,17 @@ internal fun PlayerRuntimeController.initializePlayer(
                     "BUFFER_GATE: engine=exo-stock master=off; DefaultLoadControl " +
                             "(1.5s back buffer, no VOD cache) host=${url.safeHost()}"
                 )
+                val stockTargetBytes = NuvioExoPlayerPerformanceHelper.computeLowRamTargetBufferBytes(context)
+                val isLowRamStock = stockTargetBytes <= 32 * 1024 * 1024
                 DefaultLoadControl.Builder()
+                    .setTargetBufferBytes(stockTargetBytes)
+                    .setBufferDurationsMs(
+                        DefaultLoadControl.DEFAULT_MIN_BUFFER_MS,
+                        if (isLowRamStock) 30_000 else DefaultLoadControl.DEFAULT_MAX_BUFFER_MS,
+                        DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_MS,
+                        DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS
+                    )
+                    .setPrioritizeTimeOverSizeThresholds(false)
                     .setBackBuffer(1_500, /* retainBackBufferFromKeyframe = */ true)
                     .build()
             }

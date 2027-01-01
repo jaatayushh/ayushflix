@@ -264,13 +264,40 @@ export function createPlayerControllerMethods08() {
       } catch (_) {
         // Ignore unsupported AVPlay header properties.
       }
+      // Enable 4K hardware decoding mode on Samsung Tizen TVs so 2160p/4K
+      // streams do not crash or fail on models defaulting to a 1080p surface.
+      if (Platform.isTizen()) {
+        try {
+          avplay.setStreamingProperty("SET_MODE_4K", "TRUE");
+        } catch (_) {
+          // Ignore on non-4K Tizen models that do not support SET_MODE_4K.
+        }
+      }
     },
     configureAvPlayBuffering() {
       const avplay = this.getAvPlay();
-      if (!avplay || Platform.isTizen()) {
-        // Match Stremio's Tizen AVPlay path: leave buffering thresholds and the
-        // timeout to Samsung's model-specific defaults. Small fixed buffers can
-        // make high-bitrate REMUX playback repeatedly drain and resume.
+      if (!avplay) {
+        return;
+      }
+
+      if (Platform.isTizen()) {
+        // Use generous Tizen buffer thresholds so 1080p/4K streams do not
+        // drain, stutter, and rebuffer repeatedly on variable networks.
+        try {
+          avplay.setBufferingParam?.("PLAYER_BUFFER_FOR_PLAY", "PLAYER_BUFFER_SIZE_IN_SECOND", 5);
+        } catch (_) {
+          // Older firmware can reject custom buffering parameters.
+        }
+        try {
+          avplay.setBufferingParam?.("PLAYER_BUFFER_FOR_RESUME", "PLAYER_BUFFER_SIZE_IN_SECOND", 10);
+        } catch (_) {
+          // Keep AVPlay's default resume buffer when unsupported.
+        }
+        try {
+          avplay.setTimeoutForBuffering?.(20);
+        } catch (_) {
+          // Keep AVPlay's default timeout when unsupported.
+        }
         return;
       }
 

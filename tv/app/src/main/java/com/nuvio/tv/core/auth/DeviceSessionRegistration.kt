@@ -90,7 +90,15 @@ class DeviceSessionRegistration @Inject constructor(
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Throwable) {
-                Log.w(TAG, "Device session registration failed", error)
+                val msg = error.message.orEmpty()
+                if (msg.contains("PGRST202", ignoreCase = true) ||
+                    msg.contains("register_current_device", ignoreCase = true)
+                ) {
+                    lastRegistrationAtMs = SystemClock.elapsedRealtime()
+                    Log.d(TAG, "Skipping device registration: RPC not deployed on backend")
+                } else {
+                    Log.w(TAG, "Device session registration failed", error)
+                }
                 false
             }
         }
