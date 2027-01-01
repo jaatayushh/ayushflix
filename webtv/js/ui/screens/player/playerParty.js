@@ -718,11 +718,10 @@ export function createPlayerPartyMethods() {
       if (sync.seekLandingPending && sync.seekRequestedMs != null) {
         const sinceSeek = now - sync.lastSeek;
         if (sinceSeek >= 500 && sinceSeek <= SEEK_SETTLE_MS) {
-          const landing = positionMs - sync.seekRequestedMs;
-          if (Math.abs(landing) < MAX_SEEK_LEAD_MS) {
-            sync.seekLeadMs = Math.min(MAX_SEEK_LEAD_MS, Math.max(0, sync.seekLeadMs - landing));
-            sync.seekLandingPending = false;
-          }
+          // Do not ratchet seekLeadMs forward on late/buffering settles;
+          // that caused Watch Party playback to jump ahead on its own.
+          sync.seekLeadMs = 0;
+          sync.seekLandingPending = false;
         } else if (sinceSeek > SEEK_SETTLE_MS) {
           sync.seekLandingPending = false;
         }

@@ -451,7 +451,9 @@ internal fun PlayerScreenRuntime.BindPartyEffects() {
             val drift = snapshot.positionMs - expected
             if (measureSeekLead && !playback.paused) {
                 measureSeekLead = false
-                if (abs(drift) < MAX_SEEK_LEAD_MS) seekLeadMs = (seekLeadMs - drift).coerceIn(0L, MAX_SEEK_LEAD_MS)
+                // Do not ratchet seekLeadMs forward on late/buffering settles;
+                // that caused Watch Party playback to jump ahead on its own.
+                seekLeadMs = 0L
             }
             when (val correction = PartySync.correction(snapshot.positionMs, expected, playback, partyRateNudge != null)) {
                 is PartyCorrection.Seek -> {

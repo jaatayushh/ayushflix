@@ -352,7 +352,7 @@ export function createPartyRepository({
       socket = socket || createSocket();
       channel = socket.channel(`watch-party:${party.id}`, {
         presenceKey: party.memberId,
-        isPrivate: true
+        isPrivate: false
       });
       channelCleanup = [
         channel.onBroadcast((event, payload) => {

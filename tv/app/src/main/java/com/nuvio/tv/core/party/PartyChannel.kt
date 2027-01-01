@@ -139,7 +139,7 @@ internal class PartyChannel(
         }
 
         val created = realtime.channel("watch-party:$partyId") {
-            isPrivate = true
+            isPrivate = false
             broadcast {
                 receiveOwnBroadcasts = false
                 acknowledgeBroadcasts = false

@@ -199,7 +199,7 @@ internal class PartyChannel(
         }
 
         val created = SupabaseProvider.client.channel("watch-party:$partyId") {
-            isPrivate = true
+            isPrivate = false
             broadcast {
                 receiveOwnBroadcasts = false
                 acknowledgeBroadcasts = false

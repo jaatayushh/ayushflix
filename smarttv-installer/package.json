@@ -1,6 +1,6 @@
 {
   "name": "ayushflix-tv-installer",
-  "version": "3.6.0",
+  "version": "3.7.0",
   "private": true,
   "description": "Desktop installer for Ayushflix TV webOS and Samsung Tizen builds.",
   "author": "Ayush",

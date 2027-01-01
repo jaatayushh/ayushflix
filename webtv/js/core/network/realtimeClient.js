@@ -49,7 +49,7 @@ function presenceStates(value) {
 }
 
 export class RealtimeChannel {
-  constructor(socket, topic, { presenceKey = "", isPrivate = true } = {}) {
+  constructor(socket, topic, { presenceKey = "", isPrivate = false } = {}) {
     this.socket = socket;
     this.topic = `realtime:${topic}`;
     this.presenceKey = presenceKey;
