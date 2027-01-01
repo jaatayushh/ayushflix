@@ -130,6 +130,7 @@ function createScreen({
     },
     selectOlderNextUpItems: (items = [], seedContentIds = new Set()) =>
       (items || []).filter((item) => seedContentIds.has(item.contentId)),
+    withoutAdvancedNextUpCards: (items = []) => items,
     stabilizeImmediateContinueWatchingItems: ({ rawItems = [] }) => rawItems,
     selectContinueWatchingDisplayItems: (items) => items,
     splitNextUpCandidates: splitCandidates,

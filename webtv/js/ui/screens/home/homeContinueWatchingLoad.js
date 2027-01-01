@@ -1,5 +1,10 @@
 import * as internals from "./homeScreenContext.js";
-import { mergeOlderNextUpItems, selectOlderNextUpItems, stabilizeImmediateContinueWatchingItems } from "./continueWatchingStability.js";
+import {
+  mergeOlderNextUpItems,
+  selectOlderNextUpItems,
+  stabilizeImmediateContinueWatchingItems,
+  withoutAdvancedNextUpCards
+} from "./continueWatchingStability.js";
 import { selectContinueWatchingDisplayItems } from "./homeScreenHelpers-09-normalize-continue-watching-item.js";
 import { splitNextUpCandidates, startHomeOlderNextUpPass } from "./homeOlderNextUpPass.js";
 import { TraktSettingsStore } from "../../../data/local/traktSettingsStore.js";
@@ -131,7 +136,7 @@ export function startHomeContinueWatchingLoad(context) {
       // Android keeps previously discovered older cards until their seed changes,
       // so they are not re-filtered by the window here.
       this.olderNextUpItems = selectOlderNextUpItems(
-        [...(this.olderNextUpItems || []), ...(this.continueWatchingDisplay || [])],
+        withoutAdvancedNextUpCards([...(this.olderNextUpItems || []), ...(this.continueWatchingDisplay || [])], olderNextUpSeeds),
         olderNextUpContentIds,
         dismissedNextUpKeys,
         prefs.showUnairedNextUp !== false
